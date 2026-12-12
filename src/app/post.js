@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 // Opened by the "+" button. Record a short preview (max 15 s), check it,
 // the area comes from GPS (or pick it by hand), add a caption, upload.
 import { useEffect, useRef, useState } from 'react';
@@ -509,3 +510,22 @@ const styles = StyleSheet.create({
     marginBottom: space.xl,
   },
 });
+=======
+import Placeholder from '../components/Placeholder';
+
+// Opened by the "+" button as a modal.
+export default function PostScreen() {
+  return (
+    <Placeholder
+      modal
+      title="Live / Preview"
+      owner="neatribuit"
+      items={[
+        'Filmezi un preview scurt (max 15s) sau pornești un live',
+        'Zona se detectează automat din locație',
+        'Preview-urile expiră după 30 min, ca feed-ul să arate doar ce e acum',
+      ]}
+    />
+  );
+}
+>>>>>>> Stashed changes
