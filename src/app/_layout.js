@@ -1,4 +1,5 @@
-import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +13,27 @@ import {
 } from '@expo-google-fonts/manrope';
 import { AppStateProvider } from '../state/AppState';
 import { colors } from '../theme';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+
+function AuthGuard({ children }) {
+  const { user } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user === undefined) return; // se mai încarcă
+
+    const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
+
+    if (!user && !onAuthScreen) {
+      router.replace('/login');
+    } else if (user && onAuthScreen) {
+      router.replace('/');
+    }
+  }, [user, segments, router]);
+
+  return children;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -28,23 +50,29 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AppStateProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        >
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="post" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-          <Stack.Screen
-            name="comments/[id]"
-            options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
-          />
-        </Stack>
-      </AppStateProvider>
+      <AuthProvider>
+        <AuthGuard>
+          <AppStateProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.bg },
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="login" options={{ animation: 'fade' }} />
+              <Stack.Screen name="register" options={{ animation: 'fade' }} />
+              <Stack.Screen name="post" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+              <Stack.Screen
+                name="comments/[id]"
+                options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
+              />
+            </Stack>
+          </AppStateProvider>
+        </AuthGuard>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }
