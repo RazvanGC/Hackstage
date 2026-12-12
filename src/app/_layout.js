@@ -10,6 +10,7 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
+import { AppStateProvider } from '../state/AppState';
 import { colors } from '../theme';
 
 export default function RootLayout() {
@@ -27,13 +28,18 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-        }}
-      />
+      <AppStateProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="post" options={{ presentation: 'modal' }} />
+        </Stack>
+      </AppStateProvider>
     </SafeAreaProvider>
   );
 }
