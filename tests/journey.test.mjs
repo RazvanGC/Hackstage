@@ -28,6 +28,7 @@ import {
 } from '../src/journey/journey.js';
 import { toMin } from '../src/lib/clock.js';
 import { askAge, birthYearChoices, readAge, writeAge } from '../src/journey/age.js';
+import { withTickets } from '../src/organizer/panel.js';
 
 // ---- fixtures ----------------------------------------------------------------
 
@@ -579,6 +580,29 @@ test('replanReason: full when a step ahead fills up since it was planned', () =>
   const r = refresh(j, ctxAt(now, input), 'full');
   assert.equal(r.replanned, 'full');
   assert.equal(reason(r, 0.7), null, 'planned again with the new crowd: no loop');
+  assertValid(r.steps, { ...input, now });
+});
+
+test('replanReason: soldout when the organizer sells out a ticket of a step ahead', () => {
+  const j = checkedIn();
+  const now = DEMO.now;
+  const step = activeSteps(j).find((s) => s.ticket?.required && s.status === 'planned' && s.start > now);
+  assert.ok(step, 'fixture: a step ahead with its own ticket');
+  const soldOut = withTickets(SCHEDULE, { [step.refId]: 'soldout' });
+  const reason = (jj, schedule = soldOut, fixed = []) => replanReason(jj, { now, crowdAt: flat(0.5), fixed, schedule });
+
+  assert.equal(reason(j, SCHEDULE), null, 'nothing changed');
+  assert.equal(reason(j, withTickets(SCHEDULE, { [step.refId]: 'few' })), null, 'only sold out counts');
+  assert.equal(reason(j), 'soldout');
+  assert.equal(reason(accept(j, step.id, ctxAt(now))), null, 'a chosen step stays (may have a ticket)');
+  assert.equal(reason(j, soldOut, [step.refId]), null, 'a saved concert stays');
+
+  const input = demo({ year: DEMO.year, schedule: soldOut });
+  const r = refresh(j, ctxAt(now, input), 'soldout');
+  assert.equal(r.replanned, 'soldout', '„Traseu refăcut”');
+  assert.equal(r.signals.at(-1).context.reason, 'soldout');
+  assert.ok(!planned(r.steps).some((s) => s.refId === step.refId), 'not proposed any more');
+  assert.equal(reason(r), null, 'no loop');
   assertValid(r.steps, { ...input, now });
 });
 

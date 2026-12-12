@@ -24,7 +24,7 @@ export const initialJourney = ({ birthYear = null } = {}) => ({
   steps: [],
   signals: [], // { type, refId, at, context } for the ML model
   now: null, // minute of the last change
-  replanned: null, // 'late' | 'full' when the plan changed by itself, until the next action
+  replanned: null, // 'late' | 'full' | 'soldout' when the plan changed by itself, until the next action
 });
 
 const uniq = (list) => [...new Set(list)];
@@ -143,11 +143,14 @@ export function toggleFixed(j, refId, ctx) {
   return j.checkedInAt ? withReplan(next, ctx, 'save') : next;
 }
 
-// Late, or a zone filled up (see replanReason): plans the rest again from now.
-// Those two show „Traseu refăcut” until the next action; 'save' (the bookmark) doesn't.
+// Plans by itself (see replanReason). They show „Traseu refăcut” until the next action.
+const AUTO = ['late', 'full', 'soldout'];
+
+// Late, a zone filled up or a ticket sold out (see replanReason): plans the
+// rest again from now. 'save' (the bookmark) doesn't show „Traseu refăcut”.
 export function refresh(j, ctx, reason = 'late') {
   if (!j.checkedInAt) return j;
-  const auto = reason === 'late' || reason === 'full';
+  const auto = AUTO.includes(reason);
   const next = withReplan({ ...j, replanned: auto ? reason : null }, ctx, reason);
   if (!auto) return next;
   return { ...next, signals: [...next.signals, signal('replan', null, ctx.at, { now: ctx.now, reason })] };
@@ -159,7 +162,7 @@ export const LATE_MIN = 15; // behind the plan by this much: plan again
 export const FILLS = { min: 0.5, rise: 0.2 }; // crowd at least `min`, and `rise` above the planned one
 export const LEAVE_NOTICE = 5; // the reminder comes this many minutes before leaving
 
-// Should the evening be planned again by itself? 'late' | 'full' | null.
+// Should the evening be planned again by itself? 'late' | 'full' | 'soldout' | null.
 // Checked every minute and when the crowd data changes (JourneyWatcher).
 //   late  the next step should have started LATE_MIN ago and nothing was done
 //         since, or its time is over. A step the person chose („Du-mă acolo”,
@@ -168,8 +171,12 @@ export const LEAVE_NOTICE = 5; // the reminder comes this many minutes before le
 //         time, is now at least FILLS.min full and FILLS.rise above the crowd
 //         it was planned with (step.crowd). The planner reads the same
 //         forecast for every step, so not only the next one counts.
+//   soldout  a step ahead (not chosen) needs a ticket that the organizer has
+//         since marked sold out (organizer panel). A chosen one stays: the
+//         person may already have a ticket.
 // fixed: the concerts saved in the profile (input.fixed).
-export function replanReason(j, { now, crowdAt, fixed = [] }) {
+// schedule: tonight's activities with the current ticket states (input.schedule).
+export function replanReason(j, { now, crowdAt, fixed = [], schedule = [] }) {
   if (!j.checkedInAt) return null;
   const step = currentStep(j);
   if (!step) return null;
@@ -180,8 +187,10 @@ export function replanReason(j, { now, crowdAt, fixed = [] }) {
     const crowd = crowdAt(s.venueId, s.start);
     return crowd >= FILLS.min && crowd - s.crowd >= FILLS.rise;
   };
-  const ahead = activeSteps(j).filter((s) => s.status === 'planned' && s.start > now && s.crowd != null && !chosen(s));
-  return ahead.some(fills) ? 'full' : null;
+  const ahead = activeSteps(j).filter((s) => s.status === 'planned' && s.start > now && !chosen(s));
+  const status = new Map(schedule.map((a) => [a.id, a.ticket?.status]));
+  if (ahead.some((s) => s.ticket?.required && status.get(s.refId) === 'soldout')) return 'soldout';
+  return ahead.some((s) => s.crowd != null && fills(s)) ? 'full' : null;
 }
 
 // Local notifications, one per planned step, LEAVE_NOTICE minutes before

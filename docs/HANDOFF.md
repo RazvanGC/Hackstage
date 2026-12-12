@@ -136,7 +136,7 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
 
 ## Ce e de făcut, în ordine (Alexis)
 
-**Stare la 13.12:** pașii 1–7 sunt făcuți.
+**Stare la 13.12:** pașii 1–7 și 9 sunt făcuți; pasul 8 așteaptă piesele colegilor.
 - Date: `src/data/schedule.js` (`SCHEDULE`, `PLACE_INFO` cu `hours`/`minAge`, `AGE_RULES`, `DEMO`), `src/data/timing.js` (`walkMin`, `crowdAt`, `waitAt`), `src/lib/clock.js` (ore ca minute; după miezul nopții continuă: 01:30 = 1530), `birthYear` în `ME`, `NIBIRU_URL` mutat în `venues.js`. Hook-uri noi: `useSchedule`, `usePlaces`, `useAgeRules`, `useTiming`.
 - Planificator: `src/journey/score.js`, `src/journey/planner.js` (`planEvening`, `replan`, `alternatives`), 19 teste în `tests/journey.test.mjs`.
 - Decizii: un concert salvat rămâne în plan chiar dacă e sold out (poate omul are bilet): pasul are motivul „Ai bilet? Mergi acolo” și `ticket.status: 'soldout'`, iar cardul arată „Sold out” în loc de butonul spre nibiru.net; concertele nesalvate durează cel mult 90 min în plan; bonusul de masă crește cât omul n-a mâncat; vârsta necunoscută primește doar activitățile fără limită; pașii săriți rămân în listă cu `status: 'skipped'`.
@@ -208,6 +208,30 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
   - Hook-ul `useSearch(query)` în `hooks.js`, din `useEvents`, `useAreas`, `useFood`, `SCHEDULE`, `FESTIVALS` și vârsta din `useBirthYear`.
   - Unde duce un rezultat (`open` în `search.js`): artist live → story-ul locației, altfel nibiru.net; locație și mâncare → Harta (`router.dismissTo`, ca în story); eveniment cu bilet separat sau festival → nibiru.net; restul → Harta.
   - Fără căutare goală cu sugestii sau istoric (text minim); se poate adăuga mai târziu.
+- Pasul 9 făcut (13.12), panoul organizatorului:
+  - Pagină web în aceeași aplicație: `npx expo start --web`, apoi `/organizer` (`src/app/organizer.js`). Pe telefon ruta duce la Home. Așa folosește aceleași hook-uri, ML-ul și planificatorul.
+  - Acces: fără Supabase se deschide ca demo. Cu Supabase intră doar conturile cu `app_metadata.role = 'organizer'` (se setează din dashboard sau cu service role; utilizatorul nu și-l poate da singur).
+    - `AuthContext` pune `role` pe `user` (o linie, în codul lui Kaan/Marius).
+    - `AuthGuard` nu mai redirecționează pe `/organizer`. După login cu `?next=/organizer` te întoarce la panou.
+  - Logica e pură, în `src/organizer/panel.js` (testată în `tests/organizer.test.mjs`): `fillAlerts`, `plannedLoad`, `simulateVisitors`, `withTickets`, plus tranzițiile `setTicket`, `sendMessage`, `advanceIncident`.
+  - Datele trec prin `hooks.js`: `useOrganizer()` și `usePlannedLoad()`. Starea `organizer` stă în `AppState`, lângă `journey`.
+  - Componentele sunt în `src/components/organizer/`. Ce conține panoul:
+    - **Harta live**: schemă din `x`/`y`, cercuri cât geofence-ul (`geo.js`), culori ca în Zone (sub 50% / 75%), cu Acum, 30 sau 60 min. Click pe loc = îl selectezi și devine zona pentru mesaj. Se înlocuiește cu harta lui Razvan.
+    - **Alerte**: Plin (≥85%), „Se umple la HH:MM” (în următoarea oră) și Aglomerat (≥65%, ca `crowdLabel`). Butonul „Mesaj” alege zona.
+    - **Mesaj către zonă**: arată câți oameni primesc mesajul (aglomerație × `CAPACITY`). Deocamdată mesajul rămâne doar în panou.
+    - **Incidente**: Preiau, apoi Rezolvat. Lista e mock (`src/data/organizer.js`) până există SOS-ul în aplicație (Alexia).
+    - **În plan**: câți oameni au fiecare loc în traseu, pe jumătăți de oră, 20:00–02:00; locurile de mâncare sunt un singur rând. Acum sunt 500 de vizitatori simulați (vârste, gusturi, salvări, ore de sosire inventate), planificați cu planificatorul real, plus traseul tău după check-in. Eticheta „simulat” rămâne până vin traseele reale.
+    - **Bilete**: Disponibile, Ultimele sau Sold out, pe evenimentele cu bilet separat. `useSchedule()` aplică starea, deci aplicația nu mai propune evenimentul.
+  - Journey: un motiv nou de replanificare, `'soldout'`. E un pas viitor, neales de om, al cărui bilet a devenit sold out; pașii aleși și concertele salvate rămân. Cardul arată „Traseu refăcut”. `useJourney` arată pe pași starea curentă a biletului.
+  - Modul demo: comutatorul Lejer, Mixt, Aglomerat din header e scenariul ML din Zone. Alertele apar la „Aglomerat”, pentru că ML-ul local nu trece de ~70%.
+  - Ce lipsește pentru date reale (Marius, cu Supabase):
+    - starea biletelor: tabel `ticket_status (activity_id, status, updated_at, updated_by)` sau o coloană în programul din baza de date, citită de `useSchedule`;
+    - `zone_messages (id, zone_id, text, created_by, created_at)`, plus push către telefoanele din zonă după ultimul `location_pings` (Kaan);
+    - `incidents (id, zone_id, kind, text, status, reporter, created_at)`, pe care le scrie SOS-ul Alexiei;
+    - „În plan” dintr-un view peste `journey_steps`, în loc de `simulateVisitors`;
+    - RLS pentru scriere: `(auth.jwt() -> 'app_metadata' ->> 'role') = 'organizer'`.
+    - Până atunci, panoul web și telefonul nu împart starea. Sold out-ul ajunge în aplicație doar în același browser, iar mesajele nu ajung încă la nimeni.
+  - Observat în „În plan”: planificatorul trimite mulți oameni la același loc de mâncare. Următorul pas firesc: încărcarea planificată să intre în `crowdAt`, ca planificatorul să echilibreze (principiul 5).
 - Următorul: pasul 8 (depinde de piesele colegilor).
 
 1. **Date pentru planificator.**

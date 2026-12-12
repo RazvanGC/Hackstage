@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import * as db from '../services/db';
 import { listenForNotificationTaps, registerForPush } from '../services/push';
 import { initialJourney } from '../journey/journey';
+import { initialOrganizer } from '../organizer/panel';
+import { INCIDENTS } from '../data/organizer';
 import { forecastHistories, simulatedHistories } from '../ml/localData';
 
 // App-wide state. Same context value either way, so screens don't care where
@@ -17,7 +19,8 @@ import { forecastHistories, simulatedHistories } from '../ml/localData';
 //
 // Shared keys: posts, addPost, comments, addComment, liked, like, toggleLike,
 // saved, toggleSave, likedComments, toggleCommentLike, seen, markStageSeen,
-// journey, setJourney („Seara ta”, see src/journey/useJourney.js).
+// journey, setJourney („Seara ta”, see src/journey/useJourney.js),
+// organizer, setOrganizer (organizer panel, see useOrganizer in src/data/hooks.js).
 // Supabase adds: me, areas, food, recommendations, notifications, unreadCount,
 // markNotificationsRead, following, follow, unfollow, updateProfile, refresh, error.
 const AppState = createContext(null);
@@ -428,8 +431,14 @@ function Provider({ children }) {
   // „Seara ta”: the same for both sources; changed only through
   // src/journey/useJourney.js (journeys tables later).
   const [journey, setJourney] = useState(() => initialJourney());
+  // Organizer panel (web): ticket states, messages to a zone, incidents.
+  // In memory for now; Supabase later (docs/HANDOFF.md, pasul 9).
+  const [organizer, setOrganizer] = useState(() => initialOrganizer({ incidents: INCIDENTS }));
   const ml = useLocalForecasts();
-  const value = useMemo(() => ({ ...base, ...ml, journey, setJourney }), [base, ml, journey]);
+  const value = useMemo(
+    () => ({ ...base, ...ml, journey, setJourney, organizer, setOrganizer }),
+    [base, ml, journey, organizer]
+  );
   return <AppState.Provider value={value}>{children}</AppState.Provider>;
 }
 

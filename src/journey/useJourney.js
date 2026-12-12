@@ -92,12 +92,13 @@ export function useJourney() {
             typeof reason === 'string' ? reason : undefined
           )
         ),
-      // Late, or the next step's zone filled up: plans again by itself
-      // (J.replanReason). Nothing changes otherwise. From JourneyWatcher.
+      // Late, a zone ahead filled up or a ticket sold out (organizer panel):
+      // plans again by itself (J.replanReason). Nothing changes otherwise.
+      // From JourneyWatcher.
       check: () =>
         setJourney((j) => {
           const now = timing.minuteNow();
-          const reason = J.replanReason(j, { now, crowdAt: timing.crowdAt, fixed: input.fixed });
+          const reason = J.replanReason(j, { now, crowdAt: timing.crowdAt, fixed: input.fixed, schedule });
           return reason ? J.refresh(j, { now, at: new Date().toISOString(), input }, reason) : j;
         }),
     }),
@@ -107,6 +108,13 @@ export function useJourney() {
   // Variants for „Schimbă”; call when the sheet opens.
   const options = useCallback((stepId, n = 3) => J.options(journey, stepId, input, n), [journey, input]);
 
+  // A step keeps the ticket it was planned with; show the current state
+  // (the organizer can mark it sold out later).
+  const steps = useMemo(() => {
+    const tickets = new Map(schedule.map((a) => [a.id, a.ticket]));
+    return J.activeSteps(journey).map((s) => (s.ticket && tickets.get(s.refId) ? { ...s, ticket: tickets.get(s.refId) } : s));
+  }, [journey, schedule]);
+
   return useMemo(
     () => ({
       journey,
@@ -114,16 +122,16 @@ export function useJourney() {
       needsAge: age.needsAge,
       // Years for the question and the one the picker starts on.
       ageChoices: birthYearChoices(timing.year),
-      // 'late' | 'full' when the plan changed by itself („Traseu refăcut”).
+      // 'late' | 'full' | 'soldout' when the plan changed by itself („Traseu refăcut”).
       replanned: journey.replanned,
-      steps: J.activeSteps(journey),
-      current: J.currentStep(journey),
+      steps,
+      current: steps.find((s) => s.status === 'planned') ?? null,
       progress: J.progress(journey, venueIds),
       summary: () => J.summary(journey, venueIds),
       isFixed: (refId) => fixed.includes(refId) || journey.fixed.includes(refId),
       options,
       ...actions,
     }),
-    [journey, venueIds, options, actions, fixed, age.needsAge, timing.year]
+    [journey, steps, venueIds, options, actions, fixed, age.needsAge, timing.year]
   );
 }
