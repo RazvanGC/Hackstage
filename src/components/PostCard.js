@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bookmark, Ellipsis, Heart, MapPin, MessageCircle, Play, Send } from 'lucide-react-native';
-import { colors, fonts, radius, space } from '../theme';
-import { stageById } from '../data/mock';
+import { colors, fonts, heatColor, radius, space } from '../theme';
+import { areaById, crowdNow, crowdLabel, pct } from '../data/mock';
 
 export default function PostCard({ post }) {
   const [liked, setLiked] = useState(false);
-  const stage = stageById(post.stageId);
+  const area = areaById(post.areaId);
   const likes = post.likes + (liked ? 1 : 0);
 
   return (
@@ -32,21 +33,25 @@ export default function PostCard({ post }) {
         {post.type === 'video' && (
           <View style={styles.videoBadge}>
             <Play size={12} color={colors.onAccent} fill={colors.onAccent} />
-            <Text style={styles.videoBadgeText}>{post.duration}</Text>
+            <Text style={styles.videoBadgeText}>{post.duration ?? 'Video'}</Text>
           </View>
         )}
 
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.75)']} style={styles.mediaFade} />
 
-        <View style={styles.location}>
+        <Pressable
+          style={styles.location}
+          onPress={() => router.push({ pathname: '/map', params: { area: post.areaId } })}
+          hitSlop={6}
+        >
           <View style={styles.locationIcon}>
             <MapPin size={14} color={colors.onAccent} strokeWidth={2.5} />
           </View>
           <View>
-            <Text style={styles.locationStage}>{stage?.name}</Text>
+            <Text style={styles.locationStage}>{area?.name}</Text>
             <Text style={styles.locationFestival}>{post.festival}</Text>
           </View>
-        </View>
+        </Pressable>
       </View>
 
       {/* Actions */}
@@ -71,6 +76,21 @@ export default function PostCard({ post }) {
           <Bookmark size={22} color={colors.text} />
         </Pressable>
       </View>
+
+      {area && (
+        <View style={styles.tags}>
+          <Text style={styles.tag}>🎧 {area.genre}</Text>
+          <Text style={styles.tag}>
+            {area.vibeEmoji} {area.vibe}
+          </Text>
+          <View style={styles.tagCrowd}>
+            <View style={[styles.tagDot, { backgroundColor: heatColor(crowdNow(area)) }]} />
+            <Text style={styles.tagText}>
+              {crowdLabel(crowdNow(area))} · {pct(crowdNow(area))}
+            </Text>
+          </View>
+        </View>
+      )}
 
       <Text style={styles.caption}>
         <Text style={styles.captionHandle}>{post.user.handle} </Text>
@@ -170,4 +190,28 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
   },
   captionHandle: { fontFamily: fonts.bold, color: colors.text },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: space.xs, paddingTop: space.md },
+  tag: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.textMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  tagCrowd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  tagDot: { width: 7, height: 7, borderRadius: 4 },
+  tagText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textMuted },
 });

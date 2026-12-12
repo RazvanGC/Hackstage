@@ -11,6 +11,7 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
+import { AppStateProvider } from '../state/AppState';
 import { colors } from '../theme';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
@@ -20,10 +21,8 @@ function AuthGuard({ children }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (user === undefined) return; // se mai încarcă
-
+    if (user === undefined) return;
     const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
-
     if (!user && !onAuthScreen) {
       router.replace('/login');
     } else if (user && onAuthScreen) {
@@ -52,13 +51,20 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <AuthProvider>
         <AuthGuard>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.bg },
-              animation: 'fade',
-            }}
-          />
+          <AppStateProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.bg },
+                animation: 'fade',
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="post" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="login" />
+              <Stack.Screen name="register" />
+            </Stack>
+          </AppStateProvider>
         </AuthGuard>
       </AuthProvider>
     </SafeAreaProvider>
