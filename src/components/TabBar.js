@@ -8,7 +8,9 @@ const ICONS = { index: House, map: Map, zones: Activity, account: User };
 
 // Floating pill tab bar: Acasă · Hartă · + · Zone · Cont.
 // "+" isn't a tab: it opens the Live / Preview screen as a modal.
-export default function TabBar({ state, descriptors, navigation }) {
+// expo-router 58 passes { state, descriptors, emitter, navigateToTab, insets } to a
+// custom tab bar (no `navigation`), same as its own BottomTabBar.
+export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
 
   const tabs = state.routes.map((route, index) => {
@@ -17,8 +19,8 @@ export default function TabBar({ state, descriptors, navigation }) {
     const { title } = descriptors[route.key].options;
 
     const onPress = () => {
-      const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-      if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+      const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
     };
 
     return (
