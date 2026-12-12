@@ -1,17 +1,20 @@
 // Constante globale ale hărții. Tot ce e "număr magic" partajat între module stă aici.
 //
 // SISTEMUL DE COORDONATE (unități "u"):
-//  - x crește spre est (spre mare), y crește spre sud (spre Costinești).
-//  - Originea și scara sunt luate din harta oficială 2026 (crop-ul complexului
-//    redimensionat la 1600×1344 px): 1 u ≈ 0,5 m. Calea ferată e la x ≈ -8,
-//    marea începe la x ≈ 1460.
+//  - Coordonatele vin din harta oficială NIBIRU (GPS), proiectate local cu
+//    data/official/projection.js: 1 u = 0,5 m EXACT, axele rotite cu 20° ca să fie
+//    paralele cu clădirile complexului. x crește spre est-nord-est (spre mare),
+//    y spre sud-sud-est (spre Costinești).
+//  - Complexul ocupă x ≈ 47–1128, y ≈ 49–818; calea ferată e la x ≈ 0 (vest),
+//    plaja și marea încep la x ≈ 1330–1480 (est), camping-ul e la nord (y < -280).
 //  - Toate datele (geometrie, POI-uri, zone, graf) folosesc ACELEAȘI coordonate,
 //    deci 2D și 3D afișează exact aceleași obiecte.
 
-export const WORLD = { minX: -380, minY: -80, maxX: 1700, maxY: 1440 };
+// Lumea desenată (bază, diorama 3D, heatmap): complex + stația de autobuz + camping + plajă.
+export const WORLD = { minX: -420, minY: -480, maxX: 1720, maxY: 1100 };
 
-// Dreptunghiul complexului NIBIRU — folosit pentru "fit to screen".
-export const SITE = { minX: 20, minY: 230, maxX: 1440, maxY: 1300 };
+// Dreptunghiul complexului NIBIRU (conturul oficial) — folosit pentru "fit to screen".
+export const SITE = { minX: 40, minY: 40, maxX: 1135, maxY: 825 };
 
 export const METERS_PER_UNIT = 0.5;
 

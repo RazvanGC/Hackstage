@@ -1,24 +1,30 @@
 // Stratul de bază (teren, alei, decor plat, umbre), înregistrat O SINGURĂ DATĂ
 // ca SkPicture. La fiecare cadru GPU-ul doar re-aplică matricea camerei peste el,
 // deci pan/zoom/rotate costă practic zero pe JS.
+//
+// Ordinea straturilor (de jos în sus): sol exterior → camping/parcări/drumuri → calea
+// ferată → plaja → complexul → marea → piațete, terase, peluze, alei (poligoanele
+// oficiale) → perimetrele (arena, grădina de bere, Hype Play) → terenuri și pista →
+// logo / roată → umbre → tiroliană → etichete pe sol.
 import { BlurStyle, Skia, TileMode } from '@shopify/react-native-skia';
-import { ALLEYS, BUILDINGS, DECOR, PALMS, TERRAIN, TREES } from '../data/geometry';
+import { BUILDINGS, DECOR, PALMS, TERRAIN, TREES } from '../data/geometry';
 import { WORLD } from '../constants';
 import { addPoly, fillPaint, polyPath, smoothPath, strokePaint, worldRect } from './skiaUtils';
+import { obb } from '../data/shapes';
 
 const SHADOW = { x: 0.45, y: 0.55 }; // direcția umbrei (soare din nord-vest), per unitate de înălțime
 
-function drawPolys(canvas, polys, paint) {
+function polysPath(polys) {
   const path = Skia.PathBuilder.Make();
-  polys.forEach((poly) => addPoly(path, poly));
-  canvas.drawPath(path.build(), paint);
+  polys.forEach((poly) => poly && poly.length > 2 && addPoly(path, poly));
+  return path.build();
 }
 
 function drawGroundLabel(canvas, font, text, x, y, color, angle = 0, size = 30) {
   if (!font) return;
   canvas.save();
   canvas.translate(x, y);
-  if (angle) canvas.rotate(angle, 0, 0);
+  if (angle) canvas.rotate((angle * 180) / Math.PI, 0, 0);
   const scale = size / font.getSize();
   canvas.scale(scale, scale);
   const width = font.measureText(text).width;
@@ -26,16 +32,25 @@ function drawGroundLabel(canvas, font, text, x, y, color, angle = 0, size = 30) 
   canvas.restore();
 }
 
+// x-ul țărmului la o anumită înălțime y (interpolare pe polilinia N→S).
+function coastXAt(coast, y) {
+  for (let i = 0; i < coast.length - 1; i++) {
+    const [x1, y1] = coast[i];
+    const [x2, y2] = coast[i + 1];
+    if ((y >= y1 && y <= y2) || (y >= y2 && y <= y1)) return x1 + ((x2 - x1) * (y - y1)) / (y2 - y1 || 1);
+  }
+  return null;
+}
+
 export function buildBasePicture(pal, font) {
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording(worldRect(WORLD));
 
-  // 1. Sol exterior + context
+  // 1. Sol exterior + context (camping, parcări, stația de autobuz, drumuri)
   canvas.drawRect(worldRect(WORLD), fillPaint(pal.land));
-  canvas.drawPath(polyPath(TERRAIN.camping), fillPaint(pal.camping));
-  canvas.drawPath(polyPath(TERRAIN.town), fillPaint(pal.town));
-  canvas.drawPath(polyPath(TERRAIN.parking), fillPaint(pal.parking));
-  canvas.drawPath(polyPath(TERRAIN.busStation), fillPaint(pal.plaza));
+  if (TERRAIN.camping) canvas.drawPath(polyPath(TERRAIN.camping), fillPaint(pal.camping));
+  canvas.drawPath(polysPath(TERRAIN.parking), fillPaint(pal.parking));
+  if (TERRAIN.busStation) canvas.drawPath(polyPath(TERRAIN.busStation), fillPaint(pal.parking));
 
   const parkLine = strokePaint(pal.parkingLine, 2);
   DECOR.parkingRows.forEach((r) => {
@@ -55,38 +70,43 @@ export function buildBasePicture(pal, font) {
     canvas.drawRect(Skia.XYWHRect(t.x, t.y, t.w, t.h), fillPaint(i % 3 ? pal.tent : pal.tentAlt, 0.75));
   });
 
-  // Calea ferată
-  const rail = DECOR.rail;
-  canvas.drawRect(Skia.XYWHRect(rail.x - 9, rail.y1, 18, rail.y2 - rail.y1), fillPaint(pal.rail));
-  const sleeper = strokePaint(pal.railLine, 2, { cap: 'butt', alpha: 0.5 });
-  for (let y = rail.y1; y < rail.y2; y += 10) canvas.drawLine(rail.x - 8, y, rail.x + 8, y, sleeper);
-  const railLine = strokePaint(pal.railLine, 1.6, { cap: 'butt' });
-  canvas.drawLine(rail.x - 4, rail.y1, rail.x - 4, rail.y2, railLine);
-  canvas.drawLine(rail.x + 4, rail.y1, rail.x + 4, rail.y2, railLine);
-  canvas.drawPath(polyPath(DECOR.platform), fillPaint(pal.plaza));
+  // Calea ferată (OSM): terasament, traverse, două șine
+  const rail = polyPath(DECOR.railLine, false);
+  canvas.drawPath(rail, strokePaint(pal.rail, 18, { cap: 'butt' }));
+  const sleepers = strokePaint(pal.railLine, 14, { cap: 'butt', alpha: 0.35 });
+  sleepers.setPathEffect(Skia.PathEffect.MakeDash([2, 8], 0));
+  canvas.drawPath(rail, sleepers);
+  canvas.drawPath(rail, strokePaint(pal.railLine, 9.6, { cap: 'butt' }));
+  canvas.drawPath(rail, strokePaint(pal.rail, 6.4, { cap: 'butt' }));
 
   // 2. Plaja, complexul, marea
-  canvas.drawPath(polyPath(TERRAIN.beach), fillPaint(pal.beach));
+  canvas.drawPath(polysPath(TERRAIN.beach), fillPaint(pal.beach));
   canvas.drawPath(polyPath(TERRAIN.complex), fillPaint(pal.complex));
-  canvas.drawPath(polyPath(TERRAIN.complex), strokePaint(pal.lawnEdge, 3, { alpha: 0.6 }));
+  canvas.drawPath(polyPath(TERRAIN.complex), strokePaint(pal.venueEdge, 3, { alpha: 0.35 }));
 
   const sea = polyPath(TERRAIN.sea);
   canvas.drawPath(sea, fillPaint(pal.sea));
+  const coastXs = TERRAIN.sea.filter(([, y]) => y >= WORLD.minY && y <= WORLD.maxY).map(([x]) => x);
+  const coastX = Math.min(...coastXs);
   const seaDepth = fillPaint(pal.seaDeep);
   seaDepth.setShader(
     Skia.Shader.MakeLinearGradient(
-      { x: 1460, y: 0 },
-      { x: 1700, y: 0 },
+      { x: coastX, y: 0 },
+      { x: coastX + 320, y: 0 },
       [Skia.Color(pal.sea), Skia.Color(pal.seaDeep)],
       null,
       TileMode.Clamp
     )
   );
   canvas.drawPath(sea, seaDepth);
+  const coast = TERRAIN.sea.slice(0, -2);
   const wave = strokePaint(pal.wave, 2.5);
-  for (let y = -40; y < 1440; y += 64) {
+  for (let y = WORLD.minY + 20; y < WORLD.maxY; y += 64) {
+    const cx = coastXAt(coast, y);
+    if (cx === null) continue;
     for (let k = 0; k < 3; k++) {
-      const x = 1520 + k * 56 + ((y / 64) % 2) * 26;
+      const x = cx + 50 + k * 56 + ((Math.round(y / 64) % 2) * 26);
+      if (x > WORLD.maxX - 36) continue;
       const p = Skia.PathBuilder.Make();
       p.moveTo(x, y);
       p.quadTo(x + 9, y - 6, x + 18, y);
@@ -95,64 +115,78 @@ export function buildBasePicture(pal, font) {
     }
   }
   // Linia spumei pe țărm
-  const foam = strokePaint('#FFFFFF', 3, { alpha: 0.12 });
-  canvas.drawPath(smoothPath(TERRAIN.sea.slice(0, 11)), foam);
+  canvas.drawPath(polyPath(coast, false), strokePaint('#FFFFFF', 3, { alpha: 0.14 }));
 
-  // 3. Piețe pavate, peluze, alei
-  drawPolys(canvas, TERRAIN.plazas, fillPaint(pal.plaza));
-  const plazaLine = strokePaint(pal.plazaLine, 1.5);
-  TERRAIN.plazas.forEach((poly) => canvas.drawPath(polyPath(poly), plazaLine));
+  // 3. Suprafețele oficiale: piațete/beton, terase, peluze, alei, nisip
+  const plazas = polysPath(TERRAIN.plazas);
+  canvas.drawPath(plazas, fillPaint(pal.plaza));
+  canvas.drawPath(plazas, strokePaint(pal.plazaLine, 1.5));
 
-  drawPolys(canvas, TERRAIN.lawns, fillPaint(pal.lawn));
-  TERRAIN.lawns.forEach((poly) => canvas.drawPath(polyPath(poly), strokePaint(pal.lawnEdge, 2.5)));
+  canvas.drawPath(polysPath(TERRAIN.terraces), fillPaint(pal.terrace));
 
-  ALLEYS.forEach((a) => {
-    const p = smoothPath(a.points);
-    canvas.drawPath(p, strokePaint(pal.lawnEdge, a.width + 4));
-    canvas.drawPath(p, strokePaint(pal.alley, a.width));
+  const lawns = polysPath(TERRAIN.lawns);
+  canvas.drawPath(lawns, fillPaint(pal.lawn));
+  canvas.drawPath(lawns, strokePaint(pal.lawnEdge, 2));
+
+  const paths = polysPath(TERRAIN.paths);
+  canvas.drawPath(paths, fillPaint(pal.alley));
+  canvas.drawPath(paths, strokePaint(pal.alleyEdge, 1.6));
+
+  canvas.drawPath(polysPath(TERRAIN.sand), fillPaint(pal.sandGround));
+
+  // Perimetrele (arena, grădina de bere, Hype Play): podea luminată + contur roz punctat
+  TERRAIN.venues.forEach((v) => {
+    const p = polyPath(v.poly);
+    canvas.drawPath(p, fillPaint(pal.venueFloor));
+    const edge = strokePaint(pal.venueEdge, 2.4, { alpha: 0.75 });
+    edge.setPathEffect(Skia.PathEffect.MakeDash([10, 7], 0));
+    canvas.drawPath(p, edge);
   });
 
-  TERRAIN.roundabouts.forEach((r) => {
-    canvas.drawCircle(r.x, r.y, r.r + 10, fillPaint(pal.alley));
-    canvas.drawCircle(r.x, r.y, r.r, fillPaint(pal.lawn));
-    canvas.drawCircle(r.x, r.y, r.r, strokePaint(pal.roundaboutRing, 3));
-  });
-
-  // Terenuri de sport
+  // Terenuri de sport (marcaje pe axele dreptunghiului orientat) și pista mașinuțelor
   TERRAIN.courts.forEach((c) => {
-    const p = polyPath(c.poly);
-    canvas.drawPath(p, fillPaint(pal[c.color]));
-    if (c.lines) {
-      const xs = c.poly.map((pt) => pt[0]);
-      const ys = c.poly.map((pt) => pt[1]);
-      const x0 = Math.min(...xs) + 5;
-      const y0 = Math.min(...ys) + 5;
-      const x1 = Math.max(...xs) - 5;
-      const y1 = Math.max(...ys) - 5;
-      const line = strokePaint(pal.courtLine, 1.5, { cap: 'butt' });
-      canvas.drawRect(Skia.XYWHRect(x0, y0, x1 - x0, y1 - y0), line);
-      canvas.drawLine(x0, (y0 + y1) / 2, x1, (y0 + y1) / 2, line);
-    }
+    canvas.drawPath(polyPath(c.poly), fillPaint(pal[c.color]));
+    if (!c.lines) return;
+    const o = obb(c.poly);
+    const line = strokePaint(pal.courtLine, 1.5, { cap: 'butt' });
+    canvas.save();
+    canvas.translate(o.x, o.y);
+    canvas.rotate((o.angle * 180) / Math.PI, 0, 0);
+    canvas.drawRect(Skia.XYWHRect(-o.L / 2 + 3, -o.W / 2 + 3, o.L - 6, o.W - 6), line);
+    canvas.drawLine(0, -o.W / 2 + 3, 0, o.W / 2 - 3, line);
+    canvas.drawCircle(0, 0, Math.min(o.W, o.L) * 0.14, line);
+    canvas.restore();
+  });
+  TERRAIN.track.forEach((poly) => {
+    canvas.drawPath(polyPath(poly), fillPaint(pal.track));
+    const lane = strokePaint(pal.courtLine, 1.2, { alpha: 0.6 });
+    lane.setPathEffect(Skia.PathEffect.MakeDash([6, 6], 0));
+    const o = obb(poly);
+    canvas.save();
+    canvas.translate(o.x, o.y);
+    canvas.rotate((o.angle * 180) / Math.PI, 0, 0);
+    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(-o.L / 2 + 6, -o.W / 2 + 6, o.L - 12, o.W - 12), 8, 8), lane);
+    canvas.restore();
   });
 
-  // Logo-ul din arena + roata din parcul de distracții (vedere de sus)
+  // Logo-ul din arena + roata panoramică văzută de sus
   const logo = DECOR.arenaLogo;
-  canvas.drawCircle(logo.x, logo.y, logo.r, strokePaint(pal.roofs.pink, 4, { alpha: 0.5 }));
-  canvas.drawCircle(logo.x, logo.y, logo.r * 0.55, strokePaint(pal.roofs.pink, 3, { alpha: 0.35 }));
-  canvas.drawCircle(logo.x, logo.y, 7, fillPaint(pal.roofs.pink, 0.6));
+  canvas.drawCircle(logo.x, logo.y, logo.r, strokePaint(pal.roofs.pink, 3.5, { alpha: 0.5 }));
+  canvas.drawCircle(logo.x, logo.y, logo.r * 0.55, strokePaint(pal.roofs.pink, 2.5, { alpha: 0.35 }));
+  canvas.drawCircle(logo.x, logo.y, 5, fillPaint(pal.roofs.pink, 0.6));
 
   const fw = DECOR.ferrisWheel;
-  const spoke = strokePaint(pal.roofs.pink, 2.5, { alpha: 0.9 });
-  canvas.drawCircle(fw.x, fw.y, fw.r, strokePaint(pal.roofs.magenta, 5));
+  const spoke = strokePaint(pal.roofs.pink, 2, { alpha: 0.9 });
+  canvas.drawCircle(fw.x, fw.y, fw.r, strokePaint(pal.roofs.magenta, 4));
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     canvas.drawLine(fw.x, fw.y, fw.x + Math.cos(a) * fw.r, fw.y + Math.sin(a) * fw.r, spoke);
-    canvas.drawCircle(fw.x + Math.cos(a) * fw.r, fw.y + Math.sin(a) * fw.r, 4.5, fillPaint(pal.roofs.lilac));
+    canvas.drawCircle(fw.x + Math.cos(a) * fw.r, fw.y + Math.sin(a) * fw.r, 3.5, fillPaint(pal.roofs.lilac));
   }
 
   // 4. Umbre (statice: soarele nu se mișcă odată cu camera)
   const shadowPaint = fillPaint(pal.buildingShadow);
-  shadowPaint.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 4, true));
+  shadowPaint.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 3, true));
   const shadows = Skia.PathBuilder.Make();
   BUILDINGS.forEach((b) => {
     const k = Math.min(b.h, 30);
@@ -163,22 +197,15 @@ export function buildBasePicture(pal, font) {
   const treeShadow = fillPaint(pal.treeShadow);
   treeShadow.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 3, true));
   const tShadows = Skia.PathBuilder.Make();
-  [...TREES, ...PALMS].forEach((t) => tShadows.addCircle(t.x + 5, t.y + 6, t.r * 0.9));
+  [...TREES, ...PALMS].forEach((t) => tShadows.addCircle(t.x + 4, t.y + 5, t.r * 0.9));
   canvas.drawPath(tShadows.build(), treeShadow);
 
-  // Tiroliana (cablu)
+  // Tiroliana (cablu între turnurile Lidl)
   const [z1, z2] = DECOR.zipline;
-  canvas.drawLine(z1[0], z1[1], z2[0], z2[1], strokePaint(pal.label, 1.5, { alpha: 0.5 }));
+  canvas.drawLine(z1[0], z1[1], z2[0], z2[1], strokePaint(pal.label, 1.5, { alpha: 0.55 }));
 
   // 5. Etichete "pictate" pe sol
-  drawGroundLabel(canvas, font, 'CAMPING', 420, 245, pal.labelMuted, 0, 30);
-  drawGroundLabel(canvas, font, 'PARCARE', -210, 40, pal.labelMuted, 0, 32);
-  drawGroundLabel(canvas, font, 'STAȚIE AUTOBUZ', -180, 345, pal.labelMuted, 0, 18);
-  drawGroundLabel(canvas, font, 'GARA COSTINEȘTI', -156, 1250, pal.labelMuted, 0, 20);
-  drawGroundLabel(canvas, font, 'CALEA FERATĂ COSTINEȘTI – CONSTANȚA', -28, 800, pal.labelMuted, -Math.PI / 2, 18);
-  drawGroundLabel(canvas, font, 'COSTINEȘTI', 620, 1418, pal.labelMuted, 0, 30);
-  drawGroundLabel(canvas, font, 'STR. HENRI COANDĂ', 1290, 1322, pal.labelMuted, 0, 14);
-  drawGroundLabel(canvas, font, 'MAREA NEAGRĂ', 1590, 760, pal.labelMuted, -Math.PI / 2, 34);
+  DECOR.groundLabels.forEach((l) => drawGroundLabel(canvas, font, l.text, l.x, l.y, pal.labelMuted, l.angle || 0, l.size));
 
   return recorder.finishRecordingAsPicture();
 }

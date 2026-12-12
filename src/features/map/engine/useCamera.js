@@ -14,11 +14,12 @@ import { centerKeepingPoint, clamp, fitZoom, groundMatrix, shortestAngle, unproj
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
 // Limitele centrului camerei: complexul + o margine, ca harta să nu "fugă" de pe ecran.
+// (spre est mai larg: plaja e la ~200 m de complex; spre nord: stația de autobuz și camping-ul)
 export const CENTER_BOUNDS = {
   minX: SITE.minX - 300,
-  maxX: SITE.maxX + 160,
-  minY: SITE.minY - 260,
-  maxY: SITE.maxY + 120,
+  maxX: SITE.maxX + 420,
+  minY: SITE.minY - 420,
+  maxY: SITE.maxY + 260,
 };
 
 export function useCamera() {

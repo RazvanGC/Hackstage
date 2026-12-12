@@ -2,10 +2,12 @@
 // de apropiere pe hartă, trenuri. Orarul, întârzierile și ocuparea sunt simulate
 // în sim/transport.js și marcate DEMO. Denumirea exactă a stației, programul și
 // traseele se confirmă la integrarea cu operatorii — nu sunt date reale.
+// Pozițiile: stația de vest stă în zona „Bus Stop” din harta oficială (nib-401), lângă
+// calea ferată; stația de sud-est e la ieșirea din Poarta Acces 2 (neconfirmată).
 
 export const BUS_STOPS = [
-  { id: 'bus', poiId: 'bus', name: 'Stație NIBIRU Vest', x: -150, y: 300, node: 'busW', zoneId: 'z-gate-nw' },
-  { id: 'bus-se', poiId: 'bus-se', name: 'Stație NIBIRU Sud-Est', x: 1330, y: 1316, node: 'busSE', zoneId: 'z-gate-se' },
+  { id: 'bus', poiId: 'bus', name: 'Stație autobuz NIBIRU', x: -150, y: -120, node: 'busW', zoneId: 'z-gate-nw' },
+  { id: 'bus-se', poiId: 'bus-se', name: 'Stație NIBIRU Sud-Est', x: 985, y: 815, node: 'busSE', zoneId: 'z-gate-se' },
 ];
 
 // Liniile NIBIRU (fictive). headway = minute între curse; offset = prima cursă după 18:00.
@@ -14,24 +16,24 @@ export const BUS_LINES = [
   {
     id: 'N1', name: 'N1 · Costinești Centru', color: '#FF5FB4', stopId: 'bus-se', headway: 12, offset: 4, capacity: 60,
     route: ['Stație NIBIRU Sud-Est', 'Costinești Centru', 'Costinești Sat', 'Schitu'],
-    approach: [[1700, 1316], [1460, 1316], [1330, 1316]],
+    approach: [[1560, 930], [1240, 870], [985, 815]],
   },
   {
     id: 'N2', name: 'N2 · Tuzla – Constanța', color: '#ADE2FF', stopId: 'bus', headway: 20, offset: 9, capacity: 80,
-    route: ['Stație NIBIRU Vest', 'Tuzla', 'Techirghiol', 'Constanța Sud'],
-    approach: [[-380, 340], [-200, 340], [-150, 318]],
+    route: ['Stație autobuz NIBIRU', 'Tuzla', 'Techirghiol', 'Constanța Sud'],
+    approach: [[-470, -700], [-330, -380], [-150, -120]],
   },
   {
     id: 'N3', name: 'N3 · Shuttle Parcare', color: '#F5D547', stopId: 'bus', headway: 10, offset: 2, capacity: 45,
-    route: ['Parcare', 'Stație NIBIRU Vest'],
-    approach: [[-300, 60], [-250, 200], [-150, 300]],
+    route: ['Parcare 1', 'Stație autobuz NIBIRU'],
+    approach: [[-418, -614], [-300, -330], [-150, -120]],
   },
 ];
 
 export const STATION = {
   id: 'train',
   name: 'Gara Costinești',
-  note: 'Denumirea stației și programul se confirmă cu operatorul.',
+  note: 'Gara e la ~1 km sud de complex, de-a lungul căii ferate (pe hartă: punctul de plecare spre ea). Programul se confirmă cu operatorul.',
   operator: 'Operator feroviar (de confirmat)',
   node: 'stationN',
 };

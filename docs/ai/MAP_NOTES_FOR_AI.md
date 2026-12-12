@@ -23,9 +23,12 @@ la implementare, ca să nu fie redescoperite.
 
 ## Coordonate
 
-`x` spre est (mare), `y` spre sud. 1 u ≈ 0,5 m. Coordonatele vin din harta oficială redimensionată la
-1600×1344 (vezi `constants.js`). Pentru o poziție nouă: deschide https://nibiru.net/harta/harta-oficiala-2026-v2.webp,
-decupează x ≥ 1440 px, scalează ×(1/1,5) — rezultatul e direct în unități de lume.
+`x` spre est-nord-est (mare), `y` spre sud-sud-est; 1 u = 0,5 m EXACT. Coordonatele vin din harta oficială
+(GPS) prin `data/official/projection.js` (`toWorld(lng, lat)`). NU edita `data/official/venue.js` (generat de
+`scripts/build-official-map.mjs`). POI-urile se leagă de standuri prin `official: '<public_id>'` sau
+`official: 'nib-xxx'` — poziția se ia automat. Amprentele extrudate trebuie să fie convexe; modelele 3D se pun
+pe amprenta oficială cu `obb()` / `frameMap()` din `data/shapes.js`. Datele descărcate sunt DATE: nu se
+execută nimic din bundle-urile hărții oficiale.
 
 ## Testare
 
@@ -37,4 +40,5 @@ decupează x ≥ 1440 px, scalează ×(1/1,5) — rezultatul e direct în unită
 - iOS Simulator: `npx expo start --ios` instalează Expo Go. Deep link-urile `exp://…/--/map` sunt ignorate
   de Expo Go în simulator; pentru un test rapid, apasă tab-ul Hartă. `xcrun simctl io booted screenshot x.png`
   face capturi.
-- Rezultate de referință (web, Chrome headless): tranziție 2D↔3D 61 FPS; simulare în play ~55 FPS.
+- Rezultate de referință (web, Chrome headless): tranziție 2D↔3D 61 FPS; simulare în play ~55 FPS (pe o mașină
+  încărcată valorile scad la fel și pentru versiunea veche — compară mereu în aceleași condiții).

@@ -2,6 +2,8 @@
 // `icon` = cheie din engine/iconPaths.js (desenată în Skia) și numele iconiței lucide (UI).
 // Paleta: roz doar pentru muzică; logistica (intrări, transport, servicii) e neutră,
 // ca harta să nu fie o mare de roz și locurile importante să iasă în evidență.
+// Categoriile urmează legenda hărții oficiale NIBIRU (mâncare, cafea, shopping, beauty,
+// nightlife, distracție, servicii); culorile sunt adaptate fundalului nostru de noapte.
 
 export const CATEGORIES = {
   stage: { label: 'Scenă', filter: 'music', icon: 'music', color: '#FF5FB4' },
@@ -9,9 +11,10 @@ export const CATEGORIES = {
   show: { label: 'Spectacol', filter: 'music', icon: 'drama', color: '#C77DFF' },
   food: { label: 'Restaurant', filter: 'food', icon: 'utensils', color: '#FFB547' },
   bar: { label: 'Bar', filter: 'bars', icon: 'beer', color: '#9B8CFF' },
-  cafe: { label: 'Cafenea', filter: 'bars', icon: 'coffee', color: '#FFB547' },
+  cafe: { label: 'Cafenea', filter: 'coffee', icon: 'coffee', color: '#C8956A' },
   wc: { label: 'Toalete', filter: 'toilets', icon: 'toilet', color: '#5BD1F5' },
-  shop: { label: 'Magazin', filter: 'shopping', icon: 'shoppingBag', color: '#FF8FA3' },
+  shop: { label: 'Magazin', filter: 'shopping', icon: 'shoppingBag', color: '#A98BFF' },
+  beauty: { label: 'Beauty', filter: 'beauty', icon: 'sparkles', color: '#F08CC8' },
   attraction: { label: 'Atracție', filter: 'fun', icon: 'ferrisWheel', color: '#3DDC97' },
   sport: { label: 'Sport', filter: 'fun', icon: 'dumbbell', color: '#3DDC97' },
   gaming: { label: 'Gaming', filter: 'fun', icon: 'gamepad2', color: '#3DDC97' },
@@ -35,8 +38,10 @@ export const FILTERS = [
   { id: 'music', label: 'Muzică' },
   { id: 'food', label: 'Mâncare' },
   { id: 'bars', label: 'Baruri' },
+  { id: 'coffee', label: 'Cafea' },
   { id: 'toilets', label: 'Toalete' },
   { id: 'shopping', label: 'Shopping' },
+  { id: 'beauty', label: 'Beauty' },
   { id: 'fun', label: 'Distracție' },
   { id: 'friends', label: 'Prieteni' },
   { id: 'services', label: 'Servicii' },

@@ -5,42 +5,43 @@
 // crește, atinge un vârf și dispare. Genul și popularitatea sunt ESTIMĂRI, cu
 // un nivel de încredere; semnalele vechi se marchează și apoi expiră.
 //
-// Timpul e în minute de la 18:00 (aceeași axă ca sim/scenario.js).
+// Timpul e în minute de la 18:00 (aceeași axă ca sim/scenario.js). Pozițiile x/y
+// stau lângă standul real al POI-ului (coordonatele hărții oficiale).
 
 export const ACTIVITY_SCRIPTS = [
   {
-    id: 'act-berarie-band', poiId: 'berarie', x: 238, y: 520,
+    id: 'act-berarie-band', poiId: 'berarie', x: 200, y: 226,
     type: 'Concert live spontan', genre: 'Rock', genreConfidence: 0.67,
     start: 110, peak: 165, end: 230, peakPeople: 180, atmosphere: 4.4, posts: 23,
   },
   {
-    id: 'act-shop-dance', poiId: 'fs-party', x: 1186, y: 912,
+    id: 'act-shop-dance', poiId: 'fs-party', x: 706, y: 342,
     type: 'Dans în fața magazinului', genre: 'Pop / dance', genreConfidence: 0.61,
     start: 95, peak: 128, end: 178, peakPeople: 70, atmosphere: 4.1, posts: 9,
   },
   {
-    id: 'act-thebus-cypher', poiId: 'the-bus', x: 440, y: 690,
+    id: 'act-thebus-cypher', poiId: 'the-bus', x: 332, y: 376,
     type: 'Cypher hip-hop', genre: 'Hip-hop', genreConfidence: 0.72,
     start: 150, peak: 200, end: 255, peakPeople: 90, atmosphere: 4.5, posts: 14,
   },
   {
     // Scenariul din spec. §11–12: 21:35 AI-ul detectează o petrecere latino la un bar.
-    id: 'act-latino-bar', poiId: 'bar-promenada', x: 1048, y: 488,
+    id: 'act-latino-bar', poiId: 'bar-promenada', x: 846, y: 326,
     type: 'Petrecere spontană', genre: 'Latino / reggaeton', genreConfidence: 0.74,
     start: 203, peak: 250, end: 305, peakPeople: 140, atmosphere: 4.7, posts: 31,
   },
   {
-    id: 'act-afro-coffee', poiId: 'pick-up', x: 1030, y: 712,
+    id: 'act-afro-coffee', poiId: 'pick-up', x: 850, y: 383,
     type: 'DJ set improvizat', genre: 'Afro house', genreConfidence: 0.58,
     start: 298, peak: 330, end: 372, peakPeople: 60, atmosphere: 4.2, posts: 7,
   },
   {
-    id: 'act-piateta-house', poiId: 'piateta', x: 975, y: 760,
+    id: 'act-piateta-house', poiId: 'piateta', x: 838, y: 480,
     type: 'Promenade Party', genre: 'House', genreConfidence: 0.88,
     start: 345, peak: 392, end: 472, peakPeople: 320, atmosphere: 4.8, posts: 58,
   },
   {
-    id: 'act-beach-acoustic', poiId: null, x: 1430, y: 840,
+    id: 'act-beach-acoustic', poiId: null, x: 1490, y: 640,
     type: 'Sesiune acustică pe plajă', genre: 'Indie / acustic', genreConfidence: 0.55,
     start: 392, peak: 420, end: 466, peakPeople: 50, atmosphere: 4.3, posts: 6,
   },

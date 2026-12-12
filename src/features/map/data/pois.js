@@ -1,38 +1,86 @@
-// Punctele de interes. Fiecare are id stabil, categorie și poziție (spec. §04).
+// Punctele de interes (spec. §04). TOATE pozițiile vin din harta oficială NIBIRU
+// (data/official/venue.js): fiecare POI legat are `official` = id-ul standului din API-ul
+// hărții oficiale sau id-ul clădirii (nib-xxx), iar x/y se iau EXACT de acolo la import.
 //
 // Câmpuri:
-//   id, name, category (vezi categories.js), x, y, zoneId (zones.js)
+//   id, name, category (vezi categories.js), x, y, zoneId (zones.js, calculat automat)
+//   official  – id stand (ex. 'kfc') sau clădire ('nib-117'); lipsește doar la punctele virtuale
 //   lod       – 0 = vizibil mereu, 1 = zoom mediu, 2 = zoom mare (spec. §09)
 //   modes     – ['festival', 'resort'] (implicit ambele) — vezi modes.js
-//   confirmed – false = facilitate neconfirmată pe harta oficială; se afișează ca atare
+//   confirmed – false = facilitate care NU apare pe harta oficială (ex. ridicare brățări);
+//               se afișează ca atare
 //   queue     – { max: persoane la coadă la ocupare 100%, rate: persoane servite/min }
 //   details   – conținut specific categoriei (bottom sheet)
 //
-// Numele locațiilor provin din legenda hărții oficiale 2026. Rating-urile,
-// prețurile, programul, line-up-urile și cozile sunt FICTIVE (date demonstrative).
-// Prezența operatorilor trebuie validată pentru sezonul folosit (spec. §06).
+// Structură:
+//   CURATED – locurile importante, cu id-uri stabile (folosite de Home, scenariu, prieteni,
+//             Live Pulse) și detalii scrise de mână;
+//   restul  – generate din standurile oficiale + clădirile oficiale cu nume (baruri,
+//             top-up, MAI…), cu categorie mapată din legenda oficială și cozi plauzibile.
+// Rating-urile, prețurile, programul, line-up-urile și cozile sunt FICTIVE (demo).
+import { OFFICIAL_BUILDINGS, OFFICIAL_STANDS } from './official/venue';
+import { ZONES } from './zones';
 
 const FESTIVAL_ONLY = ['festival'];
 
-const food = (id, name, x, y, zoneId, d, queue = { max: 30, rate: 3 }) => ({
-  id, name, category: 'food', x, y, zoneId, lod: 1, queue,
+const STAND = Object.fromEntries(OFFICIAL_STANDS.map((s) => [s.id, s]));
+const BUILDING = Object.fromEntries(OFFICIAL_BUILDINGS.map((b) => [b.id, b]));
+const round1 = (v) => Math.round(v * 10) / 10;
+function centroid(poly) {
+  let a = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i];
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    const k = x1 * y2 - x2 * y1;
+    a += k;
+    cx += (x1 + x2) * k;
+    cy += (y1 + y2) * k;
+  }
+  return { x: round1(cx / (3 * a)), y: round1(cy / (3 * a)) };
+}
+// Poziția oficială a unui stand sau a unei clădiri.
+function at(ref) {
+  if (STAND[ref]) return { x: STAND[ref].x, y: STAND[ref].y };
+  if (BUILDING[ref]) return centroid(BUILDING[ref].poly);
+  throw new Error(`pois: referință oficială inexistentă ${ref}`);
+}
+// Zona de aglomerație: cea mai mică zonă care conține punctul, altfel cea mai apropiată margine.
+function zoneFor(x, y) {
+  let best = null;
+  let bestScore = Infinity;
+  for (const z of ZONES) {
+    const d = Math.hypot(z.x - x, z.y - y);
+    const score = d <= z.r ? z.r * 0.01 : d - z.r + 10;
+    if (score < bestScore) {
+      bestScore = score;
+      best = z;
+    }
+  }
+  return best.id;
+}
+// Valoare deterministă 0..1 din id (cozi / rating-uri demo stabile între porniri).
+function hash01(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+const food = (id, official, name, d, queue = { max: 30, rate: 3 }, lod = 1) => ({
+  id, official, name, category: 'food', lod, queue,
   details: { hours: '12:00 – 04:00', ...d },
 });
 
-const shop = (id, name, x, y, type) => ({
-  id, name, category: 'shop', x, y, zoneId: 'z-fashion', lod: 2,
-  queue: { max: 8, rate: 2 },
-  details: { type, rating: 4.3 + ((name.length * 7) % 6) / 10, hours: '10:00 – 02:00' },
-});
-
-export const POIS = [
-  // ---------------- Muzică și entertainment ----------------
+// ---------------- Locurile importante (id-uri stabile) ----------------
+const CURATED = [
+  // Muzică și entertainment
   {
-    id: 'arena', name: 'NIBIRU Arena', category: 'stage', x: 768, y: 1150, zoneId: 'z-arena', lod: 0,
+    id: 'arena', official: 'nibiru-arena', name: 'NIBIRU Arena', category: 'stage', lod: 0,
     details: {
       letter: 'A',
       genre: 'Hip-hop / Trap',
-      description: 'Scena principală a stațiunii, cu zone VIP laterale.',
+      description: 'Scena principală (Scena 02), cu publicul pe platoul din fața ei, Ultra VIP și BAR 16 · VIP.',
       lineup: [
         { start: 60, end: 150, artist: 'Nova Pulse (demo)', genre: 'Hip-hop', popularity: 0.5 },
         { start: 180, end: 260, artist: 'Headliner A (demo)', genre: 'Trap', popularity: 0.95 },
@@ -41,11 +89,11 @@ export const POIS = [
     },
   },
   {
-    id: 'central-stage', name: 'NIBIRU Central Stage', category: 'stage', x: 1236, y: 430, zoneId: 'z-central', lod: 0,
+    id: 'central-stage', official: 'center-stage', name: 'NIBIRU Central Stage', category: 'stage', lod: 0,
     details: {
       letter: 'B',
       genre: 'House / Dance',
-      description: 'A doua scenă, orientată spre promenadă și plajă.',
+      description: 'A doua scenă, în colțul de nord-est, cu publicul pe piațeta dinspre sud-vest.',
       lineup: [
         { start: 60, end: 150, artist: 'Lumen (demo)', genre: 'Deep house', popularity: 0.55 },
         { start: 150, end: 240, artist: 'Live Band (demo)', genre: 'Pop', popularity: 0.6 },
@@ -54,12 +102,12 @@ export const POIS = [
     },
   },
   {
-    id: 'berarie', name: 'Berăria NIBIRU by Ursus', category: 'bar', x: 222, y: 470, zoneId: 'z-berarie', lod: 1,
+    id: 'berarie', official: 'beer-garden', name: 'Beer Garden by Ursus', category: 'bar', lod: 1,
     queue: { max: 25, rate: 5 },
-    details: { letter: 'C', rating: 4.5, price: '$$', hours: '12:00 – 04:00', description: 'Berărie cu terasă și muzică live seara.', seats: 320 },
+    details: { letter: 'C', rating: 4.5, price: '$$', hours: '12:00 – 04:00', description: 'Grădina de bere cu Scena 01, șase baruri Ursus și muzică live seara.', seats: 320 },
   },
   {
-    id: 'the-fool', name: 'The Fool Stand-up Comedy', category: 'show', x: 990, y: 862, zoneId: 'z-fool', lod: 1,
+    id: 'the-fool', official: 'the-fool', name: 'The Fool Stand-up Comedy', category: 'show', lod: 1,
     details: {
       letter: 'D',
       genre: 'Stand-up',
@@ -71,11 +119,11 @@ export const POIS = [
     },
   },
   {
-    id: 'piateta', name: 'Piațeta NIBIRU', category: 'music', x: 975, y: 760, zoneId: 'z-piateta', lod: 0,
+    id: 'piateta', official: 'nib-013', name: 'Love Beach (DJ Corner)', category: 'music', lod: 0,
     details: {
       letter: 'V',
       genre: 'House',
-      description: 'DJ Corner în aer liber, în centrul promenadei. Activitate spontană.',
+      description: 'DJ Corner în aer liber lângă The Fool, pe piațeta din centrul complexului. Activitate spontană.',
       lineup: [
         { start: 90, end: 180, artist: 'DJ Corner — Vela', genre: 'House' },
         { start: 360, end: 470, artist: 'Promenade Party — Orbit Crew', genre: 'House' },
@@ -83,133 +131,290 @@ export const POIS = [
     },
   },
   {
-    id: 'the-bus', name: 'The Bus', category: 'music', x: 440, y: 676, zoneId: 'z-thebus', lod: 1,
-    details: { letter: 'T', genre: 'Hip-hop old-school', description: 'Music spot într-un autobuz transformat în DJ booth.',
+    id: 'the-bus', official: 'the-bus', name: 'The Bus', category: 'music', lod: 1,
+    details: { letter: 'T', genre: 'Hip-hop old-school', description: 'Music spot într-un autobuz transformat în DJ booth, lângă Roata Panoramică.',
       lineup: [{ start: 120, end: 300, artist: 'Vinyl set (demo)', genre: 'Hip-hop' }] },
   },
   {
-    id: 'eclipse', name: 'Eclipse Music Spot', category: 'music', x: 520, y: 560, zoneId: 'z-eclipse', lod: 1,
-    details: { letter: 'R', genre: 'Afro house', description: 'Music spot mic, între terenurile de sport și promenadă.',
+    id: 'eclipse', official: 'eclipse-music', name: 'Eclipse Music Spot', category: 'music', lod: 1,
+    details: { letter: 'R', genre: 'Afro house', description: 'Music spot în Food Corner, lângă cupolele roz.',
       lineup: [{ start: 180, end: 360, artist: 'Eclipse Residents (demo)', genre: 'Afro house' }] },
   },
   {
-    id: 'space-theatre', name: 'NIBIRU Space Theatre', category: 'show', x: 952, y: 712, zoneId: 'z-piateta', lod: 1,
-    details: { letter: 'I', genre: 'Proiecții imersive', description: 'Dom cu proiecții 360° despre sistemul solar.',
+    id: 'space-theatre', official: 'space-theater', name: 'NIBIRU Space Theater', category: 'show', lod: 1,
+    details: { letter: 'I', genre: 'Proiecții imersive', description: 'Sală cu proiecții imersive despre sistemul solar, lângă Mina Square.',
       lineup: [{ start: 0, end: 480, artist: 'Proiecție la fiecare 30 min', genre: 'Imersiv' }] },
   },
 
-  // ---------------- Gastronomie ----------------
-  food('japanos', 'Japanos', 740, 664, 'z-food', { cuisine: 'Asiatică', price: '$$', rating: 4.7, seats: 40, description: 'Sushi, poke și bao.' }),
-  food('pizza-mafia', 'Pizza Mafia', 658, 596, 'z-food', { cuisine: 'Pizza', price: '$', rating: 4.5, seats: 30, description: 'Pizza napoletană la felie.' }, { max: 28, rate: 4 }),
-  food('dabo', 'Dabo Doner', 842, 560, 'z-food', { cuisine: 'Doner', price: '$', rating: 4.4, seats: 20, description: 'Doner kebab și wrap-uri.' }, { max: 36, rate: 2.5 }),
-  food('dominos', 'Domino’s Pizza', 632, 504, 'z-prom-n', { cuisine: 'Pizza', price: '$', rating: 4.6, seats: 24, description: 'Pizza clasică, livrare rapidă la tejghea.' }, { max: 44, rate: 2 }),
-  food('kfc', 'KFC', 868, 580, 'z-food', { cuisine: 'Fast-food', price: '$', rating: 4.2, seats: 40, description: 'Pui crispy și meniuri.' }, { max: 40, rate: 4 }),
-  food('taco-bell', 'Taco Bell', 906, 572, 'z-food', { cuisine: 'Mexicană', price: '$', rating: 4.3, seats: 30, description: 'Tacos, burritos, nachos.' }),
-  food('burgr', 'Burgr Factory', 668, 406, 'z-food-north', { cuisine: 'Burgeri', price: '$$', rating: 4.6, seats: 26, description: 'Smash burgers.' }, { max: 32, rate: 2.5 }),
-  food('nikos', 'Nikos Greek Taverna', 638, 406, 'z-food-north', { cuisine: 'Grecească', price: '$$', rating: 4.5, seats: 36, description: 'Gyros, souvlaki, salate.' }),
-  food('la-mici', 'La Mici', 834, 406, 'z-food-north', { cuisine: 'Românească', price: '$', rating: 4.6, seats: 50, description: 'Mici, cârnați, cartofi.' }, { max: 38, rate: 5 }),
-  food('sea-you', 'Sea You Noodles', 944, 406, 'z-food-north', { cuisine: 'Asiatică', price: '$$', rating: 4.4, seats: 20, description: 'Noodles și wok.' }),
-  food('meat-inc', 'Meat Inc', 1063, 643, 'z-food-arc', { cuisine: 'Grill', price: '$$$', rating: 4.7, seats: 30, description: 'Steak sandwich și BBQ.' }, { max: 24, rate: 1.8 }),
-  food('pokka', 'Pokka Churros', 1094, 673, 'z-food-arc', { cuisine: 'Desert', price: '$', rating: 4.8, seats: 0, description: 'Churros cu sosuri.' }, { max: 22, rate: 4 }),
-  food('vitium', 'Vitium Burgers', 1043, 788, 'z-food-arc', { cuisine: 'Burgeri', price: '$$', rating: 4.5, seats: 24, description: 'Burgeri cu vită maturată.' }),
-  food('galactic', 'Galactic Popcorn', 470, 402, 'z-fun', { cuisine: 'Snacks', price: '$', rating: 4.3, seats: 0, description: 'Popcorn colorat și vată de zahăr.' }, { max: 18, rate: 5 }),
+  // Gastronomie (branduri cunoscute → vizibile de la zoom mediu)
+  food('japanos', 'japanos', 'Japanos', { cuisine: 'Asiatică', price: '$$', rating: 4.7, seats: 40, description: 'Sushi, poke și bao.' }),
+  food('pizza-mafia', 'pizza-mafia', 'Pizza Mafia', { cuisine: 'Pizza', price: '$', rating: 4.5, seats: 30, description: 'Pizza napoletană la felie.' }, { max: 28, rate: 4 }),
+  food('dabo', 'dabo', 'Dabo Doner', { cuisine: 'Doner', price: '$', rating: 4.4, seats: 20, description: 'Doner kebab și wrap-uri.' }, { max: 36, rate: 2.5 }),
+  food('dominos', 'domino-s', 'Domino’s Pizza', { cuisine: 'Pizza', price: '$', rating: 4.6, seats: 24, description: 'Pizza clasică, livrare rapidă la tejghea.' }, { max: 44, rate: 2 }),
+  food('kfc', 'kfc', 'KFC', { cuisine: 'Fast-food', price: '$', rating: 4.2, seats: 40, description: 'Pui crispy și meniuri.' }, { max: 40, rate: 4 }),
+  food('taco-bell', 'taco-bell', 'Taco Bell', { cuisine: 'Mexicană', price: '$', rating: 4.3, seats: 30, description: 'Tacos, burritos, nachos.' }),
+  food('burgr', 'burgr-factory', 'Burgr Factory', { cuisine: 'Burgeri', price: '$$', rating: 4.6, seats: 26, description: 'Smash burgers.' }, { max: 32, rate: 2.5 }),
+  food('nikos', 'nikos', 'Nikos Greek Taverna', { cuisine: 'Grecească', price: '$$', rating: 4.5, seats: 36, description: 'Gyros, souvlaki, salate.' }),
+  food('la-mici', 'la-mici', 'La Mici', { cuisine: 'Românească', price: '$', rating: 4.6, seats: 50, description: 'Mici, cârnați, cartofi.' }, { max: 38, rate: 5 }),
+  food('sea-you', 'sea-you-noodles', 'Sea You Noodles', { cuisine: 'Asiatică', price: '$$', rating: 4.4, seats: 20, description: 'Noodles și wok.' }),
+  food('meat-inc', 'meat-inc', 'Meat Inc', { cuisine: 'Grill', price: '$$$', rating: 4.7, seats: 30, description: 'Steak sandwich și BBQ.' }, { max: 24, rate: 1.8 }),
+  food('pokka', 'pokka', 'Pokka Churros', { cuisine: 'Desert', price: '$', rating: 4.8, seats: 0, description: 'Churros cu sosuri.' }, { max: 22, rate: 4 }),
+  food('vitium', 'vitium-burgers', 'Vitium Burgers', { cuisine: 'Burgeri', price: '$$', rating: 4.5, seats: 24, description: 'Burgeri cu vită maturată.' }),
+  food('galactic', 'safir-popcorn', 'Galactic Popcorn', { cuisine: 'Snacks', price: '$', rating: 4.3, seats: 0, description: 'Popcorn colorat și vată de zahăr.' }, { max: 18, rate: 5 }),
+  food('splendid', 'splendid-chicken', 'Splendid Chicken', { cuisine: 'Fast-food', price: '$', rating: 4.4, seats: 20, description: 'Pui crocant și wings.' }, { max: 30, rate: 3.5 }),
+  food('baneasa', 'shaormeria-baneasa', 'Shaormeria Băneasă', { cuisine: 'Shaorma', price: '$', rating: 4.6, seats: 16, description: 'Shaorma clasică, la grătar.' }, { max: 42, rate: 3 }),
+  food('cartofisserie', 'cartofisserie', 'Cartofisserie', { cuisine: 'Street food', price: '$', rating: 4.5, seats: 0, description: 'Cartofi prăjiți cu sosuri.' }, { max: 26, rate: 5 }),
+  food('treevi', 'treevi-bao-house', 'Treevi / Bao House', { cuisine: 'Asiatică', price: '$$', rating: 4.5, seats: 18, description: 'Bao, pizza Treevi și băuturi reci.' }),
+  food('fs-porc', 'porc', 'PORC', { cuisine: 'Grill', price: '$$', rating: 4.5, seats: 20, description: 'Sandvișuri cu porc tras și BBQ.' }, { max: 24, rate: 3 }, 2),
 
-  // ---------------- Baruri și cafenele ----------------
-  { id: 'bar-arena-w', name: 'Bar Arena Vest', category: 'bar', x: 655, y: 958, zoneId: 'z-arena', lod: 1, queue: { max: 45, rate: 6 },
-    details: { rating: 4.2, price: '$$', hours: '18:00 – 04:00', description: 'Bar lângă intrarea vestică în arenă.' } },
-  { id: 'bar-arena-vip', name: 'Bar VIP Arena', category: 'bar', x: 875, y: 1060, zoneId: 'z-arena', lod: 2, modes: FESTIVAL_ONLY, queue: { max: 12, rate: 4 },
-    details: { rating: 4.6, price: '$$$', hours: '18:00 – 04:00', description: 'Acces doar cu brățară VIP.', restricted: 'VIP' } },
-  { id: 'bar-promenada', name: 'Bar Promenadă', category: 'bar', x: 1048, y: 466, zoneId: 'z-prom-ne', lod: 1, queue: { max: 30, rate: 5 },
-    details: { rating: 4.4, price: '$$', hours: '12:00 – 04:00', description: 'Cocktailuri lângă Central Stage.' } },
-  { id: 'bar-est', name: 'Ursus Sports Bar', category: 'bar', x: 1172, y: 592, zoneId: 'z-prom-e', lod: 1, queue: { max: 26, rate: 4 },
-    details: { rating: 4.3, price: '$$', hours: '12:00 – 04:00', description: 'Bere la draft și ecrane mari.' } },
-  { id: 'altos', name: 'Altos Bar', category: 'bar', x: 790, y: 592, zoneId: 'z-food', lod: 2, queue: { max: 20, rate: 4 },
+  // Baruri și cafenele
+  { id: 'bar-arena-w', official: 'house-of-glo', name: 'House of Glo', category: 'bar', lod: 1, queue: { max: 45, rate: 6 },
+    details: { rating: 4.2, price: '$$', hours: '18:00 – 04:00', description: 'Bar pe latura vestică a arenei.' } },
+  { id: 'bar-arena-vip', official: 'nib-010', name: 'BAR 16 · VIP', category: 'bar', lod: 2, modes: FESTIVAL_ONLY, queue: { max: 12, rate: 4 },
+    details: { rating: 4.6, price: '$$$', hours: '18:00 – 04:00', description: 'Barul VIP din arenă — acces doar cu brățară VIP.', restricted: 'VIP' } },
+  { id: 'bar-promenada', official: 'cocktail-bar-plus-kiss-fm', name: 'Cocktail bar + Kiss FM', category: 'bar', lod: 1, queue: { max: 30, rate: 5 },
+    details: { rating: 4.4, price: '$$', hours: '12:00 – 04:00', description: 'Cocktailuri și DJ Kiss FM, între Food Arc și Central Stage.' } },
+  { id: 'bar-est', official: 'ursus-sport-bar', name: 'Ursus Sports Bar', category: 'bar', lod: 1, queue: { max: 26, rate: 4 },
+    details: { rating: 4.3, price: '$$', hours: '12:00 – 04:00', description: 'Bere la draft și ecrane mari, pe promenadă.' } },
+  { id: 'altos', official: 'nuba-2', name: 'Altos Bar', category: 'bar', lod: 2, queue: { max: 20, rate: 4 },
     details: { rating: 4.5, price: '$$', hours: '16:00 – 04:00', description: 'Bar de cocktailuri în Food Corner.' } },
-  { id: 'pick-up', name: 'Pick Up Coffee', category: 'cafe', x: 1037, y: 693, zoneId: 'z-food-arc', lod: 2, queue: { max: 14, rate: 3 },
+  { id: 'pick-up', official: 'pick-up-coffee', name: 'Pick Up Coffee', category: 'cafe', lod: 1, queue: { max: 14, rate: 3 },
     details: { rating: 4.6, price: '$', hours: '08:00 – 02:00', description: 'Cafea de specialitate și limonadă.' } },
-  { id: 'book-zone', name: 'Book Zone + Cafenea', category: 'cafe', x: 720, y: 522, zoneId: 'z-prom-n', lod: 2, queue: { max: 10, rate: 2 },
+  { id: 'book-zone', official: 'book-zone-plus-cafenea', name: 'Book Zone + Cafenea', category: 'cafe', lod: 2, queue: { max: 10, rate: 2 },
     details: { rating: 4.8, price: '$', hours: '10:00 – 00:00', description: 'Cafenea liniștită cu librărie.' } },
 
-  // ---------------- Shopping ----------------
-  { id: 'lidl', name: 'Lidl', category: 'shop', x: 1318, y: 558, zoneId: 'z-lidl', lod: 1, queue: { max: 40, rate: 6 },
+  // Shopping și beauty
+  { id: 'lidl', official: 'lidl-2', name: 'Lidl', category: 'shop', lod: 1, queue: { max: 40, rate: 6 },
     details: { type: 'Supermarket', rating: 4.4, hours: '08:00 – 02:00', description: 'Supermarket cu produse de bază, apă și snacks.' } },
-  shop('fs-porc', 'PORC', 1213, 640, 'Haine'),
-  shop('fs-neovista', 'Neovista', 1213, 730, 'Ochelari'),
-  shop('fs-ice', 'Ice Concept', 1213, 820, 'Accesorii'),
-  shop('fs-party', 'Party Shop', 1213, 910, 'Merchandise'),
-  shop('fs-urban', 'Urban Brands', 1213, 1000, 'Haine'),
+  { id: 'fs-neovista', official: 'neovista', name: 'Neovista', category: 'beauty', lod: 2, queue: { max: 8, rate: 1.5 },
+    details: { type: 'Optică', rating: 4.5, hours: '10:00 – 02:00' } },
+  { id: 'fs-ice', official: 'ice-concept', name: 'ICE Concept', category: 'shop', lod: 2, queue: { max: 8, rate: 2 },
+    details: { type: 'Accesorii', rating: 4.4, hours: '10:00 – 02:00' } },
+  { id: 'fs-party', official: 'party-shop', name: 'Party Shop', category: 'shop', lod: 2, queue: { max: 8, rate: 2 },
+    details: { type: 'Merchandise', rating: 4.3, hours: '10:00 – 02:00' } },
+  { id: 'fs-urban', official: 'secret-fashion-society', name: 'Secret Fashion Society', category: 'shop', lod: 2, queue: { max: 8, rate: 2 },
+    details: { type: 'Haine', rating: 4.6, hours: '10:00 – 02:00' } },
 
-  // ---------------- Distracție și relaxare ----------------
-  { id: 'hype-play', name: 'Hype Play', category: 'gaming', x: 1005, y: 1063, zoneId: 'z-hype', lod: 1, queue: { max: 50, rate: 5 },
+  // Distracție și relaxare
+  { id: 'hype-play', official: 'hype-play', name: 'Hype Play', category: 'gaming', lod: 1, queue: { max: 50, rate: 5 },
     details: { letter: 'E', price: '25 – 60 lei', rating: 4.6, restrictions: 'Unele jocuri: minim 1,20 m', status: 'operational', description: 'Arcade, simulatoare și zone de joacă interactive.' } },
-  { id: 'amusement-park', name: 'Parc de distracții', category: 'attraction', x: 420, y: 352, zoneId: 'z-fun', lod: 1, queue: { max: 60, rate: 6 },
-    details: { letter: 'F', price: '20 – 40 lei / tură', rating: 4.5, restrictions: 'Roller coaster: minim 1,30 m', status: 'operational', description: 'Carusele, roller coaster și atracții pentru familii.' } },
-  { id: 'planet-museum', name: 'Muzeul Planetelor', category: 'attraction', x: 533, y: 898, zoneId: 'z-planets', lod: 1, queue: { max: 15, rate: 6 },
-    details: { letter: 'G', price: 'Gratuit', rating: 4.7, restrictions: 'Fără restricții', status: 'operational', description: 'Parc tematic cu planetele sistemului solar la scară.' } },
-  { id: 'ferris-wheel', name: 'Roata panoramică', category: 'attraction', x: 370, y: 668, zoneId: 'z-thebus', lod: 1, queue: { max: 40, rate: 4 },
+  { id: 'amusement-park', official: 'fly-tower', name: 'Parc de distracții', category: 'attraction', lod: 1, queue: { max: 60, rate: 6 },
+    details: { letter: 'F', price: '20 – 40 lei / tură', rating: 4.5, restrictions: 'Fly Tower / Enterprise: minim 1,30 m', status: 'operational', description: 'Fly Tower, Enterprise, Pendul, pista cu mașinuțe și jocuri de îndemânare.' } },
+  { id: 'planet-museum', official: 'muzeul-planetelor', name: 'Muzeul Planetelor', category: 'attraction', lod: 1, queue: { max: 15, rate: 6 },
+    details: { letter: 'G', price: 'Gratuit', rating: 4.7, restrictions: 'Fără restricții', status: 'operational', description: 'Parcul cu planetele sistemului solar, în vestul complexului.' } },
+  { id: 'ferris-wheel', official: 'ferris-wheel', name: 'Roata Panoramică', category: 'attraction', lod: 1, queue: { max: 40, rate: 4 },
     details: { letter: 'H', price: '30 lei', rating: 4.8, restrictions: 'Copiii sub 12 ani doar însoțiți', status: 'operational', description: 'Priveliște peste stațiune și mare.' } },
-  { id: 'zipline', name: 'Tiroliana Lidl', category: 'attraction', x: 618, y: 778, zoneId: 'z-alley-j', lod: 1, queue: { max: 25, rate: 1.5 },
-    details: { letter: 'J', price: '35 lei', rating: 4.6, restrictions: 'Greutate 30 – 110 kg', status: 'operational', description: 'Tiroliană peste aleea centrală.' } },
-  { id: 'reptile', name: 'Expo Reptile', category: 'attraction', x: 358, y: 733, zoneId: 'z-planets', lod: 2, queue: { max: 12, rate: 3 },
-    details: { letter: 'L', price: '20 lei', rating: 4.2, restrictions: 'Fără restricții', status: 'operational', description: 'Expoziție de reptile.' } },
-  { id: 'basket', name: 'Teren de baschet', category: 'sport', x: 583, y: 548, zoneId: 'z-sport', lod: 2,
+  { id: 'zipline', official: 'lidl-tower', name: 'Tiroliana Lidl', category: 'attraction', lod: 1, queue: { max: 25, rate: 1.5 },
+    details: { letter: 'J', price: '35 lei', rating: 4.6, restrictions: 'Greutate 30 – 110 kg', status: 'operational', description: 'Tiroliană între Lidl Tower #2 și Lidl Tower #1.' } },
+  { id: 'basket', official: 'basketball-court', name: 'Teren de baschet', category: 'sport', lod: 2,
     details: { letter: 'O', price: 'Gratuit', restrictions: 'Rezervare la help desk', status: 'operational', description: 'Teren 3×3.' } },
-  { id: 'padel', name: 'Terenuri de padel', category: 'sport', x: 650, y: 548, zoneId: 'z-sport', lod: 2, queue: { max: 8, rate: 0.3 },
+  { id: 'padel', official: 'padel-court', name: 'Terenuri de padel', category: 'sport', lod: 2, queue: { max: 8, rate: 0.3 },
     details: { letter: 'P', price: '80 lei / oră', restrictions: 'Rezervare', status: 'operational', description: 'Două terenuri de padel.' } },
-  { id: 'roller', name: 'Roller Rink', category: 'sport', x: 210, y: 655, zoneId: 'z-berarie', lod: 1, queue: { max: 20, rate: 2 },
+  { id: 'roller', official: 'energy-games-roller-rink', name: 'Energy Games Roller Rink', category: 'sport', lod: 1, queue: { max: 20, rate: 2 },
     details: { letter: 'Q', price: '30 lei', restrictions: 'Echipament inclus', status: 'operational', description: 'Patinoar cu role.' } },
-  { id: 'quiet-park', name: 'Parcul Planetelor — zonă de relaxare', category: 'quiet', x: 150, y: 960, zoneId: 'z-park', lod: 1,
-    details: { description: 'Peluze umbrite, departe de scene. Ideal pentru pauze.' } },
-  { id: 'quiet-lawns', name: 'Peluzele centrale', category: 'quiet', x: 760, y: 840, zoneId: 'z-lawns', lod: 1,
+  { id: 'quiet-park', name: 'Parcul Planetelor — zonă de relaxare', category: 'quiet', x: 165, y: 560, lod: 1,
+    details: { description: 'Peluzele mari din vestul complexului, departe de scene. Ideal pentru pauze.' } },
+  { id: 'quiet-lawns', name: 'Peluzele centrale', category: 'quiet', x: 630, y: 470, lod: 1,
     details: { description: 'Iarbă și bănci între Food Corner și arenă.' } },
 
-  // ---------------- Toalete ----------------
-  { id: 'wc-nw', name: 'Toalete Nord-Vest', category: 'wc', x: 119, y: 479, zoneId: 'z-wc-nw', lod: 1, queue: { max: 14, rate: 3 },
+  // Toalete (doar cele două de pe harta oficială)
+  { id: 'wc-nw', official: 'nib-117', name: 'WC 1 (Nord-Vest)', category: 'wc', lod: 1, queue: { max: 14, rate: 3 },
     details: { type: 'Mixt', accessible: true, supplies: { water: true, soap: true }, cleanEvery: 40, cleanOffset: 5 } },
-  { id: 'wc-north', name: 'Toalete Promenadă', category: 'wc', x: 993, y: 403, zoneId: 'z-wc-north', lod: 1, queue: { max: 18, rate: 3.5 },
+  { id: 'wc-north', official: 'nib-129', name: 'WC Promenadă', category: 'wc', lod: 1, queue: { max: 18, rate: 3.5 },
     details: { type: 'F / B separat', accessible: true, supplies: { water: true, soap: true }, cleanEvery: 35, cleanOffset: 12 } },
-  { id: 'wc-arena', name: 'Toalete Arena', category: 'wc', x: 896, y: 990, zoneId: 'z-wc-arena', lod: 1, queue: { max: 22, rate: 3 },
-    details: { type: 'F / B separat', accessible: false, supplies: { water: true, soap: null }, cleanEvery: 45, cleanOffset: 20 } },
 
-  // ---------------- Servicii și infrastructură ----------------
-  { id: 'first-aid', name: 'Spital / Prim ajutor', category: 'firstAid', x: 122, y: 637, zoneId: 'z-berarie', lod: 1,
+  // Servicii și infrastructură
+  { id: 'first-aid', official: 'nib-095', name: 'Cort Medical', category: 'firstAid', lod: 1,
     details: { description: 'Asistență medicală permanentă. În urgențe urmați indicațiile personalului.', hours: 'Non-stop' } },
-  { id: 'help-desk', name: 'Help Desk', category: 'info', x: 1212, y: 660, zoneId: 'z-prom-e', lod: 1,
+  { id: 'medical-se', official: 'medical', name: 'Medical (Poarta 2)', category: 'firstAid', lod: 1,
+    details: { description: 'Punct medical lângă Poarta Acces 2.', hours: 'Non-stop' } },
+  { id: 'help-desk', official: 'help-desk', name: 'Help Desk', category: 'info', lod: 1,
     details: { description: 'Informații, obiecte pierdute, rezervări terenuri.', hours: '10:00 – 03:00' } },
-  { id: 'gate-nw', name: 'Acces Rapid Nord-Vest', category: 'entrance', x: 88, y: 296, zoneId: 'z-gate-nw', lod: 1, queue: { max: 120, rate: 25 },
-    details: { description: 'Intrare și ieșire dinspre camping, gară și parcare.', hours: 'Non-stop' } },
-  { id: 'gate-se', name: 'Acces Rapid Sud-Est', category: 'entrance', x: 1296, y: 1188, zoneId: 'z-gate-se', lod: 1, queue: { max: 120, rate: 25 },
-    details: { description: 'Intrare și ieșire dinspre Costinești și plajă.', hours: 'Non-stop' } },
-  { id: 'wristband', name: 'Ridicare brățări', category: 'wristband', x: 150, y: 340, zoneId: 'z-gate-nw', lod: 1, modes: FESTIVAL_ONLY, queue: { max: 160, rate: 12 },
-    details: { description: 'Schimbă biletul pe brățara festivalului. Ai nevoie de buletin și codul QR.', hours: '12:00 – 02:00' } },
-  { id: 'topup-nw', name: 'Top-up Nord', category: 'topup', x: 262, y: 322, zoneId: 'z-gate-nw', lod: 2, queue: { max: 20, rate: 4 },
+  { id: 'gate-nw', official: 'nib-156', name: 'Poarta Acces 1', category: 'entrance', lod: 1, queue: { max: 120, rate: 25 },
+    details: { description: 'Intrarea de nord-vest, dinspre stația de autobuz, parcare și camping.', hours: 'Non-stop' } },
+  { id: 'gate-se', official: 'nib-008', name: 'Poarta Acces 2', category: 'entrance', lod: 1, queue: { max: 120, rate: 25 },
+    details: { description: 'Intrarea de sud-est, dinspre Costinești și plajă.', hours: 'Non-stop' } },
+  { id: 'gate-arena', official: 'poarta-acces', name: 'Poarta Acces Arena', category: 'entrance', lod: 2, modes: FESTIVAL_ONLY, queue: { max: 90, rate: 20 },
+    details: { description: 'Controlul de acces în NIBIRU Arena.', hours: '18:00 – 04:00' } },
+  { id: 'wristband', name: 'Ridicare brățări', category: 'wristband', x: 232, y: 96, lod: 1, modes: FESTIVAL_ONLY, confirmed: false, queue: { max: 160, rate: 12 },
+    details: { description: 'Schimbă biletul pe brățara festivalului, în fața Porții Acces 1. Ai nevoie de buletin și codul QR.', hours: '12:00 – 02:00' } },
+  { id: 'topup-nw', official: 'nib-198', name: 'Top-up 03 (Poarta 1)', category: 'topup', lod: 2, queue: { max: 20, rate: 4 },
     details: { description: 'Încarcă brățara cashless.', hours: '12:00 – 04:00' } },
-  { id: 'topup-e', name: 'Top-up Promenadă', category: 'topup', x: 980, y: 452, zoneId: 'z-prom-ne', lod: 2, queue: { max: 20, rate: 4 },
+  { id: 'topup-e', official: 'nib-302', name: 'Top-up 10 (Promenada Est)', category: 'topup', lod: 2, queue: { max: 20, rate: 4 },
     details: { description: 'Încarcă brățara cashless.', hours: '12:00 – 04:00' } },
-  { id: 'locker', name: 'Locker — Fanbox', category: 'locker', x: 162, y: 384, zoneId: 'z-gate-nw', lod: 2,
+  { id: 'locker', name: 'Locker — Fanbox', category: 'locker', x: 214, y: 168, lod: 2, confirmed: false,
     details: { description: 'Dulapuri pentru bagaje și încărcare telefoane (în funcție de disponibilitate).', hours: '12:00 – 04:00' } },
-  { id: 'police', name: 'Poliție (MAI)', category: 'security', x: 1215, y: 1087, zoneId: 'z-fashion', lod: 2,
+  { id: 'police', official: 'nib-299', name: 'MAI (Poarta 2)', category: 'security', lod: 2,
     details: { description: 'Punct de ordine publică.', hours: 'Non-stop' } },
-  { id: 'vip-arena', name: 'Zonă VIP Arena', category: 'vip', x: 644, y: 1040, zoneId: 'z-arena', lod: 2, modes: FESTIVAL_ONLY,
+  { id: 'police-nw', official: 'nib-303', name: 'MAI (Poarta 1)', category: 'security', lod: 2,
+    details: { description: 'Punct de ordine publică.', hours: 'Non-stop' } },
+  { id: 'vip-arena', official: 'nib-009', name: 'Ultra VIP Arena', category: 'vip', lod: 2, modes: FESTIVAL_ONLY,
     details: { description: 'Acces restricționat — doar brățări VIP.', restricted: 'VIP' } },
-  { id: 'camping', name: 'Camping', category: 'camping', x: 420, y: 130, zoneId: 'z-gate-nw', lod: 1, modes: FESTIVAL_ONLY,
-    details: { description: 'Zona de camping a festivalului, cu acces prin Acces Rapid Nord-Vest.' } },
-  { id: 'parking', name: 'Parcare', category: 'parking', x: -200, y: 60, zoneId: 'z-gate-nw', lod: 1,
-    details: { description: 'Parcare la vest de calea ferată.' } },
-  { id: 'bus', name: 'Stație NIBIRU Vest', category: 'transport', x: -150, y: 300, zoneId: 'z-gate-nw', lod: 1, transport: 'bus',
+  { id: 'camping', official: 'nib-351', name: 'Camping', category: 'camping', lod: 1, modes: FESTIVAL_ONLY,
+    details: { description: 'Zona de camping a festivalului, la nord de complex, cu acces prin Poarta Acces 1.' } },
+  { id: 'parking', official: 'nib-402', x: -330, y: -400, name: 'Parcare 1', category: 'parking', lod: 1,
+    details: { description: 'Parcarea principală, la nord-vest, dincolo de calea ferată (intrarea dinspre complex).' } },
+  { id: 'bus', official: 'nib-401', x: -150, y: -120, name: 'Stație autobuz NIBIRU', category: 'transport', lod: 1, transport: 'bus',
     details: { description: 'Autobuze NIBIRU spre Tuzla – Constanța și shuttle-ul de la parcare.' } },
-  { id: 'train', name: 'Gara Costinești', category: 'transport', x: -156, y: 1294, zoneId: 'z-gate-nw', lod: 1, transport: 'train',
-    details: { description: 'Gara de pe linia Constanța – Mangalia. Programul real se confirmă cu operatorul.' } },
-  { id: 'bus-se', name: 'Stație NIBIRU Sud-Est', category: 'transport', x: 1330, y: 1316, zoneId: 'z-gate-se', lod: 1, transport: 'bus',
-    details: { description: 'Autobuze NIBIRU spre Costinești Centru.' } },
+  { id: 'train', name: 'Spre Gara Costinești', category: 'transport', x: -70, y: 1080, lod: 1, transport: 'train', confirmed: false,
+    details: { description: 'Gara Costinești (linia Constanța – Mangalia) e la ~1 km sud de complex, de-a lungul căii ferate. Programul real se confirmă cu operatorul.' } },
+  { id: 'bus-se', name: 'Stație NIBIRU Sud-Est', category: 'transport', x: 985, y: 815, lod: 1, transport: 'bus', confirmed: false,
+    details: { description: 'Autobuze NIBIRU spre Costinești Centru, la ieșirea din Poarta Acces 2.' } },
 
-  // Puncte de întâlnire sugerate de aplicație (virtuale, nu instalații fizice)
-  { id: 'meet-circle', name: 'Punct de întâlnire — Rondul Planetelor', category: 'meeting', x: 352, y: 852, zoneId: 'z-planets', lod: 1, virtual: true,
-    details: { description: 'Rondul central din Parcul Planetelor. Ușor de găsit, rar aglomerat.' } },
-  { id: 'meet-ferris', name: 'Punct de întâlnire — Rondul de Vest', category: 'meeting', x: 313, y: 615, zoneId: 'z-thebus', lod: 1, virtual: true,
-    details: { description: 'Rondul de lângă Roata panoramică.' } },
-  { id: 'meet-lawn', name: 'Punct de întâlnire — Peluze', category: 'meeting', x: 818, y: 700, zoneId: 'z-lawns', lod: 1, virtual: true,
+  // Puncte de întâlnire sugerate de aplicație (virtuale, nu instalații fizice) — pe nodurile-reper
+  { id: 'meet-circle', name: 'Punct de întâlnire — Parcul Planetelor', category: 'meeting', x: 191, y: 450, lod: 1, virtual: true,
+    details: { description: 'Aleea din mijlocul Parcului Planetelor. Ușor de găsit, rar aglomerat.' } },
+  { id: 'meet-ferris', name: 'Punct de întâlnire — Roata Panoramică', category: 'meeting', x: 277, y: 279, lod: 1, virtual: true,
+    details: { description: 'Rondul de lângă Roata Panoramică.' } },
+  { id: 'meet-lawn', name: 'Punct de întâlnire — Peluze', category: 'meeting', x: 654, y: 398, lod: 1, virtual: true,
     details: { description: 'Vârful peluzelor centrale, între Food Corner și arenă.' } },
 ];
 
+// ---------------- Restul standurilor oficiale ----------------
+// Entitățile "agent" / "hub" ale API-ului sunt duplicate sau grupări (fără stand propriu),
+// iar câteva standuri sunt acoperite deja de un POI de mai sus.
+const SKIP = new Set([
+  'scena', 'scena-2', 'padel-court-2', 'grm', 'hub-nibiru', 'hub-nibiru-selly', 'ent-dubai-modish', 'ent-girl-code-nibiru',
+]);
+const isAgent = (s) => s.type === 'agent' || s.type === 'hub';
+const KEEP_AGENTS = new Set(['ent-troll-escape']);
+// Branduri cunoscute: vizibile de la zoom mediu (lod 1); restul doar la zoom mare.
+const FAMOUS = new Set([
+  'red-bull', 'redbull', 'tuborg', 'jagermeister', 'ursus-cooler', 'ursus-beer-station', 'ursus-remix', 'kozel',
+  'emag', 'alibaba', 'oppo', 'henkel', 'bt', 'bt-mclaren', 'enterprise', 'tacobell', 'trenta-pizza', 'little-new-york',
+]);
+// id-uri de stand care s-ar ciocni cu un POI curat / categorii corectate manual
+const ID_OVERRIDE = { lidl: 'lidl-tower-2' };
+const CATEGORY_OVERRIDE = { lidl: 'attraction' };
+const RENAME = { lidl: 'Lidl Tower #2', 'lidl-tower': 'Lidl Tower #1', 'seray-shaorma': 'La Bâlci', 'urban-brands': 'Urban Braids' };
+
+function categoryFor(s) {
+  const n = s.name.toLowerCase();
+  switch (s.cat) {
+    case 'food': return 'food';
+    case 'coffee': return 'cafe';
+    case 'nightlife': return 'bar';
+    case 'shopping': return 'shop';
+    case 'beauty': return 'beauty';
+    case 'financial': return 'info';
+    case 'government': return 'info';
+    case 'transport': return 'entrance';
+    case 'health': return /medical/.test(n) ? 'firstAid' : 'shop';
+    case 'activities':
+      if (/padel|court|fit|roller|skate/.test(n)) return 'sport';
+      if (/gaming|lounge|hype/.test(n)) return 'gaming';
+      if (/sports bar/.test(n)) return 'bar';
+      return 'attraction';
+    case 'entertainment':
+      if (/escape|mclaren/.test(n)) return 'gaming';
+      if (/the bus|eclipse/.test(n)) return 'music';
+      return 'attraction';
+    default: return 'attraction';
+  }
+}
+function cuisineOf(n) {
+  if (/pizza|treevi/.test(n)) return 'Pizza';
+  if (/burger|burgr/.test(n)) return 'Burgeri';
+  if (/shaorm|doner|kebab|gyros|bâlci|balci/.test(n)) return 'Shaorma & doner';
+  if (/donut|waffle|vafe|ice cream|cannol|baklava|churros|popcorn|sweet|macaroni|panadrino/.test(n)) return 'Desert & snacks';
+  if (/bbq|meat|grill|mici|porc|jambon/.test(n)) return 'Grill';
+  if (/noodle|japan|bao|asia/.test(n)) return 'Asiatică';
+  if (/vending|sprite|takis/.test(n)) return 'Snacks & băuturi';
+  return 'Street food';
+}
+const QUEUE = {
+  food: (r) => ({ max: Math.round(16 + r * 26), rate: Math.round((2 + r * 2.5) * 10) / 10 }),
+  bar: (r) => ({ max: Math.round(18 + r * 20), rate: Math.round((4 + r * 2) * 10) / 10 }),
+  cafe: (r) => ({ max: Math.round(8 + r * 8), rate: 2.5 }),
+  shop: (r) => ({ max: Math.round(5 + r * 6), rate: 2 }),
+  beauty: (r) => ({ max: Math.round(3 + r * 4), rate: 0.6 }),
+  attraction: (r) => ({ max: Math.round(14 + r * 26), rate: Math.round((2 + r * 3) * 10) / 10 }),
+  gaming: (r) => ({ max: Math.round(10 + r * 16), rate: 3 }),
+  sport: () => ({ max: 8, rate: 0.4 }),
+  topup: () => ({ max: 16, rate: 4 }),
+};
+function detailsFor(category, name, r) {
+  const rating = Math.round((4.1 + r * 0.7) * 10) / 10;
+  switch (category) {
+    case 'food':
+      return { cuisine: cuisineOf(name.toLowerCase()), price: r > 0.7 ? '$$' : '$', rating, hours: '12:00 – 04:00' };
+    case 'bar':
+      return { rating, price: '$$', hours: '16:00 – 04:00' };
+    case 'cafe':
+      return { rating, price: '$', hours: '09:00 – 02:00' };
+    case 'shop':
+      return { type: 'Stand de brand', rating, hours: '10:00 – 02:00' };
+    case 'beauty':
+      return { type: 'Beauty / styling', rating, hours: '10:00 – 02:00' };
+    case 'attraction':
+    case 'gaming':
+    case 'sport':
+      return { price: '15 – 40 lei', rating, status: 'operational' };
+    case 'topup':
+      return { description: 'Încarcă brățara cashless.', hours: '12:00 – 04:00' };
+    default:
+      return { hours: '12:00 – 04:00' };
+  }
+}
+
+const curatedOfficial = new Set(CURATED.map((p) => p.official).filter(Boolean));
+const fromStands = OFFICIAL_STANDS.filter(
+  (s) => !curatedOfficial.has(s.id) && !SKIP.has(s.id) && (!isAgent(s) || KEEP_AGENTS.has(s.id))
+).map((s) => {
+  const category = CATEGORY_OVERRIDE[s.id] || categoryFor(s);
+  const r = hash01(s.id);
+  const q = QUEUE[category];
+  return {
+    id: ID_OVERRIDE[s.id] || s.id,
+    official: s.id,
+    name: RENAME[s.id] || s.name,
+    category,
+    lod: FAMOUS.has(s.id) ? 1 : 2,
+    ...(q ? { queue: q(r) } : {}),
+    details: detailsFor(category, s.name, r),
+  };
+});
+
+// Clădiri oficiale cu nume, fără stand în API (BAR 01…16, Top-up 01…16, Gyros, Kent, Miniso…).
+const BUILDING_CATEGORY = { nightlife: 'bar', food: 'food', shopping: 'shop', beauty: 'beauty', entertainment: 'attraction' };
+const linkedBuildings = new Set([
+  ...CURATED.map((p) => p.official).filter((o) => o && o.startsWith('nib-')),
+  ...OFFICIAL_STANDS.map((s) => s.id),
+]);
+const fromBuildings = OFFICIAL_BUILDINGS.filter((b) => {
+  if (!b.name || b.kind === 'area' || linkedBuildings.has(b.id) || (b.slug && STAND[b.slug])) return false;
+  if (/^top-up/i.test(b.name)) return true;
+  return !!BUILDING_CATEGORY[b.cat] && !/ursus beer garden bar|mina square|signature by g/i.test(b.name);
+}).map((b) => {
+  const category = /^top-up/i.test(b.name) ? 'topup' : BUILDING_CATEGORY[b.cat];
+  const r = hash01(b.id);
+  const q = QUEUE[category];
+  return {
+    id: b.id,
+    official: b.id,
+    name: b.name === 'Red Bull' ? 'Red Bull (Promenadă)' : b.name,
+    category,
+    lod: 2,
+    ...(q ? { queue: q(r) } : {}),
+    details: detailsFor(category, b.name, r),
+  };
+});
+
+export const POIS = [...CURATED, ...fromStands, ...fromBuildings].map((p) => {
+  // x/y explicite au prioritate (ex. stația de autobuz: marginea zonei oficiale, lângă alee)
+  const pos = p.x !== undefined ? { x: p.x, y: p.y } : at(p.official);
+  return { ...p, ...pos, zoneId: p.zoneId || zoneFor(pos.x, pos.y) };
+});
+
 export const poiById = Object.fromEntries(POIS.map((p) => [p.id, p]));
+
+// Clădire oficială (nib-xxx) → POI-ul ei (tap pe clădire în 3D, legătura cu modelele).
+export const POI_BY_BUILDING = (() => {
+  const byStand = Object.fromEntries(POIS.filter((p) => p.official).map((p) => [p.official, p.id]));
+  const out = {};
+  for (const b of OFFICIAL_BUILDINGS) {
+    const id = byStand[b.id] || (b.slug && byStand[b.slug]);
+    if (id) out[b.id] = id;
+  }
+  return out;
+})();

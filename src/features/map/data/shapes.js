@@ -82,3 +82,59 @@ export function cluster(cx, cy, radius, count, seed) {
 }
 
 export const DEG = Math.PI / 180;
+
+// Dreptunghiul orientat minim al unui poligon convex: { x, y (centru), L (latura lungă),
+// W, angle (direcția laturii lungi, 0..π) }. Folosit ca "cadru" al clădirilor oficiale.
+export function obb(poly) {
+  let best = null;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i];
+    const [bx, by] = poly[(i + 1) % poly.length];
+    const ang = Math.atan2(by - ay, bx - ax);
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    let u0 = Infinity;
+    let u1 = -Infinity;
+    let v0 = Infinity;
+    let v1 = -Infinity;
+    for (const [x, y] of poly) {
+      const u = x * c + y * s;
+      const v = -x * s + y * c;
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    const area = (u1 - u0) * (v1 - v0);
+    if (!best || area < best.area - 1e-6) {
+      const cu = (u0 + u1) / 2;
+      const cv = (v0 + v1) / 2;
+      best = { area, ang, a: u1 - u0, b: v1 - v0, x: cu * c - cv * s, y: cu * s + cv * c };
+    }
+  }
+  let { ang, a: L, b: W } = best;
+  if (W > L) {
+    [L, W] = [W, L];
+    ang += Math.PI / 2;
+  }
+  ang = ((ang % Math.PI) + Math.PI) % Math.PI;
+  return { x: best.x, y: best.y, L, W, angle: ang };
+}
+
+// Mută un desen dintr-un cadru vechi în altul nou: p → cadrul vechi (u, v) → scalare
+// (su, sv) → cadrul nou. Cadru = { x, y, angle }. Folosit ca modelele 3D desenate pe
+// harta veche să ajungă exact pe amprenta oficială (vezi data/models.js).
+export function frameMap(from, to, su = 1, sv = su) {
+  const c0 = Math.cos(from.angle || 0);
+  const s0 = Math.sin(from.angle || 0);
+  const c1 = Math.cos(to.angle || 0);
+  const s1 = Math.sin(to.angle || 0);
+  const pt = ([x, y]) => {
+    const dx = x - from.x;
+    const dy = y - from.y;
+    const u = (dx * c0 + dy * s0) * su;
+    const v = (-dx * s0 + dy * c0) * sv;
+    return [to.x + u * c1 - v * s1, to.y + u * s1 + v * c1];
+  };
+  return { pt, poly: (p) => p.map(pt), su, sv, dAngle: (to.angle || 0) - (from.angle || 0) };
+}

@@ -106,11 +106,14 @@ Formulele sunt documentate în `engine/camera.js`.
 
 | Fișier | Rol |
 | --- | --- |
-| `geometry.js` | Harta de bază: teren (mare, plajă, complex, peluze, piețe, terenuri), alei, clădiri extrudate (`{ id, poly, h, color, poiId }`), copaci, palmieri, planete, decor (cale ferată, corturi, parcare). Generatoare deterministe pentru rânduri de standuri și garduri vii. |
-| `pois.js` | Toate punctele de interes: id stabil, categorie, poziție, zonă, nivel de zoom (`lod`), moduri, model de coadă, detalii pe categorie (line-up, rating, toalete, restricții…). |
+| `geometry.js` | Harta de bază construită din `official/venue.js`: teren (mare, plajă, complex, peluze, terase, alei, piațete, nisip, perimetre), clădirile oficiale extrudate (`{ id: nib-xxx, poly, h, color, poiId, name }`, culoare după categoria oficială), copaci oficiali, planete, decor (cale ferată OSM, corturi, parcare, etichete pe sol). |
+| `official/projection.js` | Proiecția GPS → unități de lume (1 u = 0,5 m, axe rotite 20°) și inversa; tot aici se proiectează și poziția GPS reală a unui utilizator. |
+| `official/venue.js` | **GENERAT** de `scripts/build-official-map.mjs` — clădiri, suprafețe, copaci, planete, standuri (API), contur, context OSM. Nu se editează de mână. |
+| `shapes.js` | Generatoare de forme + `obb()` (dreptunghiul orientat al unei amprente) și `frameMap()` (mută un desen dintr-un cadru în altul). |
+| `pois.js` | Toate punctele de interes (207): cele curate (id-uri stabile, detalii scrise de mână) + toate standurile oficiale + clădirile oficiale cu nume (BAR 01–16, Top-up 01–16, MAI…). Câmpul `official` = id stand / clădire; x/y se iau de acolo la import, `zoneId` se calculează. Exportă și `POI_BY_BUILDING`. |
 | `categories.js` | Categoriile (etichetă, culoare, iconiță, filtru) și filtrele rapide din bara de sus. |
 | `zones.js` | Zonele de aglomerație (acoperă tot complexul): centru, rază, capacitate, grup de scenariu. |
-| `walkGraph.js` | Rețeaua pietonală: noduri pe alei + muchii (cu marcaj `sand` = neaccesibil). |
+| `walkGraph.js` | Rețeaua pietonală pe aleile oficiale: noduri cu id-uri stabile + puncte intermediare `<a>-<b>-<k>` (A* pe suprafețele oficiale), muchii (`sand`, `restricted`, `id`). Nicio muchie nu traversează o clădire (verificat). |
 | `friends.js` | Poziția ta (`ME`) și prietenii simulați, cu itinerarii pe noduri ale grafului. |
 | `modes.js` | Festival Mode / Resort Mode (multiplicatori de aglomerație, locații închise) și lista de festivaluri. |
 | `reviews.js` | Review-uri demonstrative deterministe, cu criterii diferite pe categorie. |
@@ -179,7 +182,8 @@ Formulele sunt documentate în `engine/camera.js`.
 | Fișier | Rol |
 | --- | --- |
 | `scripts/extract-map-icons.js` | Regenerează `engine/iconPaths.js`. Adaugă numele iconiței în listă și rulează `node scripts/extract-map-icons.js`. |
-| `scripts/check-map-data.mjs` | Verifică integritatea datelor (POI-uri în zone valide, graf conex, rute posibile, curbe complete). Rulează `npm run check:map`. |
+| `scripts/check-map-data.mjs` | Verifică integritatea datelor (POI-uri în zone valide, graf conex, rute posibile, curbe complete) + precizia față de harta oficială, muchii fără clădiri, amprente convexe, referințele Home/Journey. Rulează `npm run check:map`. |
+| `scripts/build-official-map.mjs` | Regenerează `data/official/venue.js` din `scripts/official-data/` (rulează `node scripts/build-official-map.mjs`). |
 | `scripts/map-snapshot.mjs` | Capturi automate ale hărții pe web + măsurare FPS (pentru verificări rapide de design). |
 
 ---
@@ -190,8 +194,9 @@ Formulele sunt documentate în `engine/camera.js`.
 (coordonate de pe hartă), `zoneId` din `zones.js`, `lod` (0/1/2) și `details`. Dacă are coadă: `queue: { max, rate }`.
 Rulează `npm run check:map`.
 
-**Adaug o clădire:** în `data/geometry.js` → `majorBuildings`, poligon **convex** (pentru poligoane concave,
-împarte-l în bucăți convexe), `h` înălțimea în unități, `color` din `engine/palette.js → roofs`.
+**Adaug o clădire:** clădirile vin din harta oficială (vezi „Harta oficială” mai jos). Pentru un obiect de
+scenă care nu e în datele oficiale: `extra(id, parts)` în `data/models.js` (amprenta se calculează din piese),
+poligoane **convexe**, culori din `engine/palette.js → roofs`.
 
 **Schimb povestea demo:** `sim/scenario.js` (curbe, momente, evenimente). Totul se actualizează automat.
 
@@ -218,7 +223,8 @@ aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
 
 ## Limitări cunoscute
 
-- Geometria e aproximativă (după imaginea oficială, fără planuri). Precizia trebuie validată.
+- Geometria vine din harta oficială (GPS); țărmul, plaja și calea ferată din OpenStreetMap. Gara reală e la ~1 km
+  sud, în afara hărții (nodul `stationN` e punctul de plecare spre ea).
 - Cozile, aglomerația, prietenii, review-urile sunt simulate determinist; nu există backend.
 - Accesibilitatea aleilor (`sand`) și punctele de întâlnire sunt propuneri, nu informații confirmate.
 - Rating-urile și line-up-urile sunt fictive; prezența operatorilor trebuie validată pe sezon.
@@ -313,3 +319,65 @@ aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
 | `supabase/migrations/20261214000000_go_intents.sql` | Tabela `go_intents` (RLS: fiecare își inserează și își citește doar intențiile proprii) + view-ul agregat `poi_going_now`: persoane distincte, după ultima destinație din ultimele 25 de minute. |
 
 **Calibrare:** `PEOPLE_PER_INTENT = 6` (un utilizator al aplicației ≈ 6 participanți), iar jumătate din cei care vin ajung la coadă. Se ajustează când există date reale din `location_pings`.
+
+---
+
+## Harta oficială NIBIRU — pipeline-ul de date
+
+Harta e acum **precisă geografic**: clădirile, suprafețele, copacii, planetele și standurile vin din harta
+oficială (nibiru.net/harta), cu coordonate GPS reale.
+
+```
+scripts/official-data/            date brute (DOAR date: JSON, nimic executabil)
+  features.json                   GeoJSON: 749 obiecte — clădiri nib-xxx (clasa P/P+1/P+2, height_m, model),
+                                  suprafețe (iarbă, terasă, alee, piațetă, beton, nisip, șine), obiecte 3D (copaci, sfere, cupole)
+  entities.json                   standurile din API-ul hărții (public_id, nume, categorie, tip, lat/lng)
+  building-meta.json              nib-xxx → slug (= public_id al standului), nume, categorie din legendă
+  osm-context.json                țărm, plajă, cale ferată (© OpenStreetMap contributors, ODbL)
+        │  node scripts/build-official-map.mjs
+        ▼
+src/features/map/data/official/venue.js   (GENERAT, se comite)
+        │
+        ├─ data/geometry.js    teren + BUILDINGS (culoare după categorie, poiId) + copaci + planete + decor
+        ├─ data/models.js      modele 3D puse pe amprentele oficiale (obb / frameMap)
+        └─ data/pois.js        POI-uri: x/y = poziția oficială (eroare 0,07 u = 4 cm — rotunjirea)
+```
+
+**Proiecția** (`data/official/projection.js`): echirectangulară locală în jurul originii (28,642° E, 43,9655° N),
+rotită cu 20° (orientarea dominantă a clădirilor, ca standurile să fie paralele cu axele), ×2 u/m, decalaj 150 m.
+`toWorld(lng, lat)` / `toLngLat(x, y)` — eroare sub 1 cm pe tot complexul (530 × 355 m). Complexul ocupă
+x 47–1128, y 49–818 (harta veche desenată de mână era de ~1,35× prea mare).
+
+**Tipuri de clădiri** (`kind`, calculat în generator): `area` (perimetrele: arena, grădina de bere, Hype Play,
+camping, parcări, stația de autobuz — desenate pe sol cu contur roz), `court` (terenuri cu marcaje), `track`
+(pista mașinuțelor), `wheel` (roata panoramică: bază + `WHEELS`), `stage` (scenele, cu model), `gate` (porțile),
+`solid` (restul, extrudate). Amprentele extrudate trec prin învelitoarea convexă (cerința motorului).
+
+**Modele 3D pe amprentele oficiale** (`data/models.js`):
+- Arena (Scena 02, nib-189), Central Stage (nib-350) și Lidl (nib-053) păstrează desenele detaliate; `place()`
+  le mută cu `frameMap` (translație + rotație + scalare pe axe, înălțimi × `sz`) exact pe amprenta oficială.
+- Porțile (nib-156/008), The Fool (cort dungat), Space Theater (sală + bandă LED + cupolă), turnurile Lidl
+  (tiroliana), cortul medical, Scena 01, Fly Tower, Enterprise — construite din `obb()` al amprentei.
+- Piese fără clădire oficială (`EXTRA_PIECES`): aripile LED și regia arenei, turnul de lumini, pavilioanele
+  Hype Play, cupolele roz, umbrelele din grădina de bere (doar în afara aleilor), copertinele stației.
+
+**Ce s-a re-derivat** (id-urile au rămas aceleași, deci prietenii, scenariul, Home, Journey funcționează):
+zonele (`zones.js`, centre pe locurile reale; `z-wc-arena` a dispărut — harta oficială are doar 2 toalete),
+graful (`walkGraph.js`), zonele scenelor (`stageZones.js`, Central Stage în cadrul rotit al scenei), transportul
+(stația de vest în zona „Bus Stop” nib-401), Live Pulse, `WORLD`/`SITE` (`constants.js`), `CENTER_BOUNDS`.
+Home (`integration/appAreas.js`): `trevi` → Treevi / Bao House, `baneasa` → Shaormeria Băneasă, `splendid` →
+Splendid Chicken, `cartofisserie` → Cartofisserie (standurile reale, nu „cel mai apropiat de același tip”).
+
+**Categorii** (legenda oficială → aplicație): food → `food`, coffee → `cafe` (filtru nou **Cafea**), nightlife →
+`bar`, shopping → `shop`, beauty → `beauty` (filtru nou **Beauty**), activities → `sport`/`gaming`/`attraction`,
+entertainment → `attraction`/`music`/`gaming`, health → `firstAid`, government/financial → `info`,
+transport → `entrance`. Branduri cunoscute: `lod` 1; restul: `lod` 2. Cozile standurilor generate sunt
+deterministe (hash pe id) și marcate ca demo.
+
+**Actualizare** când se schimbă harta oficială: exportă din nou cele trei fișiere JSON în `scripts/official-data/`
+(doar date), rulează `node scripts/build-official-map.mjs`, apoi `npm run check:map` — verificatorul spune ce
+POI / nod / muchie nu mai e valid (ex. un stand mutat peste o alee).
+
+Neacoperite intenționat: entitățile API de tip `agent` / `hub` (duplicate sau grupări, fără stand propriu),
+`grm` (duplicat „Grim”), `padel-court-2` (inclus în „Terenuri de padel”), `scena` / `scena-2` (sunt Arena și
+Scena 01 din grădina de bere).

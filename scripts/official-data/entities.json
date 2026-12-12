@@ -1,0 +1,1964 @@
+[
+{
+"public_id": "5-to-go",
+"name": "5 to Go",
+"category": "coffee",
+"type": "private",
+"lat": 43.964848,
+"lng": 28.643576,
+"is_dummy": false
+},
+{
+"public_id": "5-to-go-2",
+"name": "5 to Go",
+"category": "coffee",
+"type": "private",
+"lat": 43.96496,
+"lng": 28.64489,
+"is_dummy": false
+},
+{
+"public_id": "asap-lidl",
+"name": "ASAP Lidl",
+"category": "shopping",
+"type": "private",
+"lat": 43.965397,
+"lng": 28.642427,
+"is_dummy": false
+},
+{
+"public_id": "alibaba",
+"name": "Alibaba",
+"category": "shopping",
+"type": "private",
+"lat": 43.96634,
+"lng": 28.642492,
+"is_dummy": false
+},
+{
+"public_id": "nuba-2",
+"name": "Altos Bar",
+"category": "nightlife",
+"type": "private",
+"lat": 43.965015,
+"lng": 28.644081,
+"is_dummy": false
+},
+{
+"public_id": "american-ice-cream",
+"name": "American Ice Cream",
+"category": "food",
+"type": "private",
+"lat": 43.96574,
+"lng": 28.64263,
+"is_dummy": false
+},
+{
+"public_id": "american-ice-cream-2",
+"name": "American Ice Cream",
+"category": "food",
+"type": "private",
+"lat": 43.964615,
+"lng": 28.64521,
+"is_dummy": false
+},
+{
+"public_id": "ent-american-ice-cream",
+"name": "American Ice Cream & Crepes",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.640434,
+"is_dummy": true
+},
+{
+"public_id": "ent-amid-kebap",
+"name": "Amid Kebap",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.641596,
+"is_dummy": false
+},
+{
+"public_id": "art-area",
+"name": "Art Area",
+"category": "beauty",
+"type": "private",
+"lat": 43.964886,
+"lng": 28.64431,
+"is_dummy": false
+},
+{
+"public_id": "ent-aryo-gaming",
+"name": "Aryo Gaming",
+"category": "activities",
+"type": "agent",
+"lat": 43.965134,
+"lng": 28.643335,
+"is_dummy": true
+},
+{
+"public_id": "aryo-gaming",
+"name": "Aryo Gaming / No Name Lounge",
+"category": "activities",
+"type": "private",
+"lat": 43.964344,
+"lng": 28.645203,
+"is_dummy": false
+},
+{
+"public_id": "ent-august-rumenit",
+"name": "August Rumenit",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.641218,
+"is_dummy": true
+},
+{
+"public_id": "august-rumenit",
+"name": "August Rumenit",
+"category": "food",
+"type": "private",
+"lat": 43.965702,
+"lng": 28.644077,
+"is_dummy": false
+},
+{
+"public_id": "bg-5",
+"name": "BG 5",
+"category": "coffee",
+"type": "private",
+"lat": 43.96587,
+"lng": 28.641743,
+"is_dummy": false
+},
+{
+"public_id": "bt",
+"name": "BT",
+"category": "financial",
+"type": "private",
+"lat": 43.965343,
+"lng": 28.641947,
+"is_dummy": false
+},
+{
+"public_id": "bt-mclaren",
+"name": "BT X McLaren",
+"category": "entertainment",
+"type": "private",
+"lat": 43.96563,
+"lng": 28.641712,
+"is_dummy": false
+},
+{
+"public_id": "barner",
+"name": "Barner",
+"category": "shopping",
+"type": "private",
+"lat": 43.964912,
+"lng": 28.644196,
+"is_dummy": false
+},
+{
+"public_id": "basketball",
+"name": "Basketball",
+"category": "activities",
+"type": "private",
+"lat": 43.96605,
+"lng": 28.642616,
+"is_dummy": false
+},
+{
+"public_id": "basketball-2",
+"name": "Basketball",
+"category": "activities",
+"type": "private",
+"lat": 43.96594,
+"lng": 28.642982,
+"is_dummy": false
+},
+{
+"public_id": "basketball-court",
+"name": "Basketball Court",
+"category": "activities",
+"type": "private",
+"lat": 43.965412,
+"lng": 28.643131,
+"is_dummy": false
+},
+{
+"public_id": "ent-bball-nibiru",
+"name": "Basketball Court Nibiru",
+"category": "activities",
+"type": "agent",
+"lat": 43.966057,
+"lng": 28.64029,
+"is_dummy": true
+},
+{
+"public_id": "beer-garden",
+"name": "Beer Garden",
+"category": "nightlife",
+"type": "private",
+"lat": 43.96606,
+"lng": 28.641539,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-beer-garden",
+"name": "Berăria Nibiru",
+"category": "food",
+"type": "hub",
+"lat": 43.964745,
+"lng": 28.639738,
+"is_dummy": true
+},
+{
+"public_id": "blockbuster-line",
+"name": "Blockbuster Line",
+"category": "entertainment",
+"type": "private",
+"lat": 43.965977,
+"lng": 28.643002,
+"is_dummy": false
+},
+{
+"public_id": "bogas",
+"name": "Bogas",
+"category": "shopping",
+"type": "private",
+"lat": 43.965263,
+"lng": 28.643127,
+"is_dummy": false
+},
+{
+"public_id": "book-zone-plus-cafenea",
+"name": "Book Zone",
+"category": "coffee",
+"type": "private",
+"lat": 43.96535,
+"lng": 28.643866,
+"is_dummy": false
+},
+{
+"public_id": "ent-bossman",
+"name": "Bossman",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.640696,
+"is_dummy": false
+},
+{
+"public_id": "boutique-sweet",
+"name": "Boutique Sweets",
+"category": "shopping",
+"type": "private",
+"lat": 43.96401,
+"lng": 28.644806,
+"is_dummy": false
+},
+{
+"public_id": "bulevard-doner",
+"name": "Bulevard Doner",
+"category": "food",
+"type": "private",
+"lat": 43.964767,
+"lng": 28.64516,
+"is_dummy": false
+},
+{
+"public_id": "bumbu",
+"name": "Bumbu",
+"category": "nightlife",
+"type": "private",
+"lat": 43.96536,
+"lng": 28.64257,
+"is_dummy": false
+},
+{
+"public_id": "bump",
+"name": "Bump",
+"category": "entertainment",
+"type": "private",
+"lat": 43.96557,
+"lng": 28.642382,
+"is_dummy": false
+},
+{
+"public_id": "ent-burgerati-nibiru",
+"name": "Burgerati",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.643742,
+"is_dummy": true
+},
+{
+"public_id": "burgerini",
+"name": "Burgerini",
+"category": "food",
+"type": "private",
+"lat": 43.96508,
+"lng": 28.64426,
+"is_dummy": false
+},
+{
+"public_id": "ent-burgers-mafia",
+"name": "Burgers Mafia",
+"category": "food",
+"type": "agent",
+"lat": 43.9659,
+"lng": 28.6442,
+"is_dummy": false
+},
+{
+"public_id": "burgr-factory",
+"name": "Burgr Factory",
+"category": "food",
+"type": "private",
+"lat": 43.965797,
+"lng": 28.643757,
+"is_dummy": false
+},
+{
+"public_id": "buzz-over",
+"name": "Buzz Over",
+"category": "health",
+"type": "private",
+"lat": 43.964172,
+"lng": 28.645115,
+"is_dummy": false
+},
+{
+"public_id": "cannoleria",
+"name": "Cannoleria",
+"category": "food",
+"type": "private",
+"lat": 43.964943,
+"lng": 28.644936,
+"is_dummy": false
+},
+{
+"public_id": "ent-cannoleria",
+"name": "Cannoleria",
+"category": "food",
+"type": "agent",
+"lat": 43.96596,
+"lng": 28.63997,
+"is_dummy": true
+},
+{
+"public_id": "cartofisserie",
+"name": "Cartofisserie",
+"category": "food",
+"type": "private",
+"lat": 43.965614,
+"lng": 28.644388,
+"is_dummy": false
+},
+{
+"public_id": "ent-cartofisserie",
+"name": "Cartofisserie",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.64174,
+"is_dummy": false
+},
+{
+"public_id": "cartofisserie-2",
+"name": "Cartofisserie",
+"category": "food",
+"type": "private",
+"lat": 43.966354,
+"lng": 28.641499,
+"is_dummy": false
+},
+{
+"public_id": "ent-chocoloco",
+"name": "Chocoloco",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.641363,
+"is_dummy": true
+},
+{
+"public_id": "ent-churros-pokka",
+"name": "Churros by Pokka",
+"category": "food",
+"type": "agent",
+"lat": 43.96596,
+"lng": 28.640667,
+"is_dummy": false
+},
+{
+"public_id": "ent-cielo-reina",
+"name": "Cielo by Reina",
+"category": "food",
+"type": "agent",
+"lat": 43.96596,
+"lng": 28.6409,
+"is_dummy": true
+},
+{
+"public_id": "cocktail-bar-plus-kiss-fm",
+"name": "Cocktail bar + Kiss FM",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964607,
+"lng": 28.645102,
+"is_dummy": false
+},
+{
+"public_id": "codite-nazra",
+"name": "Codițe Afro by Nazra",
+"category": "beauty",
+"type": "private",
+"lat": 43.9647,
+"lng": 28.6444,
+"is_dummy": false
+},
+{
+"public_id": "colours-islands",
+"name": "Colours Islands",
+"category": "activities",
+"type": "private",
+"lat": 43.966015,
+"lng": 28.642754,
+"is_dummy": false
+},
+{
+"public_id": "ent-comedy-club-nibiru",
+"name": "Comedy Club Nibiru",
+"category": "entertainment",
+"type": "agent",
+"lat": 43.965134,
+"lng": 28.643276,
+"is_dummy": true
+},
+{
+"public_id": "ent-crazy-fries",
+"name": "Crazy Fries",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.641827,
+"is_dummy": true
+},
+{
+"public_id": "dabo",
+"name": "Dabo",
+"category": "food",
+"type": "private",
+"lat": 43.96506,
+"lng": 28.644331,
+"is_dummy": false
+},
+{
+"public_id": "miniaturi",
+"name": "Daiana Dines",
+"category": "coffee",
+"type": "private",
+"lat": 43.96495,
+"lng": 28.644815,
+"is_dummy": false
+},
+{
+"public_id": "domeniile-mitroi",
+"name": "Domeniile Mitroi",
+"category": "food",
+"type": "private",
+"lat": 43.965958,
+"lng": 28.643147,
+"is_dummy": false
+},
+{
+"public_id": "domeniile-ostrov",
+"name": "Domeniile Ostrov",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964874,
+"lng": 28.643814,
+"is_dummy": false
+},
+{
+"public_id": "domino-s",
+"name": "Domino's",
+"category": "food",
+"type": "private",
+"lat": 43.96552,
+"lng": 28.64345,
+"is_dummy": false
+},
+{
+"public_id": "dooz",
+"name": "Dooz",
+"category": "food",
+"type": "private",
+"lat": 43.964,
+"lng": 28.645138,
+"is_dummy": false
+},
+{
+"public_id": "eat-here-donuts",
+"name": "Eat Here Donuts",
+"category": "food",
+"type": "private",
+"lat": 43.96572,
+"lng": 28.642696,
+"is_dummy": false
+},
+{
+"public_id": "eat-here-donuts-2",
+"name": "Eat Here Donuts",
+"category": "food",
+"type": "private",
+"lat": 43.964283,
+"lng": 28.645323,
+"is_dummy": false
+},
+{
+"public_id": "ent-eat-here",
+"name": "Eat Here Greek Donuts",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.640203,
+"is_dummy": true
+},
+{
+"public_id": "eau-dubai",
+"name": "Eau Dubai",
+"category": "beauty",
+"type": "private",
+"lat": 43.964844,
+"lng": 28.643932,
+"is_dummy": false
+},
+{
+"public_id": "eclipse-music",
+"name": "Eclipse Music Spot",
+"category": "entertainment",
+"type": "private",
+"lat": 43.9648,
+"lng": 28.6441,
+"is_dummy": false
+},
+{
+"public_id": "emag",
+"name": "Emag",
+"category": "shopping",
+"type": "private",
+"lat": 43.96573,
+"lng": 28.642159,
+"is_dummy": false
+},
+{
+"public_id": "energy-games-roller-rink",
+"name": "Energy Games Roller Rink",
+"category": "activities",
+"type": "private",
+"lat": 43.96552,
+"lng": 28.641182,
+"is_dummy": false
+},
+{
+"public_id": "enterprise",
+"name": "Enterprise",
+"category": "entertainment",
+"type": "private",
+"lat": 43.96634,
+"lng": 28.642778,
+"is_dummy": false
+},
+{
+"public_id": "essence",
+"name": "Essence",
+"category": "beauty",
+"type": "private",
+"lat": 43.965656,
+"lng": 28.64207,
+"is_dummy": false
+},
+{
+"public_id": "fda",
+"name": "FDA",
+"category": "beauty",
+"type": "private",
+"lat": 43.964764,
+"lng": 28.644266,
+"is_dummy": false
+},
+{
+"public_id": "famous-waffles-2",
+"name": "Famous Waffles",
+"category": "food",
+"type": "private",
+"lat": 43.96499,
+"lng": 28.644854,
+"is_dummy": false
+},
+{
+"public_id": "famous-waffles",
+"name": "Famous Waffles",
+"category": "food",
+"type": "private",
+"lat": 43.96571,
+"lng": 28.642763,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-fashion",
+"name": "Fashion Street Nibiru",
+"category": "shopping",
+"type": "hub",
+"lat": 43.965473,
+"lng": 28.641653,
+"is_dummy": true
+},
+{
+"public_id": "ent-flash-art-nibiru",
+"name": "Flash Art",
+"category": "activities",
+"type": "agent",
+"lat": 43.96504,
+"lng": 28.64348,
+"is_dummy": true
+},
+{
+"public_id": "dahlia",
+"name": "Florăria Dahlia",
+"category": "shopping",
+"type": "private",
+"lat": 43.964867,
+"lng": 28.644377,
+"is_dummy": false
+},
+{
+"public_id": "fly-tower",
+"name": "Fly Tower",
+"category": "entertainment",
+"type": "private",
+"lat": 43.966167,
+"lng": 28.642626,
+"is_dummy": false
+},
+{
+"public_id": "safir-popcorn",
+"name": "Galactic Popcorn",
+"category": "food",
+"type": "private",
+"lat": 43.966072,
+"lng": 28.642536,
+"is_dummy": false
+},
+{
+"public_id": "girl-code",
+"name": "Girl Code",
+"category": "shopping",
+"type": "private",
+"lat": 43.964672,
+"lng": 28.644611,
+"is_dummy": false
+},
+{
+"public_id": "ent-girl-code-nibiru",
+"name": "Girl Code",
+"category": "shopping",
+"type": "agent",
+"lat": 43.964672,
+"lng": 28.644611,
+"is_dummy": false
+},
+{
+"public_id": "gold-baklava",
+"name": "Gold Baklava",
+"category": "food",
+"type": "private",
+"lat": 43.964798,
+"lng": 28.643705,
+"is_dummy": false
+},
+{
+"public_id": "grm",
+"name": "Grim",
+"category": "shopping",
+"type": "private",
+"lat": 43.964924,
+"lng": 28.644163,
+"is_dummy": false
+},
+{
+"public_id": "grim",
+"name": "Grim",
+"category": "beauty",
+"type": "private",
+"lat": 43.964924,
+"lng": 28.644163,
+"is_dummy": false
+},
+{
+"public_id": "hamza",
+"name": "Hamza",
+"category": "shopping",
+"type": "private",
+"lat": 43.964806,
+"lng": 28.644669,
+"is_dummy": false
+},
+{
+"public_id": "pandg",
+"name": "Head & Shoulders + Old Spice",
+"category": "shopping",
+"type": "private",
+"lat": 43.965508,
+"lng": 28.642883,
+"is_dummy": false
+},
+{
+"public_id": "help-desk",
+"name": "Help Desk",
+"category": "government",
+"type": "private",
+"lat": 43.96422,
+"lng": 28.64596,
+"is_dummy": false
+},
+{
+"public_id": "henkel",
+"name": "Henkel",
+"category": "shopping",
+"type": "private",
+"lat": 43.965492,
+"lng": 28.64246,
+"is_dummy": false
+},
+{
+"public_id": "hook-a-duck",
+"name": "Hook a Duck",
+"category": "activities",
+"type": "private",
+"lat": 43.96603,
+"lng": 28.642687,
+"is_dummy": false
+},
+{
+"public_id": "house-of-glo",
+"name": "House of Glo",
+"category": "nightlife",
+"type": "private",
+"lat": 43.96395,
+"lng": 28.642696,
+"is_dummy": false
+},
+{
+"public_id": "hype-play",
+"name": "Hype Play",
+"category": "activities",
+"type": "private",
+"lat": 43.963207,
+"lng": 28.644516,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-hype-play",
+"name": "Hype Play",
+"category": "activities",
+"type": "hub",
+"lat": 43.965134,
+"lng": 28.64319,
+"is_dummy": true
+},
+{
+"public_id": "ice-concept",
+"name": "ICE Concept",
+"category": "shopping",
+"type": "private",
+"lat": 43.964893,
+"lng": 28.64375,
+"is_dummy": false
+},
+{
+"public_id": "ikaria",
+"name": "Ikaria",
+"category": "food",
+"type": "private",
+"lat": 43.9646,
+"lng": 28.6442,
+"is_dummy": false
+},
+{
+"public_id": "jagermeister",
+"name": "Jagermeister",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964703,
+"lng": 28.64322,
+"is_dummy": false
+},
+{
+"public_id": "japanos",
+"name": "Japanos",
+"category": "food",
+"type": "private",
+"lat": 43.96483,
+"lng": 28.643642,
+"is_dummy": false
+},
+{
+"public_id": "kaf",
+"name": "KAF",
+"category": "coffee",
+"type": "private",
+"lat": 43.96562,
+"lng": 28.643093,
+"is_dummy": false
+},
+{
+"public_id": "ent-kaf-nibiru",
+"name": "KAF Espresso",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.63997,
+"is_dummy": true
+},
+{
+"public_id": "kfc",
+"name": "KFC",
+"category": "food",
+"type": "private",
+"lat": 43.964977,
+"lng": 28.644434,
+"is_dummy": false
+},
+{
+"public_id": "ent-kfc-nibiru",
+"name": "KFC Nibiru",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.643045,
+"is_dummy": true
+},
+{
+"public_id": "ent-kalimera-nibiru",
+"name": "Kalimera",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.642756,
+"is_dummy": true
+},
+{
+"public_id": "kamalion",
+"name": "Kamalion",
+"category": "shopping",
+"type": "private",
+"lat": 43.964848,
+"lng": 28.644444,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-kids",
+"name": "Kids Zone Nibiru",
+"category": "activities",
+"type": "hub",
+"lat": 43.9637,
+"lng": 28.643335,
+"is_dummy": true
+},
+{
+"public_id": "kozel",
+"name": "Kozel",
+"category": "activities",
+"type": "private",
+"lat": 43.9652,
+"lng": 28.6412,
+"is_dummy": false
+},
+{
+"public_id": "ent-krantz",
+"name": "Krantz",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.640203,
+"is_dummy": false
+},
+{
+"public_id": "kranz",
+"name": "Kranz",
+"category": "food",
+"type": "private",
+"lat": 43.964195,
+"lng": 28.645187,
+"is_dummy": false
+},
+{
+"public_id": "krust",
+"name": "Krust",
+"category": "food",
+"type": "private",
+"lat": 43.964607,
+"lng": 28.64443,
+"is_dummy": false
+},
+{
+"public_id": "lidl-2",
+"name": "LIDL",
+"category": "shopping",
+"type": "private",
+"lat": 43.96447,
+"lng": 28.64658,
+"is_dummy": false
+},
+{
+"public_id": "lidl",
+"name": "LIDL Tower #2",
+"category": "shopping",
+"type": "private",
+"lat": 43.9652,
+"lng": 28.64252,
+"is_dummy": false
+},
+{
+"public_id": "seray-shaorma",
+"name": "La Bâlci",
+"category": "food",
+"type": "private",
+"lat": 43.963924,
+"lng": 28.644804,
+"is_dummy": false
+},
+{
+"public_id": "la-mici",
+"name": "La Mici",
+"category": "food",
+"type": "private",
+"lat": 43.96559,
+"lng": 28.644539,
+"is_dummy": false
+},
+{
+"public_id": "ent-la-mici",
+"name": "La Mici",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.642262,
+"is_dummy": false
+},
+{
+"public_id": "lainer",
+"name": "Lainer",
+"category": "beauty",
+"type": "private",
+"lat": 43.96477,
+"lng": 28.644232,
+"is_dummy": false
+},
+{
+"public_id": "lidl-tower",
+"name": "Lidl Tower #1",
+"category": "shopping",
+"type": "private",
+"lat": 43.96447,
+"lng": 28.643099,
+"is_dummy": false
+},
+{
+"public_id": "ent-little-new-york",
+"name": "Little New York",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.642523,
+"is_dummy": false
+},
+{
+"public_id": "lobster-pot-line",
+"name": "Lobster Pot Line",
+"category": "entertainment",
+"type": "private",
+"lat": 43.966,
+"lng": 28.642826,
+"is_dummy": false
+},
+{
+"public_id": "lotto",
+"name": "Lotto",
+"category": "food",
+"type": "private",
+"lat": 43.9641,
+"lng": 28.6452,
+"is_dummy": false
+},
+{
+"public_id": "ent-meat-inc",
+"name": "MEAT Inc",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.64206,
+"is_dummy": false
+},
+{
+"public_id": "ent-macaroni-nibiru",
+"name": "Macaroni",
+"category": "food",
+"type": "agent",
+"lat": 43.96596,
+"lng": 28.640203,
+"is_dummy": true
+},
+{
+"public_id": "macaroni",
+"name": "Macaroni",
+"category": "food",
+"type": "private",
+"lat": 43.964905,
+"lng": 28.644987,
+"is_dummy": false
+},
+{
+"public_id": "mae-by-society",
+"name": "Made by Society",
+"category": "nightlife",
+"type": "private",
+"lat": 43.963955,
+"lng": 28.645208,
+"is_dummy": false
+},
+{
+"public_id": "ent-made-by-society",
+"name": "Made by Society",
+"category": "shopping",
+"type": "agent",
+"lat": 43.965473,
+"lng": 28.641827,
+"is_dummy": true
+},
+{
+"public_id": "ent-maestro-nibiru",
+"name": "Maestro",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.64113,
+"is_dummy": true
+},
+{
+"public_id": "maws-shop",
+"name": "Maws Shop",
+"category": "beauty",
+"type": "private",
+"lat": 43.96473,
+"lng": 28.644394,
+"is_dummy": false
+},
+{
+"public_id": "meat-inc",
+"name": "Meat Inc",
+"category": "food",
+"type": "private",
+"lat": 43.964497,
+"lng": 28.6453,
+"is_dummy": false
+},
+{
+"public_id": "medical",
+"name": "Medical",
+"category": "health",
+"type": "private",
+"lat": 43.96292,
+"lng": 28.64525,
+"is_dummy": false
+},
+{
+"public_id": "modish",
+"name": "Modish",
+"category": "shopping",
+"type": "private",
+"lat": 43.96478,
+"lng": 28.644197,
+"is_dummy": false
+},
+{
+"public_id": "ent-dubai-modish",
+"name": "Modish",
+"category": "shopping",
+"type": "agent",
+"lat": 43.96478,
+"lng": 28.644201,
+"is_dummy": false
+},
+{
+"public_id": "muzeul-planetelor",
+"name": "Muzeul Planetelor",
+"category": "entertainment",
+"type": "private",
+"lat": 43.9646,
+"lng": 28.6417,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-museum",
+"name": "Muzeul Planetelor",
+"category": "entertainment",
+"type": "hub",
+"lat": 43.9647,
+"lng": 28.639507,
+"is_dummy": true
+},
+{
+"public_id": "neovista",
+"name": "Neovista",
+"category": "beauty",
+"type": "private",
+"lat": 43.964867,
+"lng": 28.644882,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru",
+"name": "Nibiru",
+"category": "entertainment",
+"type": "hub",
+"lat": 43.9646,
+"lng": 28.6429,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-arena",
+"name": "Nibiru Arena",
+"category": "entertainment",
+"type": "hub",
+"lat": 43.964893,
+"lng": 28.642117,
+"is_dummy": true
+},
+{
+"public_id": "nibiru-arena",
+"name": "Nibiru Arena",
+"category": "entertainment",
+"type": "private",
+"lat": 43.963524,
+"lng": 28.643019,
+"is_dummy": false
+},
+{
+"public_id": "beach-please-hub",
+"name": "Nibiru Arena",
+"category": "events",
+"type": "private",
+"lat": 44.05549,
+"lng": 28.63298,
+"is_dummy": false
+},
+{
+"public_id": "center-stage",
+"name": "Nibiru Central Stage",
+"category": "entertainment",
+"type": "private",
+"lat": 43.964993,
+"lng": 28.646189,
+"is_dummy": false
+},
+{
+"public_id": "space-theater",
+"name": "Nibiru Space Theater",
+"category": "entertainment",
+"type": "private",
+"lat": 43.9642,
+"lng": 28.6444,
+"is_dummy": false
+},
+{
+"public_id": "nikos",
+"name": "Nikos Greek Taverna",
+"category": "food",
+"type": "private",
+"lat": 43.96584,
+"lng": 28.643614,
+"is_dummy": false
+},
+{
+"public_id": "ent-nikos",
+"name": "Nikos Greek Taverna",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.640957,
+"is_dummy": true
+},
+{
+"public_id": "noriel",
+"name": "Noriel",
+"category": "shopping",
+"type": "private",
+"lat": 43.963734,
+"lng": 28.64571,
+"is_dummy": false
+},
+{
+"public_id": "ent-nuba-nibiru",
+"name": "Nuba",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.64229,
+"is_dummy": true
+},
+{
+"public_id": "oppo",
+"name": "Oppo",
+"category": "shopping",
+"type": "private",
+"lat": 43.965313,
+"lng": 28.642702,
+"is_dummy": false
+},
+{
+"public_id": "porc",
+"name": "PORC",
+"category": "food",
+"type": "private",
+"lat": 43.96546,
+"lng": 28.643583,
+"is_dummy": false
+},
+{
+"public_id": "padel-court-2",
+"name": "Padel Court",
+"category": "activities",
+"type": "private",
+"lat": 43.9653,
+"lng": 28.643518,
+"is_dummy": false
+},
+{
+"public_id": "padel-court",
+"name": "Padel Court",
+"category": "activities",
+"type": "private",
+"lat": 43.965343,
+"lng": 28.643381,
+"is_dummy": false
+},
+{
+"public_id": "ent-paio-nibiru",
+"name": "Paio",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.64206,
+"is_dummy": true
+},
+{
+"public_id": "panadrino",
+"name": "Panadrino",
+"category": "food",
+"type": "private",
+"lat": 43.964447,
+"lng": 28.645273,
+"is_dummy": false
+},
+{
+"public_id": "ent-parkour-nibiru",
+"name": "Parkour Zone Nibiru",
+"category": "activities",
+"type": "agent",
+"lat": 43.966057,
+"lng": 28.640755,
+"is_dummy": true
+},
+{
+"public_id": "party-shop",
+"name": "Party Shop",
+"category": "shopping",
+"type": "private",
+"lat": 43.964756,
+"lng": 28.64432,
+"is_dummy": false
+},
+{
+"public_id": "pendul",
+"name": "Pendul",
+"category": "entertainment",
+"type": "private",
+"lat": 43.966236,
+"lng": 28.642445,
+"is_dummy": false
+},
+{
+"public_id": "pick-up-coffee",
+"name": "Pick Up Coffee",
+"category": "coffee",
+"type": "private",
+"lat": 43.96434,
+"lng": 28.645107,
+"is_dummy": false
+},
+{
+"public_id": "ent-pickup-coffee",
+"name": "Pick-Up Coffee",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.639738,
+"is_dummy": true
+},
+{
+"public_id": "pista-cu-masinute",
+"name": "Pista cu masinute",
+"category": "activities",
+"type": "private",
+"lat": 43.966457,
+"lng": 28.642477,
+"is_dummy": false
+},
+{
+"public_id": "ent-pizza-bonita",
+"name": "Pizza Bonita",
+"category": "food",
+"type": "agent",
+"lat": 43.96596,
+"lng": 28.640434,
+"is_dummy": false
+},
+{
+"public_id": "pizza-mafia",
+"name": "Pizza Mafia",
+"category": "food",
+"type": "private",
+"lat": 43.965187,
+"lng": 28.643366,
+"is_dummy": false
+},
+{
+"public_id": "pizza-burger-mafia",
+"name": "Pizza Mafia",
+"category": "food",
+"type": "private",
+"lat": 43.96622,
+"lng": 28.64136,
+"is_dummy": false
+},
+{
+"public_id": "ent-pizza-mafia-nibiru",
+"name": "Pizza Mafia",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.643509,
+"is_dummy": true
+},
+{
+"public_id": "pizza-vibe",
+"name": "Pizza Vibe",
+"category": "food",
+"type": "private",
+"lat": 43.965866,
+"lng": 28.643454,
+"is_dummy": false
+},
+{
+"public_id": "ent-pizza-vibe",
+"name": "Pizza Vibe",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.63997,
+"is_dummy": true
+},
+{
+"public_id": "poarta-acces",
+"name": "Poarta Acces",
+"category": "transport",
+"type": "private",
+"lat": 43.96392,
+"lng": 28.64334,
+"is_dummy": false
+},
+{
+"public_id": "pokka",
+"name": "Pokka",
+"category": "food",
+"type": "private",
+"lat": 43.96433,
+"lng": 28.645348,
+"is_dummy": false
+},
+{
+"public_id": "ent-porc-coffee",
+"name": "Porc Coffee",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.640434,
+"is_dummy": true
+},
+{
+"public_id": "hub-nibiru-promenada",
+"name": "Promenada NIBIRU",
+"category": "entertainment",
+"type": "hub",
+"lat": 43.966007,
+"lng": 28.641596,
+"is_dummy": true
+},
+{
+"public_id": "pure-vibe",
+"name": "Pure Vibe",
+"category": "food",
+"type": "private",
+"lat": 43.964382,
+"lng": 28.645147,
+"is_dummy": false
+},
+{
+"public_id": "rebound-island",
+"name": "Rebound Island",
+"category": "activities",
+"type": "private",
+"lat": 43.966095,
+"lng": 28.642443,
+"is_dummy": false
+},
+{
+"public_id": "red-bull",
+"name": "Red Bull",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964355,
+"lng": 28.643032,
+"is_dummy": false
+},
+{
+"public_id": "redbull",
+"name": "RedBull",
+"category": "nightlife",
+"type": "private",
+"lat": 43.9639,
+"lng": 28.645792,
+"is_dummy": false
+},
+{
+"public_id": "reina",
+"name": "Reina",
+"category": "food",
+"type": "private",
+"lat": 43.96481,
+"lng": 28.645124,
+"is_dummy": false
+},
+{
+"public_id": "plescavita",
+"name": "Republica Pljeskavica",
+"category": "food",
+"type": "private",
+"lat": 43.966312,
+"lng": 28.641596,
+"is_dummy": false
+},
+{
+"public_id": "ring-toss",
+"name": "Ring Toss",
+"category": "activities",
+"type": "private",
+"lat": 43.96605,
+"lng": 28.642923,
+"is_dummy": false
+},
+{
+"public_id": "ferris-wheel",
+"name": "Roata Panoramică",
+"category": "entertainment",
+"type": "private",
+"lat": 43.96554,
+"lng": 28.642056,
+"is_dummy": false
+},
+{
+"public_id": "ent-roller-rink",
+"name": "Roller Rink Nibiru",
+"category": "activities",
+"type": "agent",
+"lat": 43.965088,
+"lng": 28.641596,
+"is_dummy": true
+},
+{
+"public_id": "ruby",
+"name": "Ruby",
+"category": "food",
+"type": "private",
+"lat": 43.96414,
+"lng": 28.6451,
+"is_dummy": false
+},
+{
+"public_id": "scena",
+"name": "Scena",
+"category": "entertainment",
+"type": "private",
+"lat": 43.963184,
+"lng": 28.643082,
+"is_dummy": false
+},
+{
+"public_id": "scena-2",
+"name": "Scena",
+"category": "entertainment",
+"type": "private",
+"lat": 43.965847,
+"lng": 28.64143,
+"is_dummy": false
+},
+{
+"public_id": "sea-you-noodles",
+"name": "Sea You Noodles",
+"category": "food",
+"type": "private",
+"lat": 43.965446,
+"lng": 28.645054,
+"is_dummy": false
+},
+{
+"public_id": "secret-fashion-society",
+"name": "Secret Fashion Society",
+"category": "shopping",
+"type": "private",
+"lat": 43.964836,
+"lng": 28.643967,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-selly",
+"name": "Selly",
+"category": "entertainment",
+"type": "agent",
+"lat": 43.9646,
+"lng": 28.6429,
+"is_dummy": false
+},
+{
+"public_id": "shaormeria-baneasa",
+"name": "Shaormeria Baneasa",
+"category": "food",
+"type": "private",
+"lat": 43.96536,
+"lng": 28.644106,
+"is_dummy": false
+},
+{
+"public_id": "ent-shaormeria-baneasa",
+"name": "Shaormeria Băneasă",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.642523,
+"is_dummy": false
+},
+{
+"public_id": "secret-fashion-society-2",
+"name": "Signature by G",
+"category": "shopping",
+"type": "private",
+"lat": 43.96482,
+"lng": 28.644014,
+"is_dummy": false
+},
+{
+"public_id": "ent-skate-park-nibiru",
+"name": "Skate Park Nibiru",
+"category": "activities",
+"type": "agent",
+"lat": 43.966106,
+"lng": 28.640522,
+"is_dummy": true
+},
+{
+"public_id": "ent-smashy",
+"name": "Smashy",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.641363,
+"is_dummy": true
+},
+{
+"public_id": "sombrero",
+"name": "Sombrero",
+"category": "food",
+"type": "private",
+"lat": 43.96478,
+"lng": 28.643772,
+"is_dummy": false
+},
+{
+"public_id": "sound-waves",
+"name": "Soundwaves Tattoo",
+"category": "beauty",
+"type": "private",
+"lat": 43.96416,
+"lng": 28.645327,
+"is_dummy": false
+},
+{
+"public_id": "southside",
+"name": "Southside",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964916,
+"lng": 28.64425,
+"is_dummy": false
+},
+{
+"public_id": "ent-southside-slider",
+"name": "Southside Slider",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.641827,
+"is_dummy": true
+},
+{
+"public_id": "splendid-chicken",
+"name": "Splendid Chicken",
+"category": "food",
+"type": "private",
+"lat": 43.96568,
+"lng": 28.644228,
+"is_dummy": false
+},
+{
+"public_id": "ent-splendid-chicken",
+"name": "Splendid Chicken",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.64148,
+"is_dummy": false
+},
+{
+"public_id": "sprite",
+"name": "Sprite",
+"category": "food",
+"type": "private",
+"lat": 43.965637,
+"lng": 28.6423,
+"is_dummy": false
+},
+{
+"public_id": "hama",
+"name": "Stay Fit",
+"category": "activities",
+"type": "private",
+"lat": 43.964592,
+"lng": 28.64315,
+"is_dummy": false
+},
+{
+"public_id": "taco-bell",
+"name": "Taco Bell",
+"category": "food",
+"type": "private",
+"lat": 43.964924,
+"lng": 28.644632,
+"is_dummy": false
+},
+{
+"public_id": "ent-taco-bell-nibiru",
+"name": "Taco Bell Nibiru",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.643276,
+"is_dummy": true
+},
+{
+"public_id": "tacobell",
+"name": "TacoBell",
+"category": "food",
+"type": "private",
+"lat": 43.9641,
+"lng": 28.64592,
+"is_dummy": false
+},
+{
+"public_id": "takis",
+"name": "Takis",
+"category": "food",
+"type": "private",
+"lat": 43.96542,
+"lng": 28.642288,
+"is_dummy": false
+},
+{
+"public_id": "tanz-coffee",
+"name": "Tanz Coffee",
+"category": "coffee",
+"type": "private",
+"lat": 43.96482,
+"lng": 28.64458,
+"is_dummy": false
+},
+{
+"public_id": "texas-bbq",
+"name": "Texas BBQ",
+"category": "food",
+"type": "private",
+"lat": 43.964672,
+"lng": 28.645212,
+"is_dummy": false
+},
+{
+"public_id": "ent-texas-bbq",
+"name": "Texas Bar B Q",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.641596,
+"is_dummy": false
+},
+{
+"public_id": "the-bus",
+"name": "The Bus",
+"category": "entertainment",
+"type": "private",
+"lat": 43.9652,
+"lng": 28.642,
+"is_dummy": false
+},
+{
+"public_id": "the-food-story",
+"name": "The Food Story",
+"category": "food",
+"type": "private",
+"lat": 43.965496,
+"lng": 28.644905,
+"is_dummy": false
+},
+{
+"public_id": "the-fool",
+"name": "The Fool",
+"category": "entertainment",
+"type": "private",
+"lat": 43.96392,
+"lng": 28.644451,
+"is_dummy": false
+},
+{
+"public_id": "hub-nibiru-the-fool",
+"name": "The Fool",
+"category": "entertainment",
+"type": "hub",
+"lat": 43.96504,
+"lng": 28.640144,
+"is_dummy": true
+},
+{
+"public_id": "transalpina",
+"name": "Transalpina",
+"category": "food",
+"type": "private",
+"lat": 43.96462,
+"lng": 28.644367,
+"is_dummy": false
+},
+{
+"public_id": "ent-treevi-pizza",
+"name": "Treevi Pizza",
+"category": "food",
+"type": "agent",
+"lat": 43.96635,
+"lng": 28.642,
+"is_dummy": false
+},
+{
+"public_id": "treevi-bao-house",
+"name": "Treevi/Bao House",
+"category": "food",
+"type": "private",
+"lat": 43.96553,
+"lng": 28.644735,
+"is_dummy": false
+},
+{
+"public_id": "ent-trenta-pizza",
+"name": "Trenta Pizza",
+"category": "food",
+"type": "agent",
+"lat": 43.966156,
+"lng": 28.640667,
+"is_dummy": false
+},
+{
+"public_id": "trenta-pizza",
+"name": "Trenta Pizza",
+"category": "food",
+"type": "private",
+"lat": 43.96542,
+"lng": 28.643915,
+"is_dummy": false
+},
+{
+"public_id": "ent-troll-escape",
+"name": "Troll Escape Rooms",
+"category": "entertainment",
+"type": "agent",
+"lat": 43.96504,
+"lng": 28.64319,
+"is_dummy": false
+},
+{
+"public_id": "tuborg",
+"name": "Tuborg",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964718,
+"lng": 28.643044,
+"is_dummy": false
+},
+{
+"public_id": "urban-brands",
+"name": "Urban Braids",
+"category": "beauty",
+"type": "private",
+"lat": 43.964737,
+"lng": 28.644365,
+"is_dummy": false
+},
+{
+"public_id": "ursus-beer-station",
+"name": "Ursus Beer Station",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964043,
+"lng": 28.645178,
+"is_dummy": false
+},
+{
+"public_id": "ursus-cooler",
+"name": "Ursus Cooler",
+"category": "nightlife",
+"type": "private",
+"lat": 43.96562,
+"lng": 28.642931,
+"is_dummy": false
+},
+{
+"public_id": "ursus-remix",
+"name": "Ursus Remix",
+"category": "nightlife",
+"type": "private",
+"lat": 43.964,
+"lng": 28.645855,
+"is_dummy": false
+},
+{
+"public_id": "ursus-sport-bar",
+"name": "Ursus Sports Bar",
+"category": "activities",
+"type": "private",
+"lat": 43.965557,
+"lng": 28.643291,
+"is_dummy": false
+},
+{
+"public_id": "vafe-obraznice",
+"name": "Vafe Obraznice",
+"category": "food",
+"type": "private",
+"lat": 43.964394,
+"lng": 28.645098,
+"is_dummy": false
+},
+{
+"public_id": "ent-vafe-obraznice",
+"name": "Vafe Obraznice",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.64113,
+"is_dummy": true
+},
+{
+"public_id": "velo",
+"name": "Velo",
+"category": "entertainment",
+"type": "private",
+"lat": 43.96562,
+"lng": 28.64278,
+"is_dummy": false
+},
+{
+"public_id": "vending-machines-2",
+"name": "Vending Machines",
+"category": "food",
+"type": "private",
+"lat": 43.965256,
+"lng": 28.64567,
+"is_dummy": false
+},
+{
+"public_id": "vending-machines",
+"name": "Vending machines",
+"category": "food",
+"type": "private",
+"lat": 43.96275,
+"lng": 28.64514,
+"is_dummy": false
+},
+{
+"public_id": "vitium-burgers",
+"name": "Vitium Burgers",
+"category": "food",
+"type": "private",
+"lat": 43.964005,
+"lng": 28.644886,
+"is_dummy": false
+},
+{
+"public_id": "ent-yrw-ice",
+"name": "YRW Ice Concept",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.6409,
+"is_dummy": true
+},
+{
+"public_id": "yrw",
+"name": "Young Rich White",
+"category": "shopping",
+"type": "private",
+"lat": 43.964912,
+"lng": 28.643684,
+"is_dummy": false
+},
+{
+"public_id": "ent-yummy-mood",
+"name": "Yummy Mood",
+"category": "food",
+"type": "agent",
+"lat": 43.965767,
+"lng": 28.640667,
+"is_dummy": true
+},
+{
+"public_id": "hub-nibiru-sports",
+"name": "Zona Sportivă Nibiru",
+"category": "activities",
+"type": "hub",
+"lat": 43.966057,
+"lng": 28.64058,
+"is_dummy": true
+}
+]

@@ -17,7 +17,8 @@ const AREA_LABELS = [
   { zoneId: 'z-prom-n', text: 'PROMENADA' },
   { zoneId: 'z-food', text: 'FOOD CORNER' },
   { zoneId: 'z-park', text: 'PARCUL PLANETELOR' },
-  { zoneId: 'z-fashion', text: 'FASHION STREET' },
+  { zoneId: 'z-hype', text: 'HYPE PLAY' },
+  { zoneId: 'z-fun', text: 'PARC DE DISTRACȚII' },
   { zoneId: 'z-beach', text: 'PLAJA' },
 ];
 

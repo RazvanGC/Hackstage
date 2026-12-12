@@ -23,11 +23,20 @@
 //   O piesă dintr-un strat mai mare trebuie să stea deasupra / în fața pieselor de dedesubt.
 //
 // Amprenta clădirii (poly/h din geometry.js) rămâne folosită pentru umbre și
-// pentru selecția la tap. Pozițiile sunt după harta oficială 2026 (site 1600×1344 = unități).
+// pentru selecția la tap. MODELS e indexat după id-ul clădirii OFICIALE (nib-xxx).
+//
+// POZIȚIONARE PE HARTA OFICIALĂ: scenele (Arena, Central Stage) și Lidl au fost desenate
+// inițial pe harta veche; `place()` le mută cu o transformare de cadru (frameMap din
+// shapes.js: translație + rotație + scalare pe axe) EXACT pe amprenta oficială, iar
+// înălțimile se scalează cu `sz`. Restul obiectivelor (porți, The Fool, Space Theater,
+// turnurile Lidl, cortul medical, Scena 01, Hype Play) se construiesc direct din
+// dreptunghiul orientat al amprentei oficiale (obb).
 //
 // ENGINE_LOFT: true dacă engine/extrusion.js știe `top` (fețe înclinate). Pe false,
 // acoperișurile se aproximează din 3 trepte (arată ca înainte, merge pe motorul vechi).
-import { DEG, orientedRect, rect, regularPolygon } from './shapes';
+import { OFFICIAL_BUILDINGS, OFFICIAL_DOMES } from './official/venue';
+import { EDGES, NODES } from './walkGraph';
+import { DEG, frameMap, obb, orientedRect, rect, regularPolygon } from './shapes';
 
 const ENGINE_LOFT = true;
 
@@ -113,7 +122,7 @@ function frame(cx, cy, angle) {
   };
 }
 
-// ---------- A — NIBIRU ARENA ----------
+// ---------- A — NIBIRU ARENA (desenată în cadrul vechi, mutată cu place()) ----------
 // Scena privește spre NORD (publicul e pe platoul y 916–1112). Pe harta oficială: corp roz,
 // acoperiș triunghiular (fronton spre public), aripi LED în "V", turnuri de lumini la capete.
 const ARENA_DECK = [[690, 1118], [850, 1118], [862, 1186], [678, 1186]];
@@ -170,7 +179,7 @@ function arenaWing(cx, angle, towerX) {
   ];
 }
 
-// ---------- B — CENTRAL STAGE ----------
+// ---------- B — CENTRAL STAGE (desenată în cadrul vechi, mutată cu place()) ----------
 // Rotită NV–SE, privește spre SV (peluza din fața ei). Ecran CYAN (o deosebește de Arena),
 // acoperiș plat magenta cu truss negru, arcadă truss roz în față care coboară până la sol.
 const B_ANGLE = Math.atan2(483 - 378, 1303 - 1165);
@@ -203,32 +212,7 @@ const centralStage = [
   ...on(3, part(B.R(0, -9, 150, 5), 63, 66, 'trussDark')),
 ];
 
-// ---------- E — HYPE PLAY ----------
-const BUS = frame(1086, 1010, -8 * DEG + Math.PI / 2); // u = lungimea autobuzului (spre sud)
-const hypeMain = [
-  ...on(0,
-    part(rect(958, 1040, 94, 46), 0, 12, 'dark', { glow: true }),
-    part(rect(970, 1086, 70, 2.5), 3, 10, 'led', { emissive: true }),
-    // tabla de șah din fața sălii ("checker wave" de pe hartă): 2 × 4 dale alternante
-    ...[0, 1, 2, 3].flatMap((c) => [
-      part(rect(952 + c * 26, 1096, 26, 15), 0, 1.5, c % 2 ? 'pink' : 'dark'),
-      part(rect(952 + c * 26, 1111, 26, 15), 0, 1.5, c % 2 ? 'dark' : 'pink'),
-    ]),
-  ),
-  // L1 — pe acoperiș: dungi și panoul LED dublu (lime, identitatea Hype)
-  ...on(1,
-    part(rect(964, 1046, 82, 6), 12, 13, 'pink'),
-    part(rect(964, 1078, 82, 4), 12, 13, 'lilac'),
-    part(rect(975, 1058, 60, 6), 12, 36, 'dark'),
-    part(rect(978, 1056.4, 54, 1.6), 15, 33, 'ledLime', { emissive: true }),
-    part(rect(978, 1064, 54, 1.6), 15, 33, 'ledLime', { emissive: true }),
-  ),
-];
-
-// ---------- F — PARC DE DISTRACȚII ----------
-const COASTER = frame(318, 380, -32 * DEG);
-
-// ---------- Acces Rapid ----------
+// ---------- Porți de acces ----------
 function gate(f, span) {
   // stâlpi albi conici cu bandă LED, grindă neon, firmă caldă dedesubt, steaguri
   const pylon = (u) =>
@@ -244,177 +228,283 @@ function gate(f, span) {
   ];
 }
 
-export const MODELS = {
-  // A — NIBIRU Arena
-  'arena-stage': arenaStage,
-  'arena-wing-w': arenaWing(640, 12 * DEG, 612),
-  'arena-wing-e': arenaWing(900, -12 * DEG, 928),
-  // Regia (FOH): cort cu acoperiș în patru ape și bandă LED spre scenă
-  'arena-foh': [
-    ...on(0, part(rect(757, 1005, 24, 18), 0, 9, 'dark'), part(rect(759, 1023, 20, 1.4), 3, 6.5, 'led', { emissive: true })),
-    ...on(1, hipRoof(754, 1002, 30, 24, 9, 15, 'lilac', { hip: 0.3 })),
-  ],
-  // VIP-uri: podea roz, bar, umbrele dungate
-  'arena-vip-w': [
-    ...on(0, part(rect(622, 1016, 44, 54), 0, 5, 'pink')),
-    ...on(1, part(rect(626, 1020, 36, 7), 5, 11, 'dark'), umbrella(634, 1048, 10, 5), umbrella(654, 1036, 10, 5, ['magenta', 'white'])),
-  ],
-  'arena-vip-e': [
-    ...on(0, part(rect(860, 1010, 42, 54), 0, 5, 'pink')),
-    ...on(1, part(rect(864, 1014, 34, 7), 5, 11, 'dark'), umbrella(872, 1042, 10, 5, ['magenta', 'white']), umbrella(890, 1030, 10, 5)),
-  ],
+// ---------- plasarea pe harta oficială ----------
 
-  // B — Central Stage + turnul de lumini (zăbrele conice, platformă, proiector)
-  'central-stage': centralStage,
-  'central-stage-tower': [
-    ...loft(orientedRect(1112, 404, 16, 16, 38 * DEG), orientedRect(1112, 404, 7, 7, 38 * DEG), 0, 46, 'truss'),
-    part(orientedRect(1112, 404, 14, 14, 38 * DEG), 46, 49, 'trussDark'),
-    part(orientedRect(1112, 404, 7, 7, 38 * DEG), 49, 53, 'lamp', { emissive: true }),
-  ],
+const OB = Object.fromEntries(OFFICIAL_BUILDINGS.map((b) => [b.id, b]));
+const OBB = (id) => obb(OB[id].poly);
+const bySlug = (slug) => OFFICIAL_BUILDINGS.find((b) => b.slug === slug);
 
-  // C — Berăria NIBIRU: hală din lemn cu acoperiș roșu în patru ape, firme calde,
-  // grădină de bere cu mese lungi și umbrele dungate spre sud
-  berarie: [
-    ...on(0,
-      part(rect(174, 442, 96, 42), 0, 13, 'timber'),
-      part(rect(171.5, 452, 2.5, 22), 4, 10, 'sign', { emissive: true }),
-      part(rect(198, 484, 48, 2.5), 5, 11, 'sign', { emissive: true }),
-      ...[0, 1, 2].map((i) => part(rect(183 + i * 30, 502, 24, 6), 0, 3, 'timber')),
+// Mută piesele unui model desenat pe harta veche: amprente prin `map`, înălțimi × sz.
+function place(parts, map, sz) {
+  return parts.map((p) => ({
+    ...p,
+    poly: map.poly(p.poly),
+    ...(p.top ? { top: map.poly(p.top) } : {}),
+    z0: p.z0 * sz,
+    z1: p.z1 * sz,
+  }));
+}
+const placeBeam = (m, map, sz) => {
+  const [x, y] = map.pt([m.x, m.y]);
+  return { ...m, x, y, z: m.z * sz, len: m.len * sz, w: m.w * map.su };
+};
+// Piesă suplimentară (fără clădire oficială): amprenta = învelitoarea pieselor de la sol.
+function hull(points) {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (const p of pts.reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+const EXTRA = [];
+function extra(id, parts, color = 'dark', extraProps = {}) {
+  EXTRA.push({ id, poly: hull(parts.flatMap((p) => p.poly)), h: Math.max(...parts.map((p) => p.z1)), color, parts, ...extraProps });
+  return parts;
+}
+
+// A — NIBIRU Arena: Scena 02 (nib-189, 126 × 42 u, privește spre nord).
+const ARENA_ID = 'nib-189';
+const ARENA = frameMap({ x: 770, y: 1148, angle: 0 }, { x: OBB(ARENA_ID).x, y: OBB(ARENA_ID).y, angle: 0 }, 126 / 188, 41.6 / 80);
+const ARENA_Z = 0.55;
+
+// B — Central Stage (nib-350, 90 × 38 u, rotită 35°, publicul la sud-vest).
+const CS_ID = 'nib-350';
+const CS_TO = OBB(CS_ID);
+const CS = frameMap({ x: 1234, y: 431, angle: B_ANGLE }, { x: CS_TO.x, y: CS_TO.y, angle: CS_TO.angle }, CS_TO.L / 176, 0.8);
+const CS_Z = 0.6;
+
+// Lidl (nib-053, 76 × 55 u).
+const LIDL_ID = 'nib-053';
+const LIDL = frameMap({ x: 1318, y: 558, angle: 0 }, { x: OBB(LIDL_ID).x, y: OBB(LIDL_ID).y, angle: 0 }, OBB(LIDL_ID).L / 96, OBB(LIDL_ID).W / 76);
+const LIDL_Z = 0.85;
+
+// Cadrul local al unei amprente oficiale (u pe latura lungă, v perpendicular).
+const frameOfficial = (id) => {
+  const o = OBB(id);
+  return { o, f: frame(o.x, o.y, o.angle) };
+};
+
+// Scenă mică (Scena 01 din grădina de bere): podea, perete LED, acoperiș neon. Publicul la nord (−v).
+function miniStage(id) {
+  const { o, f } = frameOfficial(id);
+  const back = o.W / 2 - 1.5;
+  return [
+    ...on(0, part(f.R(0, 0, o.L, o.W), 0, 3, 'dark')),
+    ...on(1,
+      part(f.R(0, back, o.L, 3), 3, 15, 'stagePink'),
+      part(f.R(0, back - 2, o.L * 0.72, 0.8), 4.5, 13, 'ledWhite', { emissive: true }),
+      post(...f.P(-o.L / 2 + 1, -o.W / 2 + 1), 1.4, 3, 15),
+      post(...f.P(o.L / 2 - 1, -o.W / 2 + 1), 1.4, 3, 15),
     ),
-    ...on(1, part(rect(168, 436, 108, 54), 13, 15, 'roofDark'), ...[0, 1, 2].map((i) => umbrella(195 + i * 30, 505, 11, 0, i === 1 ? ['white', 'pink'] : ['pink', 'white']))),
-    ...on(2, hipRoof(169, 437, 106, 52, 15, 31, 'roofRed', { hip: 0.2 })),
-  ],
-  'berarie-bar': [
-    ...on(0, part(rect(207, 532, 56, 18), 0, 7, 'timber')),
-    ...on(1, part(rect(204, 529, 62, 24), 7, 8.5, 'white')),
-    ...on(2, hipRoof(205, 530, 60, 22, 8.5, 14, 'pink', { hip: 0.15, wallColors: ['magenta', 'white', 'magenta', 'white'] })),
-  ],
+    ...on(2, part(f.R(0, 0, o.L + 2, o.W + 2), 15, 16.5, 'magenta', { glow: true })),
+  ];
+}
 
-  // D — The Fool: semicerc cu acoperiș de cort dungat (jumătate de con)
-  'the-fool': (() => {
-    const base = regularPolygon(988, 878, 46, 14, Math.PI).slice(0, 8);
-    const apex = base.map(() => [988, 874]);
-    return [
-      part(base, 0, 6, 'pink'),
-      ...loft(base, apex, 6, 22, 'pink', { wallColors: ['pink', 'white', 'pink', 'white', 'pink', 'white', 'pink', 'lilac'] }),
-    ];
-  })(),
+// Pavilion cu acoperiș în patru ape pe amprenta oficială (cort The Fool, cort medical…).
+function pavilion(id, zWall, zRidge, wall, roof, extraRoof = {}) {
+  const { o, f } = frameOfficial(id);
+  const r = Math.max(0, o.L / 2 - o.W * 0.45);
+  const poly = f.R(0, 0, o.L, o.W);
+  const top = [f.P(-r, 0), f.P(r, 0), f.P(r, 0), f.P(-r, 0)];
+  return [
+    ...on(0, part(f.R(0, 0, o.L - 2, o.W - 2), 0, zWall, wall)),
+    ...on(1, loft(poly, top, zWall, zRidge, roof, extraRoof)),
+  ];
+}
 
-  // I — Space Theatre: tambur cu inel LED cyan și cupolă netedă cu vârf luminos
-  'space-theatre': [
-    part(regularPolygon(952, 712, 25, 10, Math.PI / 10), 0, 9, 'blue'),
-    part(regularPolygon(952, 712, 25.8, 10, Math.PI / 10), 9, 10.5, 'ledCyan', { emissive: true }),
-    ...dome(952, 712, 25, 10, 10.5, 15, 'blue', { capColor: 'white', glow: true }),
-  ],
+// Turnurile Lidl (tiroliana): stâlp de zăbrele conic, platformă albastră, capac galben, proiector.
+function lidlTower(id) {
+  const { o, f } = frameOfficial(id);
+  const s = Math.min(o.L, o.W);
+  return [
+    ...loft(f.R(0, 0, s * 0.8, s * 0.8), f.R(0, 0, s * 0.42, s * 0.42), 0, 36, 'truss'),
+    part(f.R(0, 0, s * 0.95, s * 0.95), 36, 39, 'lidlBlue', { glow: true }),
+    part(f.R(0, 0, s * 0.5, s * 0.5), 39, 40.2, 'lidlYellow'),
+    part(f.R(0, 0, 3, 3), 40.2, 44, 'lamp', { emissive: true }),
+  ];
+}
 
-  // Lidl: pereți deschiși, vitrină luminată, bordură albastră, logo pe acoperiș
-  lidl: [
-    ...on(0, part(rect(1274, 524, 88, 68), 0, 13, 'lidlWall'), part(rect(1271.5, 534, 2.5, 46), 0, 9, 'glassLit', { emissive: true })),
-    ...on(1, part(rect(1270, 520, 96, 76), 13, 17, 'lidlBlue')),
-    ...on(2, part(rect(1275, 525, 86, 66), 17, 17.6, 'roofGrey')),
-    ...on(3, part(rect(1304, 544, 28, 28), 17.6, 18.6, 'lidlBlue')),
-    ...on(4, part(regularPolygon(1318, 558, 11.5, 10), 18.6, 19.2, 'lidlYellow')),
-  ],
-
-  // E — Hype Play
-  'hype-main': hypeMain,
-  // cupola geodezică: fețe alternante magenta/roz
-  'hype-dome': [
-    part(regularPolygon(962, 936, 20, 8, Math.PI / 8), 0, 4, 'magenta'),
-    ...dome(962, 936, 20, 8, 4, 15, 'pink', { wallColors: STRIPES('pink', 'magenta', 8), glow: true }),
-  ],
-  // autobuzul roz cu buline galbene
-  'hype-bus': [
-    ...on(0, part(BUS.R(0, 0, 90, 22), 0, 3, 'dark')),
-    ...on(1, part(BUS.R(0, 0, 96, 26), 3, 13, 'pink'), part(BUS.R(0, 13.6, 80, 1.4), 7, 11, 'glassLit', { emissive: true })),
-    ...on(2, ...[-28, 0, 28].map((u) => part(regularPolygon(...BUS.P(u, 0), 5, 6), 13, 14, 'awningYellow'))),
-  ],
-  // tribună în trepte (dungi roz/lila) + cub "șah"
-  'hype-stand': [
-    ...on(0,
-      part(rect(944, 1006, 56, 8), 0, 4, 'pink'),
-      part(rect(944, 998, 56, 8), 0, 8, 'lilac'),
-      part(rect(944, 990, 56, 8), 0, 12, 'pink'),
-      // cub "șah": 4 coloane alternante (fără piese suprapuse → corect la orice rotație)
-      part(rect(1004, 992, 10, 10), 0, 11, 'pink'),
-      part(rect(1014, 992, 10, 10), 0, 11, 'dark'),
-      part(rect(1004, 1002, 10, 10), 0, 11, 'dark'),
-      part(rect(1014, 1002, 10, 10), 0, 11, 'pink'),
-    ),
-  ],
-  'hype-south': [part(rect(950, 1140, 70, 34), 0, 7, 'pink'), part(rect(954, 1144, 62, 26), 7, 8, 'lilac')],
-
-  // F — Parc de distracții
-  // tobogan/"Booster" dungat, în pantă, pe două picioare
-  'fun-coaster': [
-    ...on(0, part(COASTER.R(-14, 0, 5, 5), 0, 9, 'truss'), part(COASTER.R(14, 0, 5, 5), 0, 15, 'truss')),
-    ...on(1, ...[-28, -14, 0, 14, 28].map((u, i) => part(COASTER.R(u, 0, 14, 16), 6 + i * 3, 15 + i * 3, i % 2 ? 'purple' : 'magenta', { glow: i === 4 }))),
-  ],
-  // carusel cu acoperiș conic dungat + pavilionul mașinuțelor (copertină pe 4 stâlpi)
-  // (un singur strat: piesele cu același centru se desenează în ordinea listei, iar
-  // caruselul și pavilionul se sortează între ele după adâncime)
-  'fun-ride': on(0,
-    part(regularPolygon(440, 330, 21, 10), 0, 3, 'lilac'),
-    part(regularPolygon(440, 330, 4, 6), 3, 12, 'white'),
-    cone(440, 330, 23, 10, 12, 21, 'pink', { wallColors: STRIPES('pink', 'white', 10) }, 1.5),
-    part(regularPolygon(440, 330, 1.6, 6), 21, 25, 'lamp', { emissive: true }),
-    post(343, 297, 3, 1, 16),
-    post(407, 297, 3, 1, 16),
-    post(343, 319, 3, 1, 16),
-    post(407, 319, 3, 1, 16),
-    part(rect(338, 292, 74, 32), 16, 18, 'lilac', { glow: true }),
+// Hype Play (zona nib-002): sala cu LED lime, cupola geodezică, autobuzul roz, tribuna.
+// Pozițiile lasă libere aleile hypeN → hypeC → south2 din graful pietonal.
+const HB = frame(886, 624, 84 * DEG); // autobuzul, aliniat cu latura estică a zonei
+const hypeHall = [
+  ...on(0,
+    part(rect(800, 662, 50, 34), 0, 12, 'dark', { glow: true }),
+    part(rect(808, 660, 34, 2), 3, 10, 'led', { emissive: true }),
   ),
-  // turnul de cădere liberă: coloană, inelul cu scaune, capac, proiector
-  'fun-tower': [
+  ...on(1,
+    part(rect(804, 666, 42, 4), 12, 13, 'pink'),
+    part(rect(808, 676, 34, 5), 12, 32, 'dark'),
+    part(rect(810, 674.6, 30, 1.4), 15, 29, 'ledLime', { emissive: true }),
+  ),
+];
+const hypeDome = [
+  part(regularPolygon(822, 585, 15, 8, Math.PI / 8), 0, 3, 'magenta'),
+  ...dome(822, 585, 15, 8, 3, 12, 'pink', { wallColors: STRIPES('pink', 'magenta', 8), glow: true }),
+];
+const hypeBus = [
+  ...on(0, part(HB.R(0, 0, 64, 16), 0, 3, 'dark')),
+  ...on(1, part(HB.R(0, 0, 68, 18), 3, 11, 'pink'), part(HB.R(0, -9.6, 56, 1.2), 6, 9.5, 'glassLit', { emissive: true })),
+  ...on(2, ...[-20, 0, 20].map((u) => part(regularPolygon(...HB.P(u, 0), 4, 6), 11, 12, 'awningYellow'))),
+];
+const hypeStand = [
+  ...on(0,
+    part(rect(800, 618, 40, 6), 0, 4, 'pink'),
+    part(rect(800, 612, 40, 6), 0, 7, 'lilac'),
+    part(rect(800, 606, 40, 6), 0, 10, 'pink'),
+  ),
+];
+
+// Parc de distracții: Fly Tower (turn de cădere liberă) și Enterprise (carusel cu acoperiș conic).
+const FLY = bySlug('fly-tower');
+const ENT = bySlug('enterprise');
+const flyTower = (() => {
+  const o = obb(FLY.poly);
+  const T = frameMap({ x: 481, y: 303, angle: 0 }, { x: o.x, y: o.y, angle: 0 }, 1);
+  return place([
     ...loft(rect(474, 296, 14, 14), rect(475.5, 297.5, 11, 11), 0, 34, 'truss'),
     part(rect(468, 290, 26, 26), 34, 40, 'magenta', { glow: true }),
     ...loft(rect(475.5, 297.5, 11, 11), rect(477, 299, 8, 8), 40, 82, 'truss'),
     part(rect(472, 294, 18, 18), 82, 86, 'magenta'),
     part(rect(479, 301, 4, 4), 86, 92, 'lamp', { emissive: true }),
-  ],
-  // casa de bilete / arcade: acoperiș dungat, firmă pe fațada vestică
-  'fun-kiosk': [
-    ...on(0, part(rect(430, 382, 70, 32), 0, 9, 'pink'), part(rect(427.5, 388, 2.5, 20), 3, 8, 'sign', { emissive: true })),
-    ...on(1, part(rect(426, 378, 78, 40), 9, 10.5, 'white')),
-    ...on(2, hipRoof(427, 379, 76, 38, 10.5, 18, 'magenta', { hip: 0.18, wallColors: ['magenta', 'white', 'magenta', 'white'] })),
-  ],
+  ], T, 0.8);
+})();
+const enterprise = (() => {
+  const o = obb(ENT.poly);
+  const r = o.L / 2 - 1;
+  return on(0,
+    part(regularPolygon(o.x, o.y, r, 12), 0, 3, 'lilac'),
+    part(regularPolygon(o.x, o.y, 3, 6), 3, 12, 'white'),
+    cone(o.x, o.y, r + 1, 12, 12, 21, 'pink', { wallColors: STRIPES('pink', 'white', 12) }, 1.5),
+    part(regularPolygon(o.x, o.y, 1.4, 6), 21, 25, 'lamp', { emissive: true }),
+  );
+})();
 
-  // Pavilionul SV ("Wave Swinger" de pe hartă): cort rotund mare, dungat, cu felinar în vârf
-  'pavilion-sw': [
-    part(regularPolygon(225, 1130, 50, 10, Math.PI / 10), 0, 8, 'pink'),
-    ...cone(225, 1130, 55, 10, 8, 30, 'pink', { wallColors: STRIPES('pink', 'white', 10), glow: true }, 2),
-    part(regularPolygon(225, 1130, 2, 6), 30, 36, 'lamp', { emissive: true }),
-  ],
+// Grădina de bere: umbrele dungate în spațiile libere din perimetrul oficial (nib-162).
+const beerUmbrellas = (() => {
+  const garden = OB['nib-162'].poly;
+  const solids = OFFICIAL_BUILDINGS.filter((b) => b.kind !== 'area');
+  const inside = (x, y, poly) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const free = (x, y) =>
+    inside(x, y, garden) &&
+    !solids.some((b) => [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]].some(([dx, dy]) => inside(x + dx, y + dy, b.poly)));
+  // nu punem umbrele peste aleile din graful pietonal (rutele trec printre ele)
+  const segDist = (x, y, [ax, ay], [bx, by]) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(ax + dx * t - x, ay + dy * t - y);
+  };
+  const clearOfPaths = (x, y) => EDGES.every(([a, b]) => segDist(x, y, NODES[a], NODES[b]) > 11);
+  const out = [];
+  for (let y = 170; y <= 246; y += 19) for (let x = 150; x <= 216; x += 19) if (free(x, y) && clearOfPaths(x, y)) out.push([x, y]);
+  return out.slice(0, 14);
+})();
+beerUmbrellas.forEach(([x, y], i) => extra(`beer-umbrella-${i}`, umbrella(x, y, 6.5, 0, i % 3 ? ['pink', 'white'] : ['white', 'magenta']), 'pink'));
 
-  // Prim ajutor: cruce roșie pe acoperiș alb (crucea = 2 dreptunghiuri convexe)
-  hospital: [
-    part(rect(80, 586, 86, 104), 0, 14, 'purple'),
-    part(rect(92, 604, 62, 68), 14, 14.6, 'white'),
-    part(rect(115, 612, 16, 52), 14.6, 15.2, 'aidRed'),
-    part(rect(97, 630, 52, 16), 14.6, 15.2, 'aidRed'),
-  ],
+// Piese suplimentare ale scenelor (aripi LED, regie, turn de lumini), Hype Play, cupole, stație.
+extra('arena-wing-w', place(arenaWing(640, 12 * DEG, 612), ARENA, ARENA_Z));
+extra('arena-wing-e', place(arenaWing(900, -12 * DEG, 928), ARENA, ARENA_Z));
+// Regia (FOH): în spatele publicului, în stânga axei, ca aleile din arenă să rămână libere
+extra('arena-foh', place([
+  ...on(0, part(rect(718, 924, 24, 18), 0, 9, 'dark'), part(rect(720, 942, 20, 1.4), 3, 6.5, 'led', { emissive: true })),
+  ...on(1, hipRoof(715, 921, 30, 24, 9, 15, 'lilac', { hip: 0.3 })),
+], ARENA, ARENA_Z));
+extra('central-stage-tower', place([
+  ...loft(orientedRect(1112, 404, 16, 16, 38 * DEG), orientedRect(1112, 404, 7, 7, 38 * DEG), 0, 46, 'truss'),
+  part(orientedRect(1112, 404, 14, 14, 38 * DEG), 46, 49, 'trussDark'),
+  part(orientedRect(1112, 404, 7, 7, 38 * DEG), 49, 53, 'lamp', { emissive: true }),
+], CS, CS_Z));
+extra('hype-main', hypeHall, 'dark', { poiId: 'hype-play' });
+extra('hype-dome', hypeDome, 'pink', { poiId: 'hype-play' });
+extra('hype-bus', hypeBus, 'pink', { poiId: 'hype-play' });
+extra('hype-stand', hypeStand, 'lilac', { poiId: 'hype-play' });
+OFFICIAL_DOMES.forEach((d, i) =>
+  extra(`dome-${i + 1}`, [
+    part(regularPolygon(d.x, d.y, 9, 8, Math.PI / 8), 0, 2.5, 'magenta'),
+    ...dome(d.x, d.y, 9, 8, 2.5, 10, 'pink', { wallColors: STRIPES('pink', 'magenta', 8), glow: true }),
+  ], 'pink')
+);
+extra('bus-canopy-1', [part(orientedRect(-215, -160, 80, 12, 0), 0, 8, 'lilac')], 'lilac');
+extra('bus-canopy-2', [part(orientedRect(-215, -120, 80, 12, 0), 0, 8, 'lilac')], 'lilac');
 
-  // Acces Rapid: portal cu stâlpi albi, benzi LED, grindă neon, firmă
-  'gate-nw': gate(frame(195, 337, Math.PI / 2), 30),
-  'gate-se': gate(frame(1238, 1176, 30 * DEG + Math.PI / 2), 30),
+// Amprentele pieselor suplimentare, pentru geometry.js (umbre, tap). Modelul e chiar `parts`.
+export const EXTRA_PIECES = EXTRA.map(({ parts, ...b }) => b);
 
-  // Gara Costinești: tencuială crem, acoperiș roșu în patru ape, turn cu ceas, copertină pe peron
-  station: [
-    ...on(0, part(rect(-214, 1270, 116, 48), 0, 12, 'stationWall'), part(rect(-208, 1318, 104, 1.5), 4, 9, 'glassLit', { emissive: true })),
-    ...on(1, part(rect(-220, 1264, 128, 60), 12, 13.5, 'roofDark')),
-    ...on(2, hipRoof(-219, 1265, 126, 58, 13.5, 25, 'roofRed', { hip: 0.18 })),
-    ...on(3, part(rect(-166, 1281, 18, 18), 21, 36, 'stationWall'), part(rect(-167.6, 1285, 1.6, 10), 27, 33, 'sign', { emissive: true })),
-    ...on(4, part(rect(-169, 1278, 24, 24), 36, 38, 'roofDark')),
-    ...on(5, loft(rect(-168, 1279, 22, 22), [[-157, 1290], [-157, 1290], [-157, 1290], [-157, 1290]], 38, 50, 'roofRed')),
-    // peronul: stâlpi + copertină în două ape (coama N–S)
-    ...on(0, ...[0, 1, 2, 3].map((i) => post(-29.5, 1197.5 + i * 56, 3, 0, 12, 'dark'))),
-    ...on(0, hipRoof(-37, 1188, 18, 186, 12, 16, 'canopy', { hip: 0 })),
-  ],
+
+export const MODELS = {
+  // A — NIBIRU Arena (Scena 02)
+  [ARENA_ID]: place(arenaStage, ARENA, ARENA_Z),
+  // B — Central Stage
+  [CS_ID]: place(centralStage, CS, CS_Z),
+  // C — Scena 01 din grădina de bere
+  'nib-195': miniStage('nib-195'),
+  // D — The Fool: cort cu acoperiș dungat în patru ape
+  'nib-075': pavilion('nib-075', 6, 18, 'pink', 'pink', { wallColors: ['pink', 'white', 'pink', 'white'], glow: true }),
+  // I — Space Theater: sală lungă albastră, bandă LED cyan, cupolă de planetariu pe acoperiș
+  'nib-405': (() => {
+    const { o, f } = frameOfficial('nib-405');
+    return [
+      ...on(0, part(f.R(0, 0, o.L, o.W), 0, 13.5, 'blue')),
+      ...on(1, part(f.R(0, 0, o.L + 1, o.W + 1), 13.5, 15, 'ledCyan', { emissive: true })),
+      ...on(2, part(f.R(0, 0, o.L, o.W), 15, 16.6, 'dark')),
+      ...on(3, ...dome(o.x, o.y, o.W * 0.42, 10, 16.6, 8, 'blue', { capColor: 'white', glow: true })),
+    ];
+  })(),
+  // Lidl: magazinul (desenul vechi, mutat pe amprenta oficială)
+  [LIDL_ID]: place([
+    ...on(0, part(rect(1274, 524, 88, 68), 0, 13, 'lidlWall'), part(rect(1271.5, 534, 2.5, 46), 0, 9, 'glassLit', { emissive: true })),
+    ...on(1, part(rect(1270, 520, 96, 76), 13, 17, 'lidlBlue')),
+    ...on(2, part(rect(1275, 525, 86, 66), 17, 17.6, 'roofGrey')),
+    ...on(3, part(rect(1304, 544, 28, 28), 17.6, 18.6, 'lidlBlue')),
+    ...on(4, part(regularPolygon(1318, 558, 11.5, 10), 18.6, 19.2, 'lidlYellow')),
+  ], LIDL, LIDL_Z),
+  // Turnurile Lidl (capetele tirolianei)
+  'nib-003': lidlTower('nib-003'),
+  'nib-005': lidlTower('nib-005'),
+  // Cortul medical: alb, cu cruce roșie pe acoperișul plat
+  'nib-095': (() => {
+    const { o, f } = frameOfficial('nib-095');
+    return [
+      ...on(0, part(f.R(0, 0, o.L, o.W), 0, 11, 'white')),
+      ...on(1, part(f.R(0, 0, o.W * 0.62, o.W * 0.2), 11, 11.6, 'aidRed'), part(f.R(0, 0, o.W * 0.2, o.W * 0.62), 11, 11.6, 'aidRed')),
+    ];
+  })(),
+  // Porțile de acces: portal cu stâlpi albi, benzi LED, grindă neon, firmă
+  'nib-156': (() => {
+    const { o, f } = frameOfficial('nib-156');
+    return gate(f, o.L / 2 - 4);
+  })(),
+  'nib-008': (() => {
+    const { o, f } = frameOfficial('nib-008');
+    return gate(f, o.L / 2 - 4);
+  })(),
+  // Parc de distracții
+  [FLY.id]: flyTower,
+  [ENT.id]: enterprise,
+  ...Object.fromEntries(EXTRA.map((b) => [b.id, b.parts])),
 };
 
-// Roata panoramică (H): disc vertical cu spițe și gondole, mereu orientat spre cameră.
+// Roata panoramică (nib-006): disc vertical cu spițe și gondole, mereu orientat spre cameră.
+const WHEEL_AT = OBB('nib-006');
 export const WHEELS = [
-  { id: 'ferris', x: 370, y: 669, r: 40, hub: 48, color: '#FF5FB4', gondolas: ['#ADE2FF', '#FFE48A', '#C9B8FF', '#7CE0A3'] },
+  { id: 'ferris', x: WHEEL_AT.x, y: WHEEL_AT.y, r: 34, hub: 40, color: '#FF5FB4', gondolas: ['#ADE2FF', '#FFE48A', '#C9B8FF', '#7CE0A3'] },
 ];
 
 // Fascicule de lumină (doar în 3D, billboard): { x, y, z, lean (rad, față de verticală pe ecran),
@@ -422,12 +512,14 @@ export const WHEELS = [
 // (imaginea 3D se regenerează doar la rotație), deci costă ~1 drawPath fiecare.
 export const BEAMS = [
   // Arena: din marginea acoperișului și din turnurile laterale, în evantai
-  { x: 700, y: 1110, z: 64, lean: -0.32, len: 120, w: 10, color: 'beamPink', alpha: 0.45 },
-  { x: 745, y: 1110, z: 64, lean: -0.1, len: 135, w: 9, color: 'beamCyan', alpha: 0.4 },
-  { x: 795, y: 1110, z: 64, lean: 0.1, len: 135, w: 9, color: 'beamCyan', alpha: 0.4 },
-  { x: 840, y: 1110, z: 64, lean: 0.32, len: 120, w: 10, color: 'beamPink', alpha: 0.45 },
-  { x: 612, y: 1112, z: 72, lean: -0.18, len: 110, w: 8, color: 'beamPink', alpha: 0.35 },
-  { x: 928, y: 1112, z: 72, lean: 0.18, len: 110, w: 8, color: 'beamPink', alpha: 0.35 },
+  ...[
+    { x: 700, y: 1110, z: 64, lean: -0.32, len: 120, w: 10, color: 'beamPink', alpha: 0.45 },
+    { x: 745, y: 1110, z: 64, lean: -0.1, len: 135, w: 9, color: 'beamCyan', alpha: 0.4 },
+    { x: 795, y: 1110, z: 64, lean: 0.1, len: 135, w: 9, color: 'beamCyan', alpha: 0.4 },
+    { x: 840, y: 1110, z: 64, lean: 0.32, len: 120, w: 10, color: 'beamPink', alpha: 0.45 },
+    { x: 612, y: 1112, z: 72, lean: -0.18, len: 110, w: 8, color: 'beamPink', alpha: 0.35 },
+    { x: 928, y: 1112, z: 72, lean: 0.18, len: 110, w: 8, color: 'beamPink', alpha: 0.35 },
+  ].map((m) => placeBeam(m, ARENA, ARENA_Z)),
   // Central Stage: din arcada roz
   ...[
     [-60, -0.24, 'beamCyan'],
@@ -435,6 +527,6 @@ export const BEAMS = [
     [60, 0.24, 'beamCyan'],
   ].map(([u, lean, color]) => {
     const [x, y] = B.P(u, 23);
-    return { x, y, z: 60, lean, len: 115, w: 8, color, alpha: 0.4 };
+    return placeBeam({ x, y, z: 60, lean, len: 115, w: 8, color, alpha: 0.4 }, CS, CS_Z);
   }),
 ];

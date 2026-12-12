@@ -18,11 +18,11 @@ const AREA_TO_MAP = {
   kfc: { type: 'poi', id: 'kfc' },
   tacobell: { type: 'poi', id: 'taco-bell' },
   burgerfactory: { type: 'poi', id: 'burgr' },
-  // restaurante care nu au (încă) un POI pe hartă → cel mai apropiat de același tip
-  trevi: { type: 'poi', id: 'pizza-mafia' },
-  baneasa: { type: 'poi', id: 'dabo' },
-  splendid: { type: 'poi', id: 'la-mici' },
-  cartofisserie: { type: 'poi', id: 'la-mici' },
+  // standurile reale din harta oficială (Treevi/Bao House, Shaormeria Băneasă, Splendid Chicken, Cartofisserie)
+  trevi: { type: 'poi', id: 'treevi' },
+  baneasa: { type: 'poi', id: 'baneasa' },
+  splendid: { type: 'poi', id: 'splendid' },
+  cartofisserie: { type: 'poi', id: 'cartofisserie' },
 };
 
 export function selectionForArea(areaId) {

@@ -42,9 +42,9 @@ export const NO_DATA = [{ zoneId: 'z-beach', from: 420, to: 480 }];
 // Evenimente discrete ale scenariului.
 export const EVENTS = [
   { id: 'wc-cleaning', poiId: 'wc-north', from: 282, to: 312, status: 'cleaning', note: 'Igienizare programată' },
-  { id: 'wc-closed', poiId: 'wc-arena', from: 400, to: 480, status: 'closed', note: 'Închis după program' },
+  { id: 'wc-closed', poiId: 'wc-north', from: 400, to: 480, status: 'closed', note: 'Închis după program' },
   { id: 'food-rush', zoneId: 'z-food', from: 270, to: 310, queueBoost: 1.5, note: 'Val de oameni după concert' },
-  { id: 'meet', friends: ['andrei', 'ioana'], at: 330, poiId: 'piateta', note: 'Andrei și Ioana se întâlnesc la Piațeta NIBIRU' },
+  { id: 'meet', friends: ['andrei', 'ioana'], at: 330, poiId: 'piateta', note: 'Andrei și Ioana se întâlnesc la Love Beach' },
   // Închidere temporară (dirijarea fluxului după concert) — rutarea o ocolește.
   { id: 'alley-closed', edgeId: 'alley-j-south', from: 262, to: 300, note: 'Aleea Tirolianei (sud) închisă temporar — dirijarea fluxului' },
 ];
