@@ -60,7 +60,7 @@ const setState = (patch) => {
 };
 const upsert = (p) => {
   const items = [p, ...state.items.filter((x) => x.id !== p.id)].sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
   setState({ items });
 };

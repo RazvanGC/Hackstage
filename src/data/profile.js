@@ -1,3 +1,5 @@
+import { activityPlan } from './activities.js';
+import { CONCERTS } from './concerts.js';
 import { FESTIVAL, VENUES as AREAS, venueById as areaById } from './venues.js';
 
 // Demo clock follows the feed: midway through the festival.
@@ -8,28 +10,24 @@ export const editions = [
   'Summer Well 2026',
   'Jazz in the Park 2025',
 ];
-export const past = [
-  ['a', 'Luma', 'House', 'arena'],
-  ['b', 'Orion', 'Techno', 'promenada'],
-  ['c', 'Mira Sol', 'House', 'arena'],
-  ['d', 'Kora', 'Pop', 'promenada'],
-  ['e', 'Nox', 'Techno', 'arena'],
-  ['f', 'Delta', 'Rock', 'promenada'],
-].map(([id, artist, genre, stageId]) => ({ id, artist, genre, stageId }));
-
-export const upcoming = [
-  ['pulse', 'Pulse Theory', 'Techno', 'beraria', '19:30'],
-  ['tide', 'Tide Club', 'House', 'arena', '20:00'],
-  ['echo', 'Echo Atlas', 'Rock', 'promenada', '21:00'],
-  ['iris', 'Iris Nova', 'Pop', 'promenada', '21:30'],
-  ['flux', 'Flux Mode', 'Drum & bass', 'beraria', '22:30'],
-].map(([id, artist, genre, stageId, time]) => ({
+// The Home schedule has no archive. Keep historical demo visits separate.
+export const demoHistory = [
+  ['a', 'arena', 'Electronic'],
+  ['b', 'promenada', 'Pop'],
+  ['c', 'arena', 'Electronic'],
+  ['d', 'promenada', 'Pop'],
+  ['e', 'arena', 'Electronic'],
+  ['f', 'promenada', 'Pop'],
+].map(([id, areaId, genre], index) => ({
   id,
-  artist,
+  areaId,
   genre,
-  stageId,
-  time,
+  live: false,
+  artist: 'Set demo ' + (index + 1),
 }));
+
+export const past = [...CONCERTS.filter((event) => event.live), ...demoHistory];
+export const genres = [...new Set(CONCERTS.map((event) => event.genre))];
 
 const fresh = {
   name: 'Fan nou',
@@ -38,6 +36,8 @@ const fresh = {
   seen: [],
   attended: [],
   saved: [],
+  interests: [],
+  visited: [],
   ready: false,
 };
 export const initial = {
@@ -45,9 +45,10 @@ export const initial = {
   newcomer: fresh,
   demo: {
     ...fresh,
-    name: 'Alex Marin',
+    name: 'Alexis P.',
     ready: true,
-    genres: ['Techno'],
+    genres: ['Pop'],
+    interests: ['art', 'thrill'],
     seen: ['a', 'b', 'c', 'd', 'e'],
     attended: editions.slice(0, 3),
   },
@@ -72,7 +73,7 @@ export function insights(profile) {
   const sets = past.filter((set) => profile.seen.includes(set.id));
   const distribution = AREAS.map((stage) => ({
     ...stage,
-    count: sets.filter((set) => set.stageId === stage.id).length,
+    count: sets.filter((set) => set.areaId === stage.id).length,
   }))
     .filter((stage) => stage.count)
     .sort((a, b) => b.count - a.count);
@@ -80,21 +81,32 @@ export function insights(profile) {
   const observed = {};
   for (const set of sets) observed[set.genre] = (observed[set.genre] || 0) + 1;
 
-  const picks = upcoming
+  const picks = CONCERTS.filter((event) => !profile.seen.includes(event.id))
     .map((set) => {
       const favorite = profile.favorites.includes(set.id);
       const match = profile.genres.includes(set.genre);
-      const familiar = leaders.some((stage) => stage.id === set.stageId);
-      const score = Number(favorite) * 4 + Number(match) * 2 + Number(familiar);
+      const planned = profile.saved.includes(set.id);
+      const familiar = leaders.some((stage) => stage.id === set.areaId);
+      const score =
+        Number(favorite) * 8 + Number(planned) * 4 + Number(match) * 2 + Number(familiar);
       const reason = favorite
         ? 'Artistul e în favoritele tale.'
-        : match
-          ? 'Ai ales ' + set.genre + '.'
-          : 'Ai văzut deja seturi la ' + areaById(set.stageId).name + '.';
+        : planned
+          ? 'Ai salvat acest concert în programul tău.'
+          : match
+            ? 'Ai ales ' + set.genre + '.'
+            : 'Ai văzut deja seturi la ' + areaById(set.areaId).name + '.';
       return { ...set, score, reason };
     })
     .filter((set) => set.score)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
-  return { total: sets.length, distribution, leaders, observed, picks };
+  return {
+    activities: activityPlan(profile),
+    total: sets.length,
+    distribution,
+    leaders,
+    observed,
+    picks,
+  };
 }

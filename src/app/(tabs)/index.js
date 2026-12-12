@@ -3,11 +3,13 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
-import PostCard from '../../components/PostCard';
+import PostCard, { openPlace } from '../../components/PostCard';
+import { ActivityIdeas } from '../../components/Activities';
+import FoodCard from '../../components/home/FoodCard';
 import RecommendationCard from '../../components/home/RecommendationCard';
 import LiveBubble from '../../components/home/LiveBubble';
 import ForecastList, { SeeAll } from '../../components/home/ForecastList';
-import { useAreas, useFeed, useLives, useMe, useRecommendations } from '../../data/hooks';
+import { useAreas, useFeed, useFood, useLives, useMe, useRecommendations } from '../../data/hooks';
 import { useAppState } from '../../state/AppState';
 import { FESTIVAL, areaById } from '../../data/mock';
 import { colors, fonts, radius, space } from '../../theme';
@@ -21,6 +23,7 @@ export default function Home() {
   const areas = useAreas();
   const recs = useRecommendations();
   const lives = useLives();
+  const food = useFood();
   const feed = useFeed();
   const { unreadCount } = useAppState();
   const [filter, setFilter] = useState('all');
@@ -118,6 +121,19 @@ export default function Home() {
       <View style={{ paddingHorizontal: GUTTER }}>
         <ForecastList areas={forecast} onPressArea={(a) => openArea(a.id)} />
       </View>
+
+      {/* Activities */}
+      <ActivityIdeas home />
+
+      {/* Food & drinks */}
+      <View style={[styles.section, styles.sectionGap]}>
+        <Text style={styles.sectionTitle}>Mâncare și băuturi</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+        {food.map((f) => (
+          <FoodCard key={f.id} place={f} onPress={() => openPlace(f.id)} />
+        ))}
+      </ScrollView>
 
       {/* Feed */}
       <View style={[styles.section, styles.sectionGap]}>
