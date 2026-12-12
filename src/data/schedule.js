@@ -3,16 +3,16 @@
 //
 // MOCK: Nibiru's full programme isn't public yet. Times, prices, ticket states
 // and opening hours below are made up but plausible for 1 iulie 2027. Only the
-// artists are real (Irina Rimes, Luis Gabriel). Replace with the real
-// programme from Nibiru / Supabase keeping the same shape.
+// artists are real (Irina Rimes, Luis Gabriel), taken from CONCERTS. Replace
+// with the real programme from Nibiru / Supabase keeping the same shape.
 //
 // Times are minutes from midnight of the evening's day; after midnight keeps
 // counting (01:30 = 1530). See src/lib/clock.js.
 import { toMin } from '../lib/clock.js';
-import { NIBIRU_URL } from './concerts.js';
+import { CONCERTS, NIBIRU_URL, isTonight } from './concerts.js';
 
 // The demo pretends it's 1 iulie 2027, 22:15 (same as the feed).
-export const DEMO = { date: '2027-07-01', year: 2027, now: toMin('22:15') };
+export { DEMO } from './demo.js';
 
 const hours = (open, close) => ({ open: toMin(open), close: toMin(close) });
 
@@ -70,19 +70,29 @@ const anytime = (id, kind, venueId, title, durationMin, genres, tkt, extra) => (
   ...extra,
 });
 
+// Real concerts come from CONCERTS (src/data/concerts.js, shared with Home and
+// Account): artist, venue, genre, set times, price, ticket state and link.
+// No price = included in the base ticket.
+const fromConcert = (c) => {
+  const tkt = c.price ? ticket(c.price, c.tickets ?? null, c.url ?? NIBIRU_URL) : INCLUDED;
+  return timed(c.id, 'concert', c.areaId, c.artist, c.start, c.end, [c.genre], tkt);
+};
+
+const CONCERTS_TONIGHT = CONCERTS.filter(isTonight).map(fromConcert);
+
 // kind: concert | ride | show | museum | food | chill
 // genres use the same words as ME.tastes and AREAS.genre.
 // Concert ids match EVENTS in mock.js, so the UI can show their posters.
 export const SCHEDULE = [
+  ...CONCERTS_TONIGHT,
+
   // Promenada, Center Stage (included in the base ticket)
   timed('promenada-warmup', 'concert', 'promenada', 'DJ set pe Center Stage', '20:00', '21:30', ['Pop', 'Petrecere'], INCLUDED),
-  timed('irina-rimes', 'concert', 'promenada', 'Irina Rimes', '21:45', '23:00', ['Pop'], INCLUDED),
   timed('promenada-afterparty', 'concert', 'promenada', 'Afterparty pe Center Stage', '23:15', '01:30', ['Petrecere', 'Electronic'], INCLUDED),
   anytime('promenada-plimbare', 'chill', 'promenada', 'Plimbare pe Promenadă', 20, [], INCLUDED),
 
   // Berăria (separate ticket)
   timed('beraria-band', 'concert', 'beraria', 'Trupă live la Berărie', '21:30', '23:00', ['Petrecere'], BERARIA('available')),
-  timed('luis-gabriel', 'concert', 'beraria', 'Luis Gabriel', '23:30', '01:00', ['Petrecere'], BERARIA('few')),
   anytime('ursus', 'chill', 'beraria', 'Bere URSUS', 15, ['Petrecere'], BERARIA('few'), { alcohol: true }),
 
   // Arena (separate ticket)

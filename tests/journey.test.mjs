@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from '../src/data/schedule.js';
+import { CONCERTS } from '../src/data/concerts.js';
 import { makeTiming } from '../src/data/timing.js';
 import { alternatives, planEvening, replan } from '../src/journey/planner.js';
 import { ageGroup, score } from '../src/journey/score.js';
@@ -14,6 +15,7 @@ import {
   markDone,
   options,
   progress,
+  refresh,
   skip,
   summary,
   swap,
@@ -287,6 +289,30 @@ test('demo schedule: valid data, real artists kept, unknown limits left null', (
   assert.equal(PLACE_INFO.promenada.hours.open, toMin('17:00'));
 });
 
+test('demo schedule: real concerts come from CONCERTS, one programme', () => {
+  const tonight = SCHEDULE.filter((a) => CONCERTS.some((c) => c.id === a.id));
+  assert.deepEqual(tonight.map((a) => a.id).sort(), ['irina-rimes', 'luis-gabriel']);
+  for (const a of tonight) {
+    const c = CONCERTS.find((x) => x.id === a.id);
+    assert.equal(a.title, c.artist);
+    assert.equal(a.venueId, c.areaId);
+    assert.equal(a.start, toMin(c.start));
+    assert.equal(a.end, toMin(c.end));
+    assert.equal(a.ticket.status, c.tickets ?? null);
+    assert.deepEqual(a.genres, [c.genre]);
+    assert.equal(a.ticket.price, c.price ?? null);
+    assert.equal(a.ticket.url, c.price ? c.url : null);
+  }
+});
+
+test('concerts: `when` and `live` follow the set times and the demo clock (22:15)', () => {
+  const byId = Object.fromEntries(CONCERTS.map((c) => [c.id, c]));
+  assert.deepEqual([byId['irina-rimes'].when, byId['irina-rimes'].live], ['Acum', true]);
+  assert.deepEqual([byId['luis-gabriel'].when, byId['luis-gabriel'].live], ['Azi · 23:30', false]);
+  assert.equal(byId['iuly-neamtu'].when, '4 iulie');
+  assert.equal(byId['leo-balkan-fire'].when, '19 august');
+});
+
 test('timing: walkMin from x/y, crowdAt from snapshots and forecast', () => {
   const now = toMin('22:00');
   const spots = [
@@ -410,6 +436,21 @@ test('journey: accept locks the step; saving a concert after check-in replans ar
   assert.deepEqual(before.fixed, ['luis-gabriel']);
   assert.deepEqual(before.steps, [], 'no plan before check-in');
   assert.ok(checkIn(before, ctxAt(DEMO.now), { birthYear: 2004 }).steps.some((s) => s.refId === 'luis-gabriel'));
+});
+
+test('journey: concerts saved in the profile (input.fixed) are fixed points', () => {
+  const withSaved = (fixed) => demo({ year: DEMO.year, fixed });
+  const j = checkIn(initialJourney({ birthYear: 2004 }), ctxAt(DEMO.now));
+  assert.ok(!j.steps.some((s) => s.refId === 'luis-gabriel'), 'not planned without the bookmark');
+
+  const saved = refresh(j, ctxAt(DEMO.now + 1, withSaved(['luis-gabriel'])), 'save');
+  const step = saved.steps.find((s) => s.refId === 'luis-gabriel');
+  assert.ok(step, 'bookmark after check-in: planned');
+  assert.equal(step.reason, 'Salvat de tine');
+  assert.deepEqual(saved.fixed, [], "the journey's own list stays empty");
+
+  const atCheckIn = checkIn(initialJourney({ birthYear: 2004 }), ctxAt(DEMO.now, withSaved(['luis-gabriel'])));
+  assert.ok(atCheckIn.steps.some((s) => s.refId === 'luis-gabriel'), 'bookmark before check-in: planned');
 });
 
 test('journey: progress and summary count places discovered', () => {

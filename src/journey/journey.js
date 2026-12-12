@@ -11,13 +11,14 @@
 //   now    minute of the evening (src/lib/clock.js)
 //   at     ISO timestamp, for the signals
 //   input  planner input without the journey's own parts (see planner.js):
-//          { me, year, schedule, places, ageRules, walkMin, crowdAt, waitAt, from }
+//          { me, year, schedule, places, ageRules, walkMin, crowdAt, waitAt, from,
+//            fixed (concerts saved in the profile) }
 import { alternatives, planEvening, replan } from './planner.js';
 
 export const initialJourney = ({ birthYear = null } = {}) => ({
   checkedInAt: null, // ISO, „Am ajuns” (later: automatic, from the geofence)
   birthYear, // asked once at check-in if missing
-  fixed: [], // saved concerts: activity ids
+  fixed: [], // concerts saved from the journey itself (the profile's come in input.fixed)
   visited: [], // places visited this edition
   exclude: [], // activities swapped away from: not proposed again
   steps: [],
@@ -30,17 +31,20 @@ const signal = (type, refId, at, context) => ({ type, refId, at, context });
 
 // The journey's own parts (fixed, visited, …) on top of the shared input.
 // The birth year answered at check-in wins over anything else about the age.
-// Saved concerts count as saved for the score too („Salvat de tine”).
+// Fixed points: the concerts saved in the profile (input.fixed, the bookmark
+// on Home) plus the journey's own. They count as saved for the score too
+// („Salvat de tine”).
 function plannerInput(j, input) {
   const me = { ...input.me };
   if (j.birthYear != null) {
     me.birthYear = j.birthYear;
     delete me.age;
   }
+  const fixed = uniq([...(input.fixed ?? []), ...j.fixed]);
   return {
     ...input,
-    me: { ...me, saved: uniq([...(me.saved ?? []), ...j.fixed]) },
-    fixed: j.fixed,
+    me: { ...me, saved: uniq([...(me.saved ?? []), ...fixed]) },
+    fixed,
     visited: j.visited,
     exclude: j.exclude,
     steps: j.steps,

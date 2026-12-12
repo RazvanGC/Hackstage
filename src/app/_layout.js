@@ -12,6 +12,7 @@ import {
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
 import { AppStateProvider } from '../state/AppState';
+import { ProfileProvider } from '../state/ProfileState';
 // Imported here so the background location task is defined at startup (top-level scope).
 import { startLocationTracking } from '../services/location';
 import { colors } from '../theme';
@@ -59,24 +60,28 @@ export default function RootLayout() {
       <AuthProvider>
         <AuthGuard>
           <AppStateProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.bg },
-                animation: 'fade',
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="login" options={{ animation: 'fade' }} />
-              <Stack.Screen name="register" options={{ animation: 'fade' }} />
-              <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
-              <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-              <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-              <Stack.Screen
-                name="comments/[id]"
-                options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
-              />
-            </Stack>
+            {/* Profile here (not only in the tabs): the Journey screen reads the saved concerts too. */}
+            <ProfileProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.bg },
+                  animation: 'fade',
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="login" options={{ animation: 'fade' }} />
+                <Stack.Screen name="register" options={{ animation: 'fade' }} />
+                <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+                <Stack.Screen name="journey" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+                <Stack.Screen
+                  name="comments/[id]"
+                  options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
+                />
+              </Stack>
+            </ProfileProvider>
           </AppStateProvider>
         </AuthGuard>
       </AuthProvider>

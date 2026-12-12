@@ -1,10 +1,14 @@
 import { Pressable } from 'react-native';
 import { Bookmark } from 'lucide-react-native';
+import { useJourney } from '../journey/useJourney';
 import { useProfile } from '../state/ProfileState';
 import { colors } from '../theme';
 
+// Saves in the profile; a concert saved for tonight also becomes a fixed
+// point of „Seara ta” (see useJourney).
 export default function BookmarkButton({ item }) {
-  const { profile, bookmark, busy } = useProfile();
+  const { profile, busy } = useProfile();
+  const { bookmark } = useJourney();
   const saved = profile.saved.includes(item.id);
   return (
     <Pressable

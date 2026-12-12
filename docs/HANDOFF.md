@@ -142,7 +142,21 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
 - Decizii: un concert salvat rămâne în plan chiar dacă e sold out (poate omul are bilet): pasul are motivul „Ai bilet? Mergi acolo” și `ticket.status: 'soldout'`, iar cardul arată „Sold out” în loc de butonul spre nibiru.net; concertele nesalvate durează cel mult 90 min în plan; bonusul de masă crește cât omul n-a mâncat; vârsta necunoscută primește doar activitățile fără limită; pașii săriți rămân în listă cu `status: 'skipped'`.
 - Pasul 3 făcut: `src/journey/journey.js` (tranziții pure: `checkIn`, `markDone`, `skip`, `swap`, `accept`, `toggleFixed`, `refresh`, `logSignal`, plus `currentStep`, `progress`, `summary`), starea `journey` în `AppState`, hook-ul `src/journey/useJourney.js`. Pașii aleși de om (Schimbă, Du-mă acolo) au `locked: true` și rămân la replanificare. Ceasul demo: `useTiming().minuteNow()` pornește la 22:15 și merge în timp real; se apelează doar în handlere. „Făcut” nu replanifică (doar sărit, schimbat, întârziere, zonă plină).
 - De legat mai târziu: interesele din `src/data/activities.js` (Account, Alexia) ar putea intra în `me.tastes` pentru scor.
-- Următorul: pasul 4 (interfața).
+- Pasul 4 făcut (necomis):
+  - Home: `SearaTaCard` înlocuiește „Pentru tine” (`RecommendationCard` nu mai e folosit pe Home). Arată „Am ajuns”, apoi pasul următor (ora, poza, mersul, motivul, biletul), apoi rezumatul.
+  - Ecranul `src/app/journey.js` (`fullScreenModal`): timeline, bifa pe cerc = făcut.
+  - Componentele sunt în `src/components/journey/`: `CheckInCard`, `StepActions`/`StepMeta`, `StepRow`, `SwapSheet` (+ `useSwapSheet`), `Progress`, `Summary`, `useStepInfo`.
+- Programul unic (cu acordul lui Alexis):
+  - `CONCERTS` (`src/data/concerts.js`) are acum `date`, `start`/`end` (doar la concertele din seara asta, mock) și `tickets`.
+  - `when` și `live` se calculează din ceasul demo (`src/data/demo.js`, `DEMO` mutat aici; `schedule.js` îl reexportă).
+  - Concertele din seara asta intră în `SCHEDULE` direct din `CONCERTS`.
+- Bookmark = punct fix:
+  - `ProfileProvider` e acum în `src/app/_layout.js`, în jurul Stack-ului, nu doar în `(tabs)`.
+  - `useJourney` trimite concertele salvate (`profile.saved`) ca `input.fixed`.
+  - `BookmarkButton` folosește `useJourney().bookmark`: salvează în profil și, după check-in, replanifică.
+  - `journey.fixed` rămâne pentru salvările făcute din journey.
+  - Atenție: `ProfileProvider` remontează ce e sub el când se schimbă utilizatorul (`key={user.uid}`). Acum asta include tot Stack-ul, deci la login/logout navigarea pornește de la zero.
+- Următorul: pasul 5 (replanificare la întârziere / zonă plină, notificări).
 
 1. **Date pentru planificator.**
    - `src/data/schedule.js`: programul serii demo, `hours`, `minAge`, `ticket`.
