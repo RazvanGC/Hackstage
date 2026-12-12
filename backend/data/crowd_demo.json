@@ -1,0 +1,24 @@
+{
+  "observed_at": "2027-07-01T18:15:00Z",
+  "measurement_interval_minutes": 15,
+  "scenarios": {
+    "balanced": [
+      { "stage_id": "main", "previous_people": 870, "current_people": 920, "capacity": 1000, "status": "open" },
+      { "stage_id": "beach", "previous_people": 610, "current_people": 640, "capacity": 1000, "status": "open" },
+      { "stage_id": "promenada", "previous_people": 390, "current_people": 410, "capacity": 1000, "status": "open" },
+      { "stage_id": "planet", "previous_people": 300, "current_people": 270, "capacity": 1000, "status": "open" }
+    ],
+    "crowded": [
+      { "stage_id": "main", "previous_people": 940, "current_people": 980, "capacity": 1000, "status": "closed" },
+      { "stage_id": "beach", "previous_people": 900, "current_people": 990, "capacity": 1000, "status": "open" },
+      { "stage_id": "promenada", "previous_people": 750, "current_people": 850, "capacity": 1000, "status": "unsafe" },
+      { "stage_id": "planet", "previous_people": 100, "current_people": 120, "capacity": 1000, "status": "open" }
+    ],
+    "quiet": [
+      { "stage_id": "main", "previous_people": 170, "current_people": 200, "capacity": 1000, "status": "open" },
+      { "stage_id": "beach", "previous_people": 95, "current_people": 120, "capacity": 1000, "status": "open" },
+      { "stage_id": "promenada", "previous_people": 130, "current_people": 150, "capacity": 1000, "status": "open" },
+      { "stage_id": "planet", "previous_people": 430, "current_people": 470, "capacity": 1000, "status": "open" }
+    ]
+  }
+}

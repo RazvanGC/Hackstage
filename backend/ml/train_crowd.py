@@ -141,18 +141,24 @@ def simulated_observations(capacity: int = 1000) -> list[float]:
     return observations
 
 
-def main() -> None:
-    capacity = 1000
-    observations = simulated_observations(capacity)
+def split_observations(
+    observations: list[float],
+) -> tuple[list[Window], list[Window], list[Window]]:
     windows = [
         (observations[i - 1], observations[i], observations[i + 1])
         for i in range(1, len(observations) - 1)
     ]
+    if len(windows) < 10:
+        raise ValueError("At least 12 observations are required for the train/validation/test split.")
     train_end = int(len(windows) * 0.6)
     validation_end = int(len(windows) * 0.8)
-    training = windows[:train_end]
-    validation = windows[train_end:validation_end]
-    testing = windows[validation_end:]
+    return windows[:train_end], windows[train_end:validation_end], windows[validation_end:]
+
+
+def main() -> None:
+    capacity = 1000
+    observations = simulated_observations(capacity)
+    training, validation, testing = split_observations(observations)
     selection = select_model(training, validation, capacity)
 
     baseline_errors = []

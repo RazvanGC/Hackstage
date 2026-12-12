@@ -12,6 +12,9 @@ export const colors = {
   textMuted: '#A3A3A3',
   textFaint: '#6B6B6B',
   onAccent: '#1A1A1A', // dark text on pink/blue, as on the ticket cards
+  occupancyLow: '#168A4C',
+  occupancyMedium: '#E8B500',
+  occupancyHigh: '#C3263E',
 };
 
 export const fonts = {

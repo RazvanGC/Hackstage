@@ -6,6 +6,7 @@ from backend.ml.train_crowd import (
     LinearCrowdModel,
     select_model,
     simulated_observations,
+    split_observations,
     train_model,
     train_xgboost,
 )
@@ -30,6 +31,14 @@ class LinearCrowdModelTests(unittest.TestCase):
 
     def test_simulation_is_reproducible(self):
         self.assertEqual(simulated_observations(), simulated_observations())
+
+    def test_chronological_split_rejects_too_little_data(self):
+        with self.assertRaises(ValueError):
+            split_observations([1.0] * 11)
+        training, validation, testing = split_observations(list(range(12)))
+        self.assertEqual((len(training), len(validation), len(testing)), (6, 2, 2))
+        self.assertLess(training[-1][-1], validation[-1][-1])
+        self.assertLess(validation[-1][-1], testing[-1][-1])
 
 
 class ModelSelectionTests(unittest.TestCase):
