@@ -13,6 +13,9 @@ const DOUBLE_TAP = 280; // ms
 
 export const openComments = (postId) => router.push({ pathname: '/comments/[id]', params: { id: postId } });
 export const openPlace = (placeId) => router.push({ pathname: '/map', params: { area: placeId } });
+// „Du-mă acolo”: harta pornește direct traseul până la loc (vezi MapScreen, ?go=1).
+export const routeToPlace = (placeId) =>
+  router.push({ pathname: '/map', params: { area: placeId, go: '1', at: String(Date.now()) } });
 
 export function sharePost(post, place) {
   Share.share({ message: `${post.caption ? `${post.caption}\n` : ''}${post.user.handle} · ${place?.name ?? 'Nibiru'}` });

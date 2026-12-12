@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check, Footprints } from 'lucide-react-native';
-import { openPlace } from '../PostCard';
+import { routeToPlace } from '../PostCard';
 import { advanceDemoClock } from '../../data/hooks';
 import SectionHeader, { GUTTER } from '../home/SectionHeader';
 import { useJourney } from '../../journey/useJourney';
@@ -95,7 +95,7 @@ export default function SearaTaCard() {
           <StepActions
             onGo={() => {
               journey.accept(step.id);
-              openPlace(step.venueId);
+              routeToPlace(step.venueId);
             }}
             onSwap={() => swap.open(step.id)}
             onSkip={() => journey.skip(step.id)}

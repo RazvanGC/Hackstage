@@ -475,9 +475,12 @@ export default function MapScreen() {
       const any = nonce || params.area || params.poi || params.friend || params.activity || params.zone || params.stageZone;
       if (any) lastFocusAt.current = Date.now(); // intro-ul nu mai suprascrie centrarea
       const area = selectionForArea(params.area ? String(params.area) : null);
-      // ?go=1 (butonul de mers din story-uri): direct traseul, care înregistrează și intenția
+      // ?go=1 (butonul de mers din story-uri, „Du-mă acolo” din Seara ta): direct traseul.
+      // Spre un POI se înregistrează și intenția; spre o zonă (scenă, parc) doar traseul.
       const goPoi = params.go && area?.type === 'poi' ? poiById[area.id] : null;
+      const goZone = params.go && area?.type === 'zone' ? zoneById[area.id] : null;
       if (goPoi) startRouteRef.current(goPoi, goPoi.name, goPoi.id);
+      else if (goZone) startRouteRef.current(goZone, goZone.name);
       else if (area) select(area);
       else if (params.poi) select({ type: 'poi', id: String(params.poi) });
       else if (params.friend) select({ type: 'friend', id: String(params.friend) });

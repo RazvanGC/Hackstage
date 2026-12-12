@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
-import { openPlace } from '../components/PostCard';
+import { routeToPlace } from '../components/PostCard';
 import CheckInCard from '../components/journey/CheckInCard';
 import Progress from '../components/journey/Progress';
 import StepRow from '../components/journey/StepRow';
@@ -22,11 +22,11 @@ export default function JourneyScreen() {
   const swap = useSwapSheet(journey);
   const { steps, current, checkedIn } = journey;
 
-  // „Du-mă acolo”: the step stays in the plan, the map opens on its place.
+  // „Du-mă acolo”: the step stays in the plan, the map opens with the route to its place.
   const go = (step) => {
     journey.accept(step.id);
     router.back();
-    openPlace(step.venueId);
+    routeToPlace(step.venueId);
   };
 
   return (
