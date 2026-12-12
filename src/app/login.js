@@ -11,9 +11,8 @@ import {
   View,
 } from 'react-native';
 import { Link } from 'expo-router';
-import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { auth } from '../lib/firebase';
+import { authErrorMessage, signIn } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Login() {
@@ -32,10 +31,10 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      await signIn(email.trim(), password);
       // AuthGuard din _layout.js redirecționează automat spre /
     } catch (e) {
-      setError(friendlyError(e.code));
+      setError(authErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -112,28 +111,6 @@ export default function Login() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
-
-function friendlyError(code) {
-  switch (code) {
-    case 'auth/user-not-found':
-    case 'auth/wrong-password':
-    case 'auth/invalid-credential':
-      return 'Email sau parolă incorectă.';
-    case 'auth/too-many-requests':
-      return 'Prea multe încercări. Mai încearcă mai târziu.';
-    case 'auth/invalid-email':
-      return 'Email invalid.';
-    case 'auth/network-request-failed':
-      return 'Problemă de rețea. Verifică conexiunea.';
-    // Firebase project setup, not the user's fault: Authentication isn't enabled
-    // or Email/Password is off (Firebase Console → Authentication → Sign-in method).
-    case 'auth/configuration-not-found':
-    case 'auth/operation-not-allowed':
-      return 'Autentificarea nu e activă încă. Revino puțin mai târziu.';
-    default:
-      return 'A apărut o eroare. Încearcă din nou.';
-  }
 }
 
 const styles = StyleSheet.create({

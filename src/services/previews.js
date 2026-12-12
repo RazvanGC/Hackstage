@@ -3,8 +3,9 @@
 // Without Supabase configured, previews stay on the device (demo mode) and
 // the list shows the mock lives.
 import { useEffect, useSyncExternalStore } from 'react';
-import { File, UploadType } from 'expo-file-system';
-import { supabase, ensureSession, publicUrl, SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase';
+import { File } from 'expo-file-system';
+import { supabase, ensureSession, publicUrl } from '../lib/supabase';
+import { uploadFile as uploadToBucket } from '../lib/storage';
 import { LIVES, ME } from '../data/mock';
 
 export const PREVIEW_BUCKET = 'previews';
@@ -127,26 +128,8 @@ export function usePreviews() {
 }
 
 // ---- upload ------------------------------------------------------------------
-async function uploadFile(path, uri, mimeType, session, onProgress) {
-  const file = new File(uri);
-  if (!file.exists) throw new Error('Fișierul video nu mai există pe telefon.');
-  const res = await file.upload(`${SUPABASE_URL}/storage/v1/object/${PREVIEW_BUCKET}/${path}`, {
-    httpMethod: 'POST',
-    uploadType: UploadType.BINARY_CONTENT,
-    mimeType,
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-      apikey: SUPABASE_KEY,
-      'Content-Type': mimeType,
-      'cache-control': '3600',
-      'x-upsert': 'false',
-    },
-    onProgress: ({ bytesSent, totalBytes }) => totalBytes && onProgress?.(bytesSent / totalBytes),
-  });
-  if (res.status < 200 || res.status >= 300) {
-    throw new Error(`Upload eșuat (${res.status}). ${res.body?.slice(0, 160) ?? ''}`);
-  }
-}
+const uploadFile = (path, uri, mimeType, _session, onProgress) =>
+  uploadToBucket(PREVIEW_BUCKET, path, uri, { mimeType, onProgress });
 
 // Uploads the clip + thumbnail and creates the preview row.
 // onProgress(0–1). Returns the preview in UI shape.
@@ -172,7 +155,7 @@ export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, are
   }
 
   const session = await ensureSession();
-  if (!session) throw new Error('Nu te-am putut autentifica. Verifică internetul.');
+  if (!session) throw new Error('Trebuie să fii logat ca să postezi.');
 
   const ext = videoUri.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
   const mime = ext === 'mov' ? 'video/quicktime' : 'video/mp4';
@@ -203,7 +186,7 @@ export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, are
       duration_s: durationS,
       lat: coords?.latitude ?? null,
       lng: coords?.longitude ?? null,
-      author_handle: ME.handle.replace('@', ''), // TODO: from profiles once Account has login
+      author_handle: null, // filled in from the user's profile by a database trigger
     })
     .select()
     .single();

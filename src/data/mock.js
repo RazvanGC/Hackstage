@@ -356,8 +356,15 @@ export const INITIAL_COMMENTS = {
 };
 
 // ---- helpers ----------------------------------------------------------------
-export const areaById = (id) => AREAS.find((a) => a.id === id);
-export const foodById = (id) => FOOD.find((f) => f.id === id);
+// Venues / food with live crowd from Supabase replace the static lists here once
+// loaded (src/state/AppState.js calls setLivePlaces), so every screen that looks
+// a place up by id gets the live numbers without changing.
+let live = { areas: null, food: null };
+export function setLivePlaces({ areas, food }) {
+  live = { areas: areas ?? live.areas, food: food ?? live.food };
+}
+export const areaById = (id) => (live.areas ?? AREAS).find((a) => a.id === id);
+export const foodById = (id) => (live.food ?? FOOD).find((f) => f.id === id);
 // Any place a post can be tagged with: a venue or a food spot.
 export const placeById = (id) => areaById(id) ?? foodById(id);
 export const crowdNow = (spot) => spot.crowd[spot.crowd.length - 1];

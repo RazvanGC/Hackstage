@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { signOut } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
-import { useAuth } from '../../context/AuthContext';
+import { signOut, useAuth } from '../../context/AuthContext';
+import { loadAccount, saveAccount } from '../../services/db';
 import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
 import { FESTIVAL, areaById } from '../../data/mock';
 import { confirm, editions, initial, insights, past, toggle, upcoming } from '../../data/profile';
@@ -187,9 +186,11 @@ function Account({ user }) {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let live = true;
+    // This phone first; a new phone gets the copy saved in Supabase.
     AsyncStorage.getItem(storageKey)
-      .then((raw) => {
-        if (live) setData(raw ? JSON.parse(raw) : initial);
+      .then(async (raw) => (raw ? JSON.parse(raw) : await loadAccount()))
+      .then((stored) => {
+        if (live) setData(stored ?? initial);
       })
       .catch(() => {
         if (live) setMessage('Nu am putut încărca profilul.');
@@ -237,6 +238,8 @@ function Account({ user }) {
     setBusy(true);
     try {
       await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+      // Name + genres go to the profile (recommendations use them); offline is fine.
+      saveAccount(next).catch((e) => console.warn('[account] sync failed:', e?.message ?? e));
       setData(next);
       if (top) open('');
       if (next.active !== id) setExpanded(false);
@@ -369,9 +372,9 @@ function Account({ user }) {
         )}
         <Label style={s.muted}>Demo local · Scenele, artiștii și programul sunt ilustrative.</Label>
         <View style={s.line}>
-          <Label style={s.muted}>Cont Firebase · {user.email}</Label>
+          <Label style={s.muted}>Cont · {user.email}</Label>
           <View style={s.row}>
-            <Button disabled={busy} onPress={() => signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
+            <Button disabled={busy} onPress={() => signOut().catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
               Deconectează-te
             </Button>
           </View>

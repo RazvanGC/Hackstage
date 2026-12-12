@@ -11,9 +11,8 @@ import {
   View,
 } from 'react-native';
 import { Link } from 'expo-router';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { auth } from '../lib/firebase';
+import { authErrorMessage, signUp } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Register() {
@@ -41,10 +40,11 @@ export default function Register() {
     setError('');
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, email.trim(), password);
-      // AuthGuard din _layout.js redirecționează automat spre /
+      const { needsConfirmation } = await signUp(email.trim(), password);
+      // With a session, AuthGuard din _layout.js redirecționează automat spre /
+      if (needsConfirmation) setError('Cont creat! Confirmă-ți emailul (verifică inbox-ul), apoi intră în cont.');
     } catch (e) {
-      setError(friendlyError(e.code));
+      setError(authErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -131,26 +131,6 @@ export default function Register() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
-
-function friendlyError(code) {
-  switch (code) {
-    case 'auth/email-already-in-use':
-      return 'Există deja un cont cu acest email.';
-    case 'auth/invalid-email':
-      return 'Email invalid.';
-    case 'auth/weak-password':
-      return 'Parola trebuie să aibă cel puțin 6 caractere.';
-    case 'auth/network-request-failed':
-      return 'Problemă de rețea. Verifică conexiunea.';
-    // Firebase project setup, not the user's fault: Authentication isn't enabled
-    // or Email/Password is off (Firebase Console → Authentication → Sign-in method).
-    case 'auth/configuration-not-found':
-    case 'auth/operation-not-allowed':
-      return 'Înregistrarea nu e activă încă. Revino puțin mai târziu.';
-    default:
-      return 'A apărut o eroare. Încearcă din nou.';
-  }
 }
 
 const styles = StyleSheet.create({

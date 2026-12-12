@@ -31,29 +31,16 @@ if (supabase && Platform.OS !== 'web') {
   });
 }
 
-// Pings and uploads need a user for RLS. Until the Account screen has real
-// login we fall back to an anonymous Supabase user (enable "Anonymous sign-ins"
-// in Authentication → Providers). A later real login replaces this session.
-let pending = null;
+// The signed-in user's session (login / register screens, Supabase Auth), or
+// null before login. Pings and uploads wait in their queues until there is one.
 export async function ensureSession() {
   if (!supabase) return null;
   const { data } = await supabase.auth.getSession();
-  if (data.session) return data.session;
-  if (!pending) {
-    pending = supabase.auth
-      .signInAnonymously()
-      .then(({ data: d, error }) => {
-        if (error) {
-          console.warn('[supabase] anonymous sign-in failed:', error.message);
-          return null;
-        }
-        return d.session;
-      })
-      .finally(() => {
-        pending = null;
-      });
-  }
-  return pending;
+  return data.session ?? null;
+}
+
+export async function currentUserId() {
+  return (await ensureSession())?.user?.id ?? null;
 }
 
 export const publicUrl = (bucket, path) =>
