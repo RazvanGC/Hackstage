@@ -163,7 +163,32 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
   - Prognoze: Supabase când e configurat, altfel ML-ul local al Adrianei (și în Zone).
   - De discutat în echipă: două modele paralele în baza de date, `areas` + `crowd_snapshots` (Alexia) și `venues` + `crowd_forecasts` (Marius).
   - `expo-dev-client` e acum în `package.json` (Marius): pentru Expo Go se pornește cu `npx expo start --go`.
-- Următorul: pasul 5 (replanificare la întârziere / zonă plină, notificări).
+- Pasul 5 făcut (13.12, cu acordul lui Alexis):
+  - Funcții pure în `src/journey/journey.js`, testate:
+    - `replanReason(j, { now, crowdAt, fixed })` întoarce `'late'`, `'full'` sau `null`;
+    - `reminders(j, { now, walkMin })` calculează notificările.
+  - **Întârziere** (`LATE_MIN` = 15): pasul curent trebuia să înceapă de 15 min și n-ai mai făcut nimic de atunci, sau i-a trecut ora de final. Un pas ales (Du-mă acolo, Schimbă, concert salvat) contează doar după ce i-a trecut ora.
+  - **Zonă plină** (`FILLS`): orice pas viitor neales al cărui loc, la ora pasului, e acum la cel puțin 0.5 și cu cel puțin 0.2 peste aglomerația cu care a fost planificat.
+    - Pasul ține `crowd` (aglomerația la planificare), ca să nu intre în buclă.
+    - Nu doar pasul următor: în scenariul ML „Aglomerat” se umplu Promenada și mâncarea, nu Berăria.
+  - `refresh` cu `'late'`/`'full'` pune `journey.replanned` și semnalul `replan`. Cardul arată „Traseu refăcut” până la următoarea acțiune.
+  - `useTiming` ia aglomerația din `useAreas`/`useFood`: ML-ul local fără Supabase, live cu Supabase. Zone → „Aglomerat” se vede deci și în traseu.
+  - `src/components/journey/JourneyWatcher.js` (fără UI, în `_layout.js`):
+    - verifică o dată pe minut, la schimbarea datelor și la revenirea în aplicație;
+    - cere permisiunea la „Am ajuns”;
+    - ține notificările locale în sincron cu planul;
+    - un tap pe notificare deschide `/journey`.
+  - Notificarea: „Pleacă spre X în 5 min” vine la ora pasului minus drumul minus 5 min. Nu apare pentru același loc ca pasul dinainte sau pentru ore trecute.
+  - Notificări în Expo Go (schimbat în codul lui Kaan/Marius, cu acord):
+    - `notifications()` din `push.js` se încarcă și în Expo Go; `registerForPush()` iese imediat acolo;
+    - canalul + permisiunea sunt în `allowNotifications()`, comun pentru push și local;
+    - cele două warning-uri ale pachetului sunt ascunse în Expo Go;
+    - funcțiile pentru journey sunt în `notifications.js`.
+  - Dev: apăsare lungă pe titlul „Seara ta” = ceasul demo +15 min (`advanceDemoClock`, doar `__DEV__`).
+  - Limitări:
+    - replanificarea rulează doar cu aplicația deschisă;
+    - pe Android, fără permisiunea de alarme exacte, notificările pot întârzia câteva minute.
+- Următorul: pasul 6 (vârsta: întrebarea unică la check-in).
 
 1. **Date pentru planificator.**
    - `src/data/schedule.js`: programul serii demo, `hours`, `minAge`, `ticket`.

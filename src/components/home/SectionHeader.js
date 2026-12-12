@@ -5,10 +5,19 @@ import { colors, fonts, space } from '../../theme';
 export const GUTTER = 20;
 
 // Section title with an optional "Vezi tot →" link, as on the Nibiru app.
-export default function SectionHeader({ title, action = undefined, onAction = undefined, style = undefined }) {
+// onTitleLongPress: optional (used for a development shortcut on „Seara ta”).
+export default function SectionHeader({
+  title,
+  action = undefined,
+  onAction = undefined,
+  onTitleLongPress = undefined,
+  style = undefined,
+}) {
   return (
     <View style={[styles.row, style]}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} onLongPress={onTitleLongPress} suppressHighlighting>
+        {title}
+      </Text>
       {!!action && (
         <Pressable onPress={onAction} hitSlop={10} style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}>
           <Text style={styles.actionText}>{action}</Text>

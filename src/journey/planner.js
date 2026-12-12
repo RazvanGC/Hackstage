@@ -24,7 +24,9 @@
 //              fixed points, at their time when still reachable
 //   from       place id where the person is now (e.g. 'gate')
 //
-// Step: { id, kind, refId, venueId, start, end, status, reason, ticket?, locked? }
+// Step: { id, kind, refId, venueId, start, end, status, reason, crowd, ticket?, locked? }
+//   crowd: the place's crowd at the step's start when it was planned, so a zone
+//   filling up later can be noticed (journey.js, replanReason).
 import { ageGroup, ageOf, fillsAt, reasonFor, score } from './score.js';
 
 const MIN_STAY = 30; // shortest useful time at a concert you join late or leave early
@@ -133,6 +135,7 @@ function makeStep(a, f, ev, ctx) {
     end: f.end,
     status: 'planned',
     reason: reasonFor(a, ev.parts, { crowd: ev.crowd, wait: ev.wait, fills: fillsAt(ctx.crowdAt, a.venueId, f.start) }),
+    crowd: Math.round(ev.crowd * 100) / 100,
   };
   if (a.ticket?.required) step.ticket = a.ticket;
   return step;

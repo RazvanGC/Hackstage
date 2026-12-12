@@ -3,19 +3,29 @@
 // registers this phone's token and opens the right screen on tap.
 //
 // Needs a development build (eas build --profile development): Expo Go on
-// Android has no remote push since SDK 53, so there this quietly does nothing.
-import { Platform } from 'react-native';
+// Android has no remote push since SDK 53, so there push quietly does nothing.
+// Local notifications (src/services/notifications.js, the Journey reminders)
+// work in Expo Go too.
+import { LogBox, Platform } from 'react-native';
 import { router } from 'expo-router';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { savePushToken } from './db';
 
 const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-// Loaded lazily so Expo Go never touches the native push module.
+// Loaded lazily, on first use. In Expo Go only the local part is used: importing
+// is safe there (expo-notifications 58 only warns; the push token calls are
+// what throws on Android), so its two warnings about push are hidden.
 let N = null;
 export function notifications() {
-  if (inExpoGo || Platform.OS === 'web') return null;
+  if (Platform.OS === 'web') return null;
   if (!N) {
+    if (inExpoGo) {
+      LogBox.ignoreLogs([
+        '`expo-notifications` functionality is not fully supported in Expo Go',
+        '[expo-notifications] Push notifications (remote notifications) are unavailable in Expo Go',
+      ]);
+    }
     N = require('expo-notifications');
     N.setNotificationHandler({
       handleNotification: async () => ({
@@ -29,15 +39,12 @@ export function notifications() {
   return N;
 }
 
-// Ask permission (once), get the Expo push token and store it for this user.
-// Returns the token, or null when unavailable / refused.
-export async function registerForPush() {
+// The Android channel and the permission (asked once), for push and local
+// notifications alike. True when this phone may show notifications.
+export async function allowNotifications() {
   const Notifications = notifications();
-  if (!Notifications) return null;
+  if (!Notifications) return false;
   try {
-    const Device = require('expo-device');
-    if (!Device.isDevice) return null; // emulators get no push token
-
     if (Platform.OS === 'android') {
       // Must exist before the permission prompt on Android 13+. "default" matches
       // the channelId the database puts in every push.
@@ -47,10 +54,25 @@ export async function registerForPush() {
         lightColor: '#FFA0D1',
       });
     }
-
     let perm = await Notifications.getPermissionsAsync();
     if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
-    if (!perm.granted) return null;
+    return perm.granted;
+  } catch (e) {
+    console.warn('[notifications] permission failed:', e?.message ?? e);
+    return false;
+  }
+}
+
+// Ask permission (once), get the Expo push token and store it for this user.
+// Returns the token, or null when unavailable / refused. Not in Expo Go.
+export async function registerForPush() {
+  const Notifications = notifications();
+  if (!Notifications || inExpoGo) return null;
+  try {
+    const Device = require('expo-device');
+    if (!Device.isDevice) return null; // emulators get no push token
+
+    if (!(await allowNotifications())) return null;
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!projectId) {

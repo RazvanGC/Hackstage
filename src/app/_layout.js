@@ -13,6 +13,7 @@ import {
 } from '@expo-google-fonts/manrope';
 import { AppStateProvider } from '../state/AppState';
 import { ProfileProvider } from '../state/ProfileState';
+import JourneyWatcher from '../components/journey/JourneyWatcher';
 // Imported here so the background location task is defined at startup (top-level scope).
 import { setLocationTrackingAllowed, startLocationTracking, stopLocationTracking } from '../services/location';
 import { colors } from '../theme';
@@ -78,6 +79,8 @@ export default function RootLayout() {
           <AppStateProvider>
             {/* Profile here (not only in the tabs): the Journey screen reads the saved concerts too. */}
             <ProfileProvider>
+              {/* „Seara ta”: replanning by itself and the reminders, on every screen. */}
+              <JourneyWatcher />
               <Stack
                 id="Root"
                 screenOptions={{

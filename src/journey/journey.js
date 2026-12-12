@@ -24,6 +24,7 @@ export const initialJourney = ({ birthYear = null } = {}) => ({
   steps: [],
   signals: [], // { type, refId, at, context } for the ML model
   now: null, // minute of the last change
+  replanned: null, // 'late' | 'full' when the plan changed by itself, until the next action
 });
 
 const uniq = (list) => [...new Set(list)];
@@ -63,7 +64,7 @@ function withReplan(j, { now, input }, reason) {
 // „Am ajuns”: plans the whole evening. birthYear: answer to the one question.
 export function checkIn(j, { now, at, input }, { birthYear } = {}) {
   if (j.checkedInAt) return j;
-  const next = { ...j, checkedInAt: at, birthYear: birthYear ?? j.birthYear, now };
+  const next = { ...j, checkedInAt: at, birthYear: birthYear ?? j.birthYear, now, replanned: null };
   return {
     ...next,
     steps: planEvening(plannerInput(next, input)),
@@ -80,6 +81,7 @@ export function markDone(j, stepId, { now, at }) {
   return {
     ...j,
     now,
+    replanned: null,
     steps: setStep(j, stepId, { status: 'done', end }),
     visited: uniq([...j.visited, step.venueId]),
     signals: [...j.signals, signal('done', step.refId, at, { now, stepId, venueId: step.venueId, planned: [step.start, step.end] })],
@@ -92,6 +94,7 @@ export function skip(j, stepId, ctx) {
   if (!step || step.status !== 'planned') return j;
   const next = {
     ...j,
+    replanned: null,
     steps: setStep(j, stepId, { status: 'skipped' }),
     signals: [...j.signals, signal('skip', step.refId, ctx.at, { now: ctx.now, stepId, venueId: step.venueId, reason: step.reason })],
   };
@@ -113,6 +116,7 @@ export function swap(j, stepId, option, { now, at }) {
   return {
     ...j,
     now,
+    replanned: null,
     exclude: uniq([...j.exclude, step.refId]),
     steps: j.steps.map((s) => (s.id === stepId ? chosen : s)),
     signals: [...j.signals, signal('swap', option.refId, at, { now, stepId, from: step.refId, score: option.score })],
@@ -126,6 +130,7 @@ export function accept(j, stepId, { now, at }) {
   return {
     ...j,
     now,
+    replanned: null,
     steps: setStep(j, stepId, { locked: true }),
     signals: [...j.signals, signal('accept', step.refId, at, { now, stepId, venueId: step.venueId })],
   };
@@ -134,13 +139,66 @@ export function accept(j, stepId, { now, at }) {
 // Save / unsave a concert. After check-in the plan follows.
 export function toggleFixed(j, refId, ctx) {
   const fixed = j.fixed.includes(refId) ? j.fixed.filter((id) => id !== refId) : [...j.fixed, refId];
-  const next = { ...j, fixed };
+  const next = { ...j, fixed, replanned: null };
   return j.checkedInAt ? withReplan(next, ctx, 'save') : next;
 }
 
-// Late, or a zone filled up: plan the rest again from now.
+// Late, or a zone filled up (see replanReason): plans the rest again from now.
+// Those two show „Traseu refăcut” until the next action; 'save' (the bookmark) doesn't.
 export function refresh(j, ctx, reason = 'late') {
-  return j.checkedInAt ? withReplan(j, ctx, reason) : j;
+  if (!j.checkedInAt) return j;
+  const auto = reason === 'late' || reason === 'full';
+  const next = withReplan({ ...j, replanned: auto ? reason : null }, ctx, reason);
+  if (!auto) return next;
+  return { ...next, signals: [...next.signals, signal('replan', null, ctx.at, { now: ctx.now, reason })] };
+}
+
+// ---- replanning by itself, reminders -------------------------------------------
+
+export const LATE_MIN = 15; // behind the plan by this much: plan again
+export const FILLS = { min: 0.5, rise: 0.2 }; // crowd at least `min`, and `rise` above the planned one
+export const LEAVE_NOTICE = 5; // the reminder comes this many minutes before leaving
+
+// Should the evening be planned again by itself? 'late' | 'full' | null.
+// Checked every minute and when the crowd data changes (JourneyWatcher).
+//   late  the next step should have started LATE_MIN ago and nothing was done
+//         since, or its time is over. A step the person chose („Du-mă acolo”,
+//         „Schimbă”, a saved concert) only counts once its time is over.
+//   full  a step ahead (not started, not chosen) has a place that, at its
+//         time, is now at least FILLS.min full and FILLS.rise above the crowd
+//         it was planned with (step.crowd). The planner reads the same
+//         forecast for every step, so not only the next one counts.
+// fixed: the concerts saved in the profile (input.fixed).
+export function replanReason(j, { now, crowdAt, fixed = [] }) {
+  if (!j.checkedInAt) return null;
+  const step = currentStep(j);
+  if (!step) return null;
+  const chosen = (s) => s.locked || fixed.includes(s.refId) || j.fixed.includes(s.refId);
+  if (now >= step.end) return 'late';
+  if (!chosen(step) && now >= Math.max(step.start, j.now ?? -Infinity) + LATE_MIN) return 'late';
+  const fills = (s) => {
+    const crowd = crowdAt(s.venueId, s.start);
+    return crowd >= FILLS.min && crowd - s.crowd >= FILLS.rise;
+  };
+  const ahead = activeSteps(j).filter((s) => s.status === 'planned' && s.start > now && s.crowd != null && !chosen(s));
+  return ahead.some(fills) ? 'full' : null;
+}
+
+// Local notifications, one per planned step, LEAVE_NOTICE minutes before
+// leaving for it: its start minus the walk from the step before (or from
+// `from`). None for a step at the same place as the one before, or when
+// that time is already past.
+// → [{ id, stepId, at (minute), start, walk, venueId, refId }]
+export function reminders(j, { now, walkMin, from = 'gate' }) {
+  const steps = activeSteps(j);
+  return steps.flatMap((s, i) => {
+    const prev = steps[i - 1]?.venueId ?? from;
+    if (s.status !== 'planned' || prev === s.venueId) return [];
+    const walk = walkMin(prev, s.venueId);
+    const at = s.start - walk - LEAVE_NOTICE;
+    if (at <= now) return [];
+    return [{ id: `journey-${s.id}`, stepId: s.id, at, start: s.start, walk, venueId: s.venueId, refId: s.refId }];
+  });
 }
 
 // Any other signal for the ML model (e.g. dwell from the geofence: Razvan).

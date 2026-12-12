@@ -87,6 +87,14 @@ export function useJourney() {
             typeof reason === 'string' ? reason : undefined
           )
         ),
+      // Late, or the next step's zone filled up: plans again by itself
+      // (J.replanReason). Nothing changes otherwise. From JourneyWatcher.
+      check: () =>
+        setJourney((j) => {
+          const now = timing.minuteNow();
+          const reason = J.replanReason(j, { now, crowdAt: timing.crowdAt, fixed: input.fixed });
+          return reason ? J.refresh(j, { now, at: new Date().toISOString(), input }, reason) : j;
+        }),
     }),
     [run, setJourney, timing, input, profile.saved, saveInProfile, schedule]
   );
@@ -99,6 +107,8 @@ export function useJourney() {
       journey,
       checkedIn: !!journey.checkedInAt,
       needsAge: journey.birthYear == null,
+      // 'late' | 'full' when the plan changed by itself („Traseu refăcut”).
+      replanned: journey.replanned,
       steps: J.activeSteps(journey),
       current: J.currentStep(journey),
       progress: J.progress(journey, venueIds),

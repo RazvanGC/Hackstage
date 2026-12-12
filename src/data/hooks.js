@@ -1,7 +1,7 @@
 // Data access for screens. Reads src/state/AppState.js, which is backed by
 // Supabase when configured (.env.local) and by mock.js otherwise. Return
 // shapes are the same either way, so screens never need to know.
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { forecast } from './visitTiming';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { timeAgo, usePreviews } from '../services/previews';
 import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, ZONES, areaById } from './mock';
 import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from './schedule';
-import { makeTiming } from './timing';
+import { makeCrowdAt, makeWaitAt, makeWalkMin } from './timing';
 import { modelLocations } from '../ml/localData';
 import { recommend } from '../ml/recommendations';
 
@@ -62,9 +62,9 @@ export function useEvents() {
 export const useFestivals = () => FESTIVALS;
 
 // ---- Journey („Seara ta”) ----------------------------------------------------
-// Static for the demo, so built once from the mock venues (not the live
-// Supabase areas yet). Supabase / ML replace these with the same shapes
-// (see src/data/schedule.js and src/data/timing.js).
+// Places, hours and positions are static for the demo (the mock venues); the
+// crowd follows useAreas / useFood (local ML without Supabase, live with it).
+// See src/data/schedule.js and src/data/timing.js.
 
 // Every place the planner can send you: venues + food spots, with hours and
 // minAge. type: 'venue' | 'food' (FOOD already uses `kind` for the cuisine).
@@ -76,10 +76,32 @@ const PLACES = [
 // Demo clock: starts at 22:15 when the app opens and runs in real time.
 // TODO: the real clock (minutes from midnight of the festival day) in production.
 const APP_START = Date.now();
-const minuteNow = () => DEMO.now + Math.floor((Date.now() - APP_START) / 60000);
+let demoShift = 0;
+const shiftListeners = new Set();
+const minuteNow = () => DEMO.now + demoShift + Math.floor((Date.now() - APP_START) / 60000);
+
+// Development only (long press on „Seara ta”): moves the demo clock forward,
+// to see the late replanning without waiting.
+export function advanceDemoClock(min) {
+  demoShift += min;
+  shiftListeners.forEach((listener) => listener());
+}
+
+// Minutes the demo clock was moved forward; changes when it moves.
+export const useDemoShift = () =>
+  useSyncExternalStore(
+    (listener) => {
+      shiftListeners.add(listener);
+      return () => shiftListeners.delete(listener);
+    },
+    () => demoShift
+  );
 
 // The gate is a place too: the evening starts there.
-const TIMING = { ...makeTiming([...PLACES, ...ZONES], DEMO.now), year: DEMO.year, minuteNow };
+const WALK_PLACES = [...PLACES, ...ZONES];
+const walkMin = makeWalkMin(WALK_PLACES);
+const live = (p) =>
+  p ? Object.fromEntries(['crowd', 'forecast', 'wait'].filter((k) => p[k] != null).map((k) => [k, p[k]])) : {};
 
 // Tonight's activities: concerts, shows, rides, museum, food.
 export const useSchedule = () => SCHEDULE;
@@ -91,8 +113,18 @@ export const useAgeRules = () => AGE_RULES;
 
 // { now, year, minuteNow(), walkMin(a, b), crowdAt(placeId, minute), waitAt(placeId, minute) }
 // `now` is when the forecasts were made (22:15), in minutes from midnight.
-// minuteNow() is the clock: call it in event handlers, not while rendering.
-export const useTiming = () => TIMING;
+// minuteNow() is the clock: call it in event handlers and effects, not while rendering.
+// crowdAt / waitAt change with the crowd data (e.g. Zone → „Aglomerat”).
+export function useTiming() {
+  const areas = useAreas();
+  const food = useFood();
+  return useMemo(() => {
+    const byId = new Map([...areas, ...food].map((p) => [p.id, p]));
+    const places = WALK_PLACES.map((p) => ({ ...p, ...live(byId.get(p.id)) }));
+    const crowdAt = makeCrowdAt(places, DEMO.now);
+    return { now: DEMO.now, year: DEMO.year, minuteNow, walkMin, crowdAt, waitAt: makeWaitAt(places, crowdAt, DEMO.now) };
+  }, [areas, food]);
+}
 
 export function useLives() {
   const areas = useAreas();

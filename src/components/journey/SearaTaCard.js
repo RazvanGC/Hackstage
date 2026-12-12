@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check, Footprints } from 'lucide-react-native';
 import { openPlace } from '../PostCard';
+import { advanceDemoClock } from '../../data/hooks';
 import SectionHeader, { GUTTER } from '../home/SectionHeader';
 import { useJourney } from '../../journey/useJourney';
 import { hhmm } from '../../lib/clock';
@@ -16,6 +17,11 @@ import { useStepInfo } from './useStepInfo';
 import { useSwapSheet } from './useSwapSheet';
 
 const openRoute = () => router.push('/journey');
+
+// Development only: a long press on the title moves the demo clock 15 min
+// forward, to see the late replanning on the phone without waiting.
+const DEMO_STEP_MIN = 15;
+const moveClock = __DEV__ ? () => advanceDemoClock(DEMO_STEP_MIN) : undefined;
 
 // „Seara ta” on Home: „Am ajuns” before check-in, then the next step of the
 // evening, and the summary once everything is done.
@@ -47,8 +53,15 @@ export default function SearaTaCard() {
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.top}>
-            <View style={styles.time}>
-              <Text style={styles.timeText}>{hhmm(step.start)}</Text>
+            <View style={styles.pills}>
+              <View style={styles.time}>
+                <Text style={styles.timeText}>{hhmm(step.start)}</Text>
+              </View>
+              {!!journey.replanned && (
+                <View style={styles.replanned}>
+                  <Text style={styles.replannedText}>Traseu refăcut</Text>
+                </View>
+              )}
             </View>
             <Pressable
               onPress={() => journey.done(step.id)}
@@ -99,6 +112,7 @@ export default function SearaTaCard() {
         title="Seara ta"
         action={journey.checkedIn ? 'Traseul' : undefined}
         onAction={openRoute}
+        onTitleLongPress={journey.checkedIn ? moveClock : undefined}
       />
       <View style={styles.wrap}>{body}</View>
       {swap.sheet}
@@ -117,8 +131,18 @@ const styles = StyleSheet.create({
   },
   hero: { height: 190, padding: space.lg, justifyContent: 'space-between', backgroundColor: colors.surfaceRaised },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pills: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
   time: { backgroundColor: colors.pink, borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 5 },
   timeText: { fontFamily: fonts.extrabold, fontSize: 13, color: colors.onAccent },
+  replanned: {
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.blue,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  replannedText: { fontFamily: fonts.bold, fontSize: 12, color: colors.blue },
   done: {
     width: 40,
     height: 40,
