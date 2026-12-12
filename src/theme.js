@@ -37,3 +37,14 @@ export const space = {
   xl: 24,
   xxl: 32,
 };
+
+// Shared semantic colors used by the Live Map (heatmap + queue levels).
+// Kept here so other screens (e.g. StageCard crowd meter) can reuse them.
+export const crowdColors = {
+  free: '#3DDC97', // Verde  — Liber
+  moderate: '#F5D547', // Galben — Activitate moderată
+  busy: '#FF9F43', // Portocaliu — Aglomerat
+  veryBusy: '#FF5A5F', // Roșu — Foarte aglomerat
+  extreme: '#D7263D', // Roșu intens — Densitate foarte ridicată
+  unknown: '#8A8494', // Gri — Date indisponibile
+};

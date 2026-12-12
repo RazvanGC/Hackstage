@@ -1,0 +1,223 @@
+# NIBIRU Live Map — ghid pentru echipă
+
+Harta interactivă din specificația „NIBIRU Live Map" (12 decembrie 2026). E un **modul** al aplicației
+Hackstage, nu o aplicație separată: are ruta `/map` și folosește bara de navigație comună.
+
+> Toate datele dinamice (aglomerație, cozi, prieteni, review-uri, line-up) sunt **simulate** și marcate
+> „DEMO" în interfață. Geometria e reconstruită după harta oficială 2026 și nu are precizie metrică.
+
+---
+
+## Cum pornești
+
+```bash
+npm install            # copiază automat public/canvaskit.wasm (Skia pentru web)
+npx expo start         # apoi: i = iOS, a = Android, w = web
+```
+
+- Merge în **Expo Go** (Skia, Reanimated, Gesture Handler sunt incluse în Expo Go SDK 58).
+- Pe web, Skia rulează prin WebAssembly (`public/canvaskit.wasm`, ignorat în git și generat la `npm install`).
+  Dacă lipsește: `npx setup-skia-web public`.
+- Deschide tab-ul **Hartă** din bara de jos (sau direct `/map`).
+
+### Ce poți arăta la demo
+
+1. Harta pornește de sus (2D) și „zboară" în 3D.
+2. Butonul ▶ din panoul de jos rulează scenariul 18:00 → 02:00; poți trage de cronologie.
+   Momente cheie: 19:30 Promenada se umple · 21:00 concert · 22:30 final (fluxul trece pe alei, la mâncare,
+   la toalete) · 00:00 petrecere la Piațeta · 02:00 plecare (acces aglomerat).
+3. Tap pe un pin → bottom sheet cu detalii pe categorie, feedback rapid, review-uri.
+4. „Traseu" → rută pe graful pietonal propriu; schimbă modul („Evită aglomerația", „Accesibil").
+5. Tap pe un prieten → „Întâlnire" propune un punct de întâlnire și trasează drumul.
+6. ✨ (stânga butonului de straturi) → recomandări explicabile („De ce: …").
+7. Straturi → pornește/oprește heatmap, cozi, prieteni etc.; Festival ↔ Resort; Noapte ↔ Zi.
+
+### Gesturi
+
+| Gest | Efect |
+| --- | --- |
+| 1 deget | deplasare, cu inerție |
+| pinch | zoom în jurul degetelor |
+| rotire cu 2 degete | rotație (după un prag de 7°, ca zoom-ul să nu rotească harta) |
+| 2 degete în sus/jos | înclinare (doar în 3D) |
+| tap | selectează pin / prieten / clădire |
+| rotița mouse-ului (web) | zoom în jurul cursorului |
+
+---
+
+## Arhitectura pe scurt
+
+```
+src/app/map.js                  ruta /map (doar re-exportă ecranul)
+src/features/map/
+  constants.js                  sistemul de coordonate, limite cameră, praguri LOD, interval simulare
+  data/       DATE STATICE      geometrie, POI-uri, zone, graf pietonal, prieteni, moduri, review-uri
+  sim/        SIMULARE          scenariul 18:00–02:00 → un "snapshot" (aceeași stare pentru toate straturile)
+  logic/      LOGICĂ PURĂ       niveluri, distanțe, rutare, recomandări, căutare, scenă, hit-test
+  engine/     RANDARE           cameră, gesturi, straturi Skia (teren, 3D, heatmap, markere, traseu)
+  ui/         INTERFAȚĂ         ecranul, bara de sus, controale, panouri, bottom sheet-uri
+```
+
+**Fluxul de date (într-o singură direcție):**
+
+```
+useSimulation ──► snapshot ─┐
+stare UI (filtru, straturi, ├──► logic/scene.js ──► engine/MapCanvas (desenează)
+selecție, traseu, LOD) ─────┘
+tap ──► logic/hitTest.js ──► selecție ──► bottom sheet
+```
+
+**De ce e fluid (60 FPS):**
+
+- Totul se desenează cu **Skia** pe GPU, într-un singur `<Canvas>`. Vectorii rămân clari la orice zoom.
+- Camera (pan / zoom / rotație / înclinare) sunt **shared values** Reanimated; gesturile rulează pe UI thread.
+  React nu re-randează nimic când miști harta.
+- Terenul e un `SkPicture` înregistrat **o singură dată**. Clădirile 3D se regenerează doar când se schimbă
+  rotația/înclinarea, heatmap-ul doar când se schimbă ora simulată.
+- Markerele sunt „billboard": toate folosesc aceeași matrice inversă a camerei → zero calcule per marker pe cadru.
+
+**Camera 3D:** ortografică înclinată (axonometrică). Ridicarea la înălțimea `z` e o simplă translație în
+lume (`heightOffset`), deci extrudarea clădirilor și a copacilor e ieftină și fără artefacte de perspectivă.
+Formulele sunt documentate în `engine/camera.js`.
+
+---
+
+## Ce face fiecare fișier
+
+### Rute și integrare
+
+| Fișier | Rol |
+| --- | --- |
+| `src/app/map.js` | Ruta `/map`. Doar re-exportă `MapScreen`. |
+| `src/app/_layout.js` | Adăugat `GestureHandlerRootView` (necesar pentru gesturi) și tranziție `fade` între ecrane. |
+| `src/components/BottomNav.js` | Tab-urile Home și Hartă navighează acum între `/` și `/map`. |
+| `src/theme.js` | Adăugat `crowdColors` (verde → roșu intens + gri), refolosibile în alte ecrane. |
+| `eslint.config.js` | Generat de `npx expo lint` (config-ul standard Expo). |
+| `package.json` | Dependențe noi (prin `expo install`): Skia, Reanimated, Worklets, Gesture Handler, react-dom/react-native-web. Scripturi: `check:map`, `map:icons`, `map:snapshot`, `postinstall` (wasm Skia). |
+
+### `src/features/map/` — rădăcină
+
+| Fișier | Rol |
+| --- | --- |
+| `constants.js` | Limitele lumii, scara (1 u ≈ 0,5 m), viteza de mers, limitele camerei, pragurile LOD, intervalul simulării. **Citește-l primul.** |
+
+### `data/` — date statice (aici adaugi locații, zone, alei)
+
+| Fișier | Rol |
+| --- | --- |
+| `geometry.js` | Harta de bază: teren (mare, plajă, complex, peluze, piețe, terenuri), alei, clădiri extrudate (`{ id, poly, h, color, poiId }`), copaci, palmieri, planete, decor (cale ferată, corturi, parcare). Generatoare deterministe pentru rânduri de standuri și garduri vii. |
+| `pois.js` | Toate punctele de interes: id stabil, categorie, poziție, zonă, nivel de zoom (`lod`), moduri, model de coadă, detalii pe categorie (line-up, rating, toalete, restricții…). |
+| `categories.js` | Categoriile (etichetă, culoare, iconiță, filtru) și filtrele rapide din bara de sus. |
+| `zones.js` | Zonele de aglomerație (acoperă tot complexul): centru, rază, capacitate, grup de scenariu. |
+| `walkGraph.js` | Rețeaua pietonală: noduri pe alei + muchii (cu marcaj `sand` = neaccesibil). |
+| `friends.js` | Poziția ta (`ME`) și prietenii simulați, cu itinerarii pe noduri ale grafului. |
+| `modes.js` | Festival Mode / Resort Mode (multiplicatori de aglomerație, locații închise) și lista de festivaluri. |
+| `reviews.js` | Review-uri demonstrative deterministe, cu criterii diferite pe categorie. |
+
+### `sim/` — simularea (singura parte care se înlocuiește cu backend-ul real)
+
+| Fișier | Rol |
+| --- | --- |
+| `scenario.js` | Curbele de ocupare pe grupuri (exact Figura 6 din spec + completări), momentele poveștii, ferestre fără date, evenimente (toaletă în igienizare, val de oameni la mâncare, întâlnire între prieteni). Interpolare cosinus (fără salturi). |
+| `crowd.js` | Ocuparea fiecărei zone la ora `t` + tendința. Funcții *worklet*: aceeași cod pentru heatmap (UI thread) și pentru carduri (JS). |
+| `friends.js` | Poziția prietenilor la ora `t`: stau, apoi merg pe graf ca să ajungă la timp la următoarea oprire. |
+| `simulation.js` | `buildSnapshot(t, mode, feedback)` → **o singură stare** cu zone, cozi, toalete, line-up, prieteni, tendințe. Aplică și feedback-ul comunității (expiră după 30 min). |
+| `useSimulation.js` | Hook: ceasul simulării, play/pause, salt animat, feedback. Expune `simT` (shared value) pentru heatmap-ul animat. |
+
+### `logic/` — funcții pure (ușor de testat)
+
+| Fișier | Rol |
+| --- | --- |
+| `levels.js` | Praguri și etichete: aglomerație (Liber → Densitate foarte ridicată), timp de așteptare (Redus → Foarte ridicat), culorile heatmap-ului. |
+| `geo.js` | Distanțe, conversie în metri/minute, formatare, punct-în-poligon, zona unui punct, normalizare diacritice. |
+| `routing.js` | Dijkstra pe graful pietonal, 4 moduri: rapid, evită aglomerația, scurt, accesibil. Calculează timp, distanță, aglomerația medie. |
+| `recommendations.js` | Recomandări pe reguli simple, fiecare cu motiv vizibil; alternativă apropiată; punct de întâlnire. |
+| `search.js` | Căutare locală în POI-uri, prieteni, zone (tolerantă la diacritice). |
+| `scene.js` | Din snapshot + stare UI → lista exactă de desenat (markere, compact/complet, etichete, prieteni grupați, inel de selecție). |
+| `hitTest.js` | La tap: proiectează markerele pe ecran și alege cel atins; altfel verifică acoperișurile clădirilor. |
+
+### `engine/` — randarea
+
+| Fișier | Rol |
+| --- | --- |
+| `camera.js` | Matematica camerei (worklet-uri): matricea de sol, matricea billboard, proiecție/inversă, încadrare. |
+| `useCamera.js` | Starea camerei (shared values) + acțiuni animate: `setMode('2d'/'3d')`, `flyTo`, `zoomBy`, `zoomAt`, `resetNorth`, `fitSite`, `fitBounds`. |
+| `useMapGestures.js` | Gesturile (RNGH v3): pan cu inerție, pinch, rotație, înclinare, tap. |
+| `MapCanvas.js` | Compune toate straturile într-un `<Canvas>` Skia, în ordinea din spec (sol → heatmap → traseu → vegetație → clădiri → markere). |
+| `MapCanvasLoader.js` / `.web.js` | Pe nativ exportă canvas-ul direct; pe web încarcă întâi CanvasKit (wasm), apoi canvas-ul. |
+| `basePicture.js` | Terenul static (desenat o dată): sol, mare cu valuri, plajă, peluze, alei, terenuri, cale ferată, umbre, etichete pe sol. |
+| `extrusion.js` | Clădirile 3D (pereți umbriți după soare, sortați în adâncime) + planetele (sfere) + baza „dioramei". |
+| `vegetation.js` | Coroanele copacilor/palmierilor ca straturi ridicate (2 drawPath-uri pentru sute de copaci). |
+| `heatmap.js` | Heatmap-ul: gradienți radiali per zonă, culoarea/raza după ocupare, decupat la zona pietonală. |
+| `markers.js` | Pini (complet / compact), badge-uri de coadă, LIVE, prieteni, poziția ta, etichete de zonă, inel de selecție. |
+| `RouteLayer.js` | Linia traseului cu glow și liniuțe animate. |
+| `SkyBackground.js` | Cerul cosmic (gradient, stele, planeta roz). |
+| `palette.js` | Paletele Noapte / Zi și funcția de umbrire a pereților. |
+| `skiaUtils.js` | Utilitare Skia (căi din poligoane, paint-uri). |
+| `iconPaths.js` | **Generat** de `scripts/extract-map-icons.js` — iconițe lucide ca text SVG pentru Skia. Nu edita manual. |
+
+### `ui/` — interfața
+
+| Fișier | Rol |
+| --- | --- |
+| `MapScreen.js` | Orchestratorul: stare UI, cameră, simulare, scenă, selecție, traseu, panouri; zoom cu rotița pe web. |
+| `TopBar.js` | Căutare, recomandări, straturi, filtre rapide, comutator 3D/2D, eveniment activ. |
+| `MapControls.js` | Busolă (tap = nord), zoom ±, centrare pe tine. |
+| `TimeControl.js` | Simulatorul temporal (play, cronologie cu cele 6 momente, ticker) + `Legend`. |
+| `BottomSheet.js` | Bottom sheet generic cu două poziții și glisare. |
+| `details/PoiDetails.js` | Conținutul pentru un POI: statistici, acțiuni, secțiuni pe categorie, feedback, review-uri, proveniența datelor. |
+| `details/sections.js` | Secțiunile pe categorie: program, toaletă inteligentă, restaurant (+ alternativă), atracție, servicii, feedback, review-uri. |
+| `details/FriendDetails.js` | Conținutul pentru un prieten: distanță, timp, traseu, întâlnire, notă de confidențialitate. |
+| `RouteCard.js` | Cardul de traseu și alegerea modului. |
+| `SearchPanel.js` | Căutare + „Pentru tine acum" (recomandări explicabile). |
+| `LayersSheet.js` | Straturi, Festival/Resort, festival activ, Noapte/Zi. |
+| `kit.js` | Componente UI comune (butoane, chip-uri, tag-uri, statistici). |
+
+### Scripturi
+
+| Fișier | Rol |
+| --- | --- |
+| `scripts/extract-map-icons.js` | Regenerează `engine/iconPaths.js`. Adaugă numele iconiței în listă și rulează `node scripts/extract-map-icons.js`. |
+| `scripts/check-map-data.mjs` | Verifică integritatea datelor (POI-uri în zone valide, graf conex, rute posibile, curbe complete). Rulează `npm run check:map`. |
+| `scripts/map-snapshot.mjs` | Capturi automate ale hărții pe web + măsurare FPS (pentru verificări rapide de design). |
+
+---
+
+## Rețete rapide
+
+**Adaug o locație:** în `data/pois.js`, un obiect nou cu `id` unic, `category` din `categories.js`, `x`,`y`
+(coordonate de pe hartă), `zoneId` din `zones.js`, `lod` (0/1/2) și `details`. Dacă are coadă: `queue: { max, rate }`.
+Rulează `npm run check:map`.
+
+**Adaug o clădire:** în `data/geometry.js` → `majorBuildings`, poligon **convex** (pentru poligoane concave,
+împarte-l în bucăți convexe), `h` înălțimea în unități, `color` din `engine/palette.js → roofs`.
+
+**Schimb povestea demo:** `sim/scenario.js` (curbe, momente, evenimente). Totul se actualizează automat.
+
+**Conectez date reale:** înlocuiește `sim/simulation.js → buildSnapshot` cu date din backend care respectă
+aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
+
+### Contracte de date (forma snapshot-ului)
+
+```js
+{
+  t, clock, story, mode,
+  zones:   { [zoneId]: { occ: 0..1 | null, trend: 'up'|'down'|'stable', people } },
+  pois:    { [poiId]: { visible, status: 'open'|'closed'|'cleaning', statusNote,
+                        queue: { people, wait, trend, adjustedByReports } | null,
+                        now, next,                      // scene
+                        cleanliness, lastCleanedMin, reports,   // toalete
+                        seatsFree, feedback: [...], updatedAgo } },
+  friends: [{ id, name, initials, color, sharing, x, y, zoneId, moving, updatedAgo }],
+  trending: [zoneId], notices: [string], me: { x, y },
+}
+```
+
+---
+
+## Limitări cunoscute
+
+- Geometria e aproximativă (după imaginea oficială, fără planuri). Precizia trebuie validată.
+- Cozile, aglomerația, prietenii, review-urile sunt simulate determinist; nu există backend.
+- Accesibilitatea aleilor (`sand`) și punctele de întâlnire sunt propuneri, nu informații confirmate.
+- Rating-urile și line-up-urile sunt fictive; prezența operatorilor trebuie validată pe sezon.

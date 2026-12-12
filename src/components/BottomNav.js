@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, House, Map, Plus, User } from 'lucide-react-native';
 import { colors, radius } from '../theme';
 
-// Visual-only for this draft; tabs get wired to routes later.
+// Home and Map are wired to routes; the other tabs are still visual-only.
+const ROUTES = { home: '/', map: '/map' };
 export default function BottomNav({ active = 'home' }) {
   const insets = useSafeAreaInsets();
   const items = [
@@ -23,7 +25,14 @@ export default function BottomNav({ active = 'home' }) {
               <Plus size={24} color={colors.onAccent} strokeWidth={2.5} />
             </Pressable>
           ) : (
-            <Pressable key={key} style={styles.item} hitSlop={6}>
+            <Pressable
+              key={key}
+              style={styles.item}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={key}
+              onPress={() => ROUTES[key] && key !== active && router.replace(ROUTES[key])}
+            >
               <Icon size={22} color={active === key ? colors.pink : colors.textMuted} />
               {active === key && <View style={styles.dot} />}
             </Pressable>
