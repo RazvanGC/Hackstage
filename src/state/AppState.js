@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState as NativeAppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { INITIAL_COMMENTS, INITIAL_POSTS, ME, setLivePlaces } from '../data/mock';
 import { setGeofencesFromVenues } from '../data/geo';
@@ -59,6 +60,7 @@ function useRemoteState() {
   const [likedComments, setLikedComments] = useState({});
   const [me, setMe] = useState(null);
   const [places, setPlaces] = useState({ areas: null, food: null });
+  const [crowdReadings, setCrowdReadings] = useState({});
   const [recommendations, setRecommendations] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [following, setFollowing] = useState({});
@@ -88,14 +90,32 @@ function useRemoteState() {
 
   const loadPlaces = useCallback(async () => {
     try {
-      const { rows, stats } = await db.fetchVenues();
-      if (!rows.length) return;
+      const [venueData, readings] = await Promise.all([
+        db.fetchVenues(),
+        db.fetchCrowdReadings().catch((e) => {
+          console.warn('[app] crowd readings:', e.message);
+          return {};
+        }),
+      ]);
+      const { rows, stats } = venueData;
+      if (!rows.length) throw new Error('No active venues returned');
       const merged = db.mergePlaces(rows, stats);
+      const withCrowd = (place) => ({ ...place, ...(readings[place.id] ?? { crowd: null, forecast: {} }) });
+      merged.areas = merged.areas.map(withCrowd);
+      merged.food = merged.food.map(withCrowd);
       setLivePlaces(merged);
       setGeofencesFromVenues(rows);
       setPlaces(merged);
+      setCrowdReadings(readings);
     } catch (e) {
       console.warn('[app] venues:', e.message);
+      setPlaces((previous) => {
+        const clear = (list) => (list ?? []).map((place) => ({ ...place, crowd: null, forecast: {} }));
+        const unavailable = { areas: clear(previous.areas), food: clear(previous.food) };
+        setLivePlaces(unavailable);
+        return unavailable;
+      });
+      setCrowdReadings({});
     }
   }, []);
 
@@ -151,7 +171,13 @@ function useRemoteState() {
   useEffect(() => {
     Promise.resolve().then(loadPlaces);
     const poll = setInterval(loadPlaces, VENUES_REFRESH_MS);
-    return () => clearInterval(poll);
+    const listener = NativeAppState.addEventListener('change', (state) => {
+      if (state === 'active') loadPlaces();
+    });
+    return () => {
+      clearInterval(poll);
+      listener.remove();
+    };
   }, [loadPlaces]);
 
   // ---- actions (optimistic: UI first, database second, undo on failure)
@@ -272,6 +298,7 @@ function useRemoteState() {
       me,
       areas: places.areas,
       food: places.food,
+      crowdReadings,
       recommendations,
       notifications,
       unreadCount,
@@ -287,7 +314,7 @@ function useRemoteState() {
     }),
     [
       posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments,
-      toggleCommentLike, seen, markStageSeen, me, places, recommendations, notifications, unreadCount,
+      toggleCommentLike, seen, markStageSeen, me, places, crowdReadings, recommendations, notifications, unreadCount,
       markNotificationsRead, addNotification, following, follow, unfollow, updateProfile, refresh, error,
     ]
   );

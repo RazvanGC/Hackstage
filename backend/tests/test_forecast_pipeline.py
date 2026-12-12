@@ -171,6 +171,29 @@ class ForecastPipelineTests(unittest.TestCase):
         rows = make_forecasts(self.observations, self.locations, loaded["config"], models, loaded["training_sources"])
         self.assertTrue(all(abs(row["forecast"][30] - 0.42) < 1e-8 for row in rows))
 
+    def test_ten_minute_saved_models_and_csv_forecasting(self):
+        artifacts = Path(__file__).resolve().parents[1] / "artifacts_10"
+        metadata, models = load_saved_models(artifacts, self.locations)
+        history = [
+            item for item in self.observations[-14 * 15:]
+            if int(item.timestamp.timestamp()) % 600 == 0
+        ]
+        rows = make_forecasts(history, self.locations, metadata["config"], models, metadata["training_sources"], 10)
+        self.assertEqual(len(rows), 14)
+        for row in rows:
+            self.assertEqual(len(row["crowd"]), 7)
+            self.assertEqual(set(row["forecast"]), {30, 60})
+            self.assertTrue(all(0 <= value <= 1 for value in row["forecast"].values()))
+        path = self.folder / "ten-minute-observations.csv"
+        output = self.folder / "ten-minute-forecasts.csv"
+        write_observations(path, history)
+        subprocess.run(
+            [sys.executable, "-m", "backend.ml.forecast_job", "--input", str(path),
+             "--artifacts", str(artifacts), "--output", str(output)],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(len(read_forecast_contracts(output)), 14)
+
     def test_rejects_missing_models_and_invalid_histories(self):
         with self.assertRaises(FileNotFoundError):
             load_saved_models(self.folder / "missing", self.locations)
@@ -181,6 +204,10 @@ class ForecastPipelineTests(unittest.TestCase):
             make_forecasts([replace(self.observations[0], location_id="missing")], self.locations, self.config, models, [])
         with self.assertRaisesRegex(ValueError, "five minutes|same timestamps"):
             make_forecasts(self.observations[1:], self.locations, self.config, models, [])
+        mixed = list(self.observations)
+        mixed[0] = replace(mixed[0], simulated=False)
+        with self.assertRaisesRegex(ValueError, "must not be mixed"):
+            make_forecasts(mixed, self.locations, self.config, models, [])
         self.assertEqual(read_observations(self.input_path), sorted(
             self.observations, key=lambda item: (item.timestamp, item.location_id)
         ))

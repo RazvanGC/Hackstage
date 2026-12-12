@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { accountStore } from '../services/account';
 import { updateProfile } from '../services/db';
 import { localAccountStore } from '../services/localAccount';
+import { useAppState } from './AppState';
 
 const ProfileContext = createContext(null);
 export const useProfile = () => useContext(ProfileContext);
@@ -23,6 +24,7 @@ export function ProfileProvider({ children }) {
 }
 
 function Session({ user, children }) {
+  const { crowdReadings } = useAppState();
   // Supabase account (festival_profiles); on the phone without Supabase or for
   // the local demo user (guest), so the app still works in Expo Go.
   const remote = !!supabase && !user?.demo;
@@ -118,7 +120,7 @@ function Session({ user, children }) {
   );
   const stats = insights(profile, events);
   const advice = timing
-    ? visitAdvice(profile, events, timing.snapshots, timing.now)
+    ? visitAdvice(profile, events, timing.snapshots, timing.now, remote ? (crowdReadings ?? {}) : undefined)
     : { status: 'loading' };
   const bookmark = (id) => save({ ...profile, saved: toggle(profile.saved, id) });
   return (

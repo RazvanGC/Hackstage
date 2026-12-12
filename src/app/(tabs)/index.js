@@ -8,10 +8,12 @@ import EventCard from '../../components/home/EventCard';
 import FestivalCarousel from '../../components/home/FestivalCarousel';
 import { ActivityIdeas } from '../../components/Activities';
 import FoodCard from '../../components/home/FoodCard';
+import RecommendationCard from '../../components/home/RecommendationCard';
 import SearaTaCard from '../../components/journey/SearaTaCard';
 import SectionHeader, { GUTTER } from '../../components/home/SectionHeader';
 import StageBubble from '../../components/home/StageBubble';
-import { useEvents, useFeed, useFestivals, useFood, useStories } from '../../data/hooks';
+import { useEvents, useFeed, useFestivals, useFood, useRecommendations, useStories } from '../../data/hooks';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import { NIBIRU_URL } from '../../data/mock';
 import { useAppState } from '../../state/AppState';
 import { openNibiru } from '../../lib/links';
@@ -26,6 +28,7 @@ export default function Home() {
   const stories = useStories();
   const events = useEvents();
   const food = useFood();
+  const recommendations = useRecommendations();
   const festivals = useFestivals();
   const feed = useFeed();
   const { unreadCount } = useAppState();
@@ -60,6 +63,17 @@ export default function Home() {
       </ScrollView>
 
       <SearaTaCard />
+
+      {recommendations.length > 0 && <>
+        <SectionHeader title="Pentru tine" />
+        {!isSupabaseConfigured && <Text style={styles.demo}>Date simulate</Text>}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+          {recommendations.slice(0, 4).map((rec, index) => (
+            <RecommendationCard key={rec.areaId} rec={rec} tone={index % 2 ? 'blue' : 'pink'}
+              onPress={() => food.some((place) => place.id === rec.areaId) ? openPlace(rec.areaId) : openStory(rec.areaId)} />
+          ))}
+        </ScrollView>
+      </>}
 
       <SectionHeader title="Concerte" action="Vezi tot" onAction={() => openNibiru(NIBIRU_URL)} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
@@ -128,5 +142,6 @@ const styles = StyleSheet.create({
 
   stories: { paddingHorizontal: GUTTER - 7, paddingTop: space.md, paddingBottom: space.xs },
   hScroll: { paddingHorizontal: GUTTER, gap: space.md },
+  demo: { marginHorizontal: GUTTER, marginBottom: space.sm, color: colors.textMuted, fontFamily: fonts.regular, fontSize: 12 },
   feedTitle: { marginTop: space.xxl },
 });

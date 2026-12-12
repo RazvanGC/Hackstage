@@ -44,7 +44,14 @@ export function recommend(locations, profile = {}, forecasts = {}, options = {})
   for (const id of [...liked, ...disliked]) {
     if (!vectors[id] || (liked.has(id) && disliked.has(id))) throw new Error(`Feedback invalid pentru ${id}.`);
   }
-  let user = normalize(Object.fromEntries([...tokens(profile)].filter((token) => idf[token]).map((token) => [token, idf[token]])));
+  const weights = Object.fromEntries([...tokens(profile)].filter((token) => idf[token]).map((token) => [token, idf[token]]));
+  for (const [field, learned] of [['genres', profile.learned_genres], ['activities', profile.learned_activities]]) {
+    for (const [value, weight] of Object.entries(learned || {})) {
+      const token = `${field}:${value.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+      if (idf[token] && Number.isFinite(weight) && weight > 0) weights[token] = (weights[token] || 0) + idf[token] * Math.min(weight, 0.5);
+    }
+  }
+  let user = normalize(weights);
   for (const [ids, sign] of [[liked, 1], [disliked, -1]]) {
     for (const id of [...ids].sort()) {
       for (const [token, weight] of Object.entries(vectors[id])) user[token] = (user[token] || 0) + sign * weight;

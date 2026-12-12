@@ -67,7 +67,7 @@ export function scheduleEvents(events, times, now) {
   });
 }
 
-export function visitAdvice(profile, events, snapshots, now) {
+export function visitAdvice(profile, events, snapshots, now, sharedForecasts) {
   const planned = events.filter((e) => !e.ended && !profile.seen.includes(e.id));
   const targets = [
     ...planned.filter((e) => profile.saved.includes(e.id)).sort((a, b) => a.start - b.start),
@@ -88,11 +88,14 @@ export function visitAdvice(profile, events, snapshots, now) {
     const area = venueById(item.areaId);
     if (!area) continue;
     missing = 'forecast';
-    const points = forecast(
-      snapshots.filter((r) => r.area_id === area.id),
-      now,
-    );
-    if (!points) continue;
+    const reading = sharedForecasts?.[area.id];
+    const points = sharedForecasts
+      ? [0, 30, 60].map((offset) => {
+          const value = offset === 0 ? reading?.crowd?.at(-1) : reading?.forecast?.[offset];
+          return Number.isFinite(value) ? { offset, at: now + offset * minute, percent: Math.round(value * 100) } : null;
+        }).filter(Boolean)
+      : forecast(snapshots.filter((r) => r.area_id === area.id), now);
+    if (!points?.length || points[0].offset !== 0) continue;
     const options = concert
       ? points.filter((p) => p.offset === 0 || p.at <= item.start - 5 * minute)
       : points;

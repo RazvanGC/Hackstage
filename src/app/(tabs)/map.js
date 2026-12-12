@@ -8,7 +8,7 @@ export default function MapScreen() {
       owner="Hartă"
       items={[
         'Harta festivalului cu heatmap de aglomerare pe zone',
-        'Pentru fiecare zonă: gen muzical, vibe, aglomerare acum + prognoză ML',
+        'Pentru fiecare zonă: gen muzical, vibe și prognoza aglomerației',
         'Primește parametrul ?area=<id> de la Home și centrează zona',
       ]}
     />

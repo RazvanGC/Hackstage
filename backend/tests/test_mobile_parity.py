@@ -53,8 +53,16 @@ console.log(JSON.stringify(input.profiles.map((profile) => recommend(input.stage
                 self.assertEqual(js["score_basis"], python.score_basis)
 
     def test_features_models_and_missing_values_match_python(self):
+        self.check_features_models_and_missing_values(5)
+
+    def test_ten_minute_features_models_and_missing_values_match_python(self):
+        self.check_features_models_and_missing_values(10)
+
+    def check_features_models_and_missing_values(self, interval):
         locations = load_locations()
-        metadata, models = load_saved_models(ARTIFACTS, locations)
+        artifacts = ARTIFACTS if interval == 5 else ROOT / "backend" / "artifacts_10"
+        bundle_name = "crowd-models.json" if interval == 5 else "crowd-models-10.json"
+        metadata, models = load_saved_models(artifacts, locations)
         with (GENERATED / "demo-observations.json").open(encoding="utf-8") as file:
             snapshots = json.load(file)
         cases = []
@@ -63,13 +71,13 @@ console.log(JSON.stringify(input.profiles.map((profile) => recommend(input.stage
         def append_cases(location, people, capacity, observed_at):
             now = datetime.fromisoformat(observed_at)
             history = [
-                Observation(now - timedelta(minutes=5 * (12 - index)), location["id"], count, capacity, True)
+                Observation(now - timedelta(minutes=interval * (len(people) - 1 - index)), location["id"], count, capacity, True)
                 for index, count in enumerate(people)
             ]
             schedule = expand_schedule(metadata["config"], now.date(), (now + timedelta(hours=1)).date())
             for horizon in HORIZONS:
-                features = make_features(history, location, locations, metadata["config"], schedule, horizon)
-                prediction = predict_location(history, location, locations, metadata["config"], schedule, models)[horizon]
+                features = make_features(history, location, locations, metadata["config"], schedule, horizon, interval)
+                prediction = predict_location(history, location, locations, metadata["config"], schedule, models, interval)[horizon]
                 cases.append({
                     "locationId": location["id"],
                     "history": [
@@ -84,23 +92,23 @@ console.log(JSON.stringify(input.profiles.map((profile) => recommend(input.stage
         for snapshot in snapshots.values():
             for location in locations:
                 item = snapshot["locations"][location["id"]]
-                append_cases(location, item["people"], item["capacity"], snapshot["observed_at"])
+                append_cases(location, item["people"][::interval // 5], item["capacity"], snapshot["observed_at"])
         for timestamp in ("2027-03-28T00:55:00+00:00", "2027-10-31T00:55:00+00:00", "2027-07-14T21:55:00+00:00"):
             location = locations[0]
-            append_cases(location, [1000 + 5 * index for index in range(13)], 4000, timestamp)
+            append_cases(location, [1000 + 5 * index for index in range(60 // interval + 1)], 4000, timestamp)
 
         rng = random.Random(42)
         raw = []
         expected_raw = []
         for horizon in HORIZONS:
             model = xgb.Booster()
-            model.load_model(ARTIFACTS / metadata["horizons"][str(horizon)]["xgboost_file"])
+            model.load_model(artifacts / metadata["horizons"][str(horizon)]["xgboost_file"])
             for index in range(50):
                 vector = [rng.uniform(-1, 1) for _ in metadata["feature_names"]]
                 if index % 4 == 0:
                     vector[index % len(vector)] = None
                 if index < 10:
-                    tree = json.loads((GENERATED / "crowd-models.json").read_text(encoding="utf-8"))["horizons"][str(horizon)]["xgboost"]["trees"][index]
+                    tree = json.loads((GENERATED / bundle_name).read_text(encoding="utf-8"))["horizons"][str(horizon)]["xgboost"]["trees"][index]
                     vector[tree["feature"][0]] = tree["value"][0]
                 data = np.asarray([[np.nan if value is None else value for value in vector]], dtype=np.float32)
                 expected_raw.append(float(model.predict(xgb.DMatrix(data))[0]))
@@ -108,7 +116,7 @@ console.log(JSON.stringify(input.profiles.map((profile) => recommend(input.stage
 
         result = subprocess.run(
             ["node", "--experimental-default-type=module", str(ROOT / "tests" / "mobile-parity.mjs")],
-            input=json.dumps({"cases": cases, "raw": raw}), text=True, capture_output=True,
+            input=json.dumps({"interval": interval, "cases": cases, "raw": raw}), text=True, capture_output=True,
             cwd=ROOT, check=True, env={**os.environ, "TZ": "UTC"},
         )
         output = json.loads(result.stdout)
@@ -119,7 +127,7 @@ console.log(JSON.stringify(input.profiles.map((profile) => recommend(input.stage
             max_prediction_error = max(max_prediction_error, abs(actual["prediction"] - prediction))
         max_raw_error = max(abs(a - b) for a, b in zip(output["raw"], expected_raw, strict=True))
         print(
-            f"\nMobile parity: {len(cases)} forecast cases, {len(raw)} raw cases; "
+            f"\nMobile {interval}-minute parity: {len(cases)} forecast cases, {len(raw)} raw cases; "
             f"max feature error={max_feature_error:.9g}, forecast error={max_prediction_error:.9g}, "
             f"raw XGBoost error={max_raw_error:.9g}"
         )

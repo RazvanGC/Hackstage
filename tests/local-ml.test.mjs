@@ -6,6 +6,7 @@ import { recommend } from '../src/ml/recommendations.js';
 
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const bundle = read('../src/ml/generated/crowd-models.json');
+const tenMinuteBundle = read('../src/ml/generated/crowd-models-10.json');
 const scenarios = read('../src/ml/generated/demo-observations.json');
 
 function forecastScenario(name) {
@@ -33,6 +34,20 @@ test('short history uses extrapolation; invalid or missing history is rejected',
   assert.throws(() => forecastLocation(bundle, 'arena', history.slice(-1)), /observații/);
   assert.throws(() => forecastLocation(bundle, 'arena', undefined), /observații/);
   assert.throws(() => forecastLocation(bundle, 'arena', [...history.slice(0, -1), { ...history.at(-1), people: -1 }]), /invalidă/);
+});
+
+test('ten-minute models handle all locations, short history and invalid cadence', () => {
+  const histories = snapshotHistories(scenarios.balanced);
+  for (const { id } of tenMinuteBundle.locations) {
+    const history = histories[id].filter((_, index) => index % 2 === 0);
+    const result = forecastLocation(tenMinuteBundle, id, history);
+    assert.equal(result.fallback, false);
+    assert.equal(result.crowd.length, 7);
+    assert.ok([result.forecast[30], result.forecast[60]].every((value) => Number.isFinite(value) && value >= 0 && value <= 1));
+    assert.equal(forecastLocation(tenMinuteBundle, id, history.slice(-2)).fallback, true);
+    assert.throws(() => forecastLocation(tenMinuteBundle, id, history.slice(1).filter((_, index) => index !== 2)), /10 minute/);
+    assert.throws(() => forecastLocation(tenMinuteBundle, id, [...history.slice(0, -1), { ...history.at(-1), simulated: false }]), /amestecate/);
+  }
 });
 
 test('preferences, crowd conditions and horizons influence rankings', () => {

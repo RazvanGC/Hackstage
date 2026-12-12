@@ -43,6 +43,7 @@ export const space = {
 
 // Heat colour for a crowd level 0–1: blue (calm) → pink (packed).
 export function heatColor(c) {
+  if (!Number.isFinite(c)) return colors.textFaint;
   const t = Math.max(0, Math.min(1, c));
   const from = [173, 226, 255];
   const to = [255, 160, 209];

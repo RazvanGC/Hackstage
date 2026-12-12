@@ -4,6 +4,7 @@ import { supabase, publicUrl } from '../lib/supabase';
 import { mimeFor, uploadFile, userPath } from '../lib/storage';
 import { AREAS, FOOD, NIBIRU, placeById } from '../data/mock';
 import { timeAgo } from './previews';
+import { crowdFromSupabase } from '../ml/supabaseCrowd';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const must = ({ data, error }) => {
@@ -180,6 +181,20 @@ export async function fetchVenues() {
       }),
   ]);
   return { rows, stats };
+}
+
+export async function fetchCrowdReadings(now = Date.now()) {
+  const [snapshots, forecasts] = await Promise.all([
+    supabase.from('crowd_snapshots').select('area_id,taken_at,people,crowd')
+      .gte('taken_at', new Date(now - 90 * 60000).toISOString()).lte('taken_at', new Date(now).toISOString()).then(must),
+    supabase.from('crowd_forecasts').select('venue_id,horizon_min,crowd,model,computed_at')
+      .gte('computed_at', new Date(now - 30 * 60000).toISOString()).then(must)
+      .catch((error) => {
+        console.warn('[db] forecasts unavailable:', error.message);
+        return [];
+      }),
+  ]);
+  return crowdFromSupabase(snapshots, forecasts, now);
 }
 
 const padHistory = (h, len = 7) => {
