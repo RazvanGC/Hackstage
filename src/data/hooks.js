@@ -3,15 +3,23 @@
 import { useMemo } from 'react';
 import { useAppState } from '../state/AppState';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, areaById } from './mock';
+import { modelLocations } from '../ml/localData';
+import { recommend } from '../ml/recommendations';
 
 export const useMe = () => ME;
 
 // All venues with live crowd + ML forecast.
-export const useAreas = () => AREAS;
+export function useAreas() {
+  const { forecasts } = useAppState();
+  return useMemo(() => AREAS.map((area) => ({ ...area, ...forecasts[area.id] })), [forecasts]);
+}
 
 // Food & drinks, shortest line first.
-export const useFood = () => useMemo(() => [...FOOD].sort((a, b) => a.wait - b.wait), []);
+export function useFood() {
+  const { forecasts } = useAppState();
+  return useMemo(() => FOOD.map((food) => ({ ...food, ...forecasts[food.id] })).sort((a, b) => a.wait - b.wait), [forecasts]);
+}
 
 // Concerts (live / tonight first), joined with their venue.
 export const useEvents = () => useMemo(() => EVENTS.map((e) => ({ ...e, area: areaById(e.areaId) })), []);
@@ -20,10 +28,11 @@ export const useFestivals = () => FESTIVALS;
 
 // Personal recommendations, joined with their venue.
 export function useRecommendations() {
-  return useMemo(
-    () => RECOMMENDATIONS.map((r) => ({ ...r, area: areaById(r.areaId) })).filter((r) => r.area),
-    []
-  );
+  const { forecasts, genres, activities, avoidCrowded, horizon } = useAppState();
+  const areas = useAreas();
+  return useMemo(() => recommend(modelLocations, { genres, activities }, forecasts, { avoidCrowded, horizon })
+    .map((item) => ({ areaId: item.id, score: item.score, scoreBasis: item.score_basis, area: areas.find((area) => area.id === item.id) }))
+    .filter((item) => item.area), [forecasts, genres, activities, avoidCrowded, horizon, areas]);
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;

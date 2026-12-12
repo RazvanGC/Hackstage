@@ -57,7 +57,7 @@ export default function Home() {
         ))}
       </ScrollView>
 
-      <SectionHeader title="Pentru tine" />
+      <SectionHeader title="Pentru tine · simulare" action="Preferințe" onAction={() => router.push('/zones')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
         {recs.map((r, i) => (
           <RecommendationCard key={r.areaId} rec={r} tone={i % 2 === 0 ? 'pink' : 'blue'} onPress={() => openStory(r.areaId)} />

@@ -71,18 +71,23 @@ const withQueue = (fn) => {
 };
 
 let flushing = false;
+let trackingAllowed = true;
+export function setLocationTrackingAllowed(allowed) {
+  trackingAllowed = allowed;
+}
 export async function flushPings() {
-  if (!supabase || flushing) return;
+  if (!trackingAllowed || !supabase || flushing) return;
   flushing = true;
   try {
     for (;;) {
+      if (!trackingAllowed) return;
       let batch = [];
       await withQueue((q) => {
         batch = q.slice(0, BATCH);
       });
       if (!batch.length) return;
       const session = await ensureSession();
-      if (!session) return;
+      if (!session || !trackingAllowed) return;
       const { error } = await supabase.from('location_pings').insert(batch);
       if (error) {
         console.warn('[location] ping upload failed, will retry:', error.message);
@@ -104,7 +109,7 @@ let lastSentArea;
 let lastFix = null;
 
 async function handleFix(loc, source) {
-  if (!loc?.coords) return;
+  if (!trackingAllowed || !loc?.coords) return;
   const coords = fakeCoords() ?? {
     latitude: loc.coords.latitude,
     longitude: loc.coords.longitude,
@@ -156,6 +161,7 @@ let appStateSub = null;
 let starting = null;
 
 export function startLocationTracking() {
+  if (!trackingAllowed) return Promise.resolve(false);
   if (!starting) starting = start().finally(() => (starting = null));
   return starting;
 }
@@ -163,6 +169,7 @@ export function startLocationTracking() {
 async function start() {
   if (watchSub) return true;
   const perm = await Location.requestForegroundPermissionsAsync();
+  if (!trackingAllowed) return false;
   if (perm.status !== 'granted') {
     setCurrent({ status: 'denied' });
     return false;
@@ -186,6 +193,11 @@ async function start() {
     },
     (err) => console.warn('[location] watch error:', err)
   );
+  if (!trackingAllowed) {
+    watchSub.remove();
+    watchSub = null;
+    return false;
+  }
 
   heartbeat = setInterval(async () => {
     if (AppState.currentState !== 'active') return;
@@ -230,7 +242,7 @@ const backgroundSupported = () =>
 // Ask for "Always" location (once) and start background pings.
 // Called after the user's first preview; the Account screen can call it from a toggle (force: true).
 export async function enableBackgroundTracking({ force = false } = {}) {
-  if (!backgroundSupported()) return false;
+  if (!trackingAllowed || !backgroundSupported()) return false;
   try {
     let bg = await Location.getBackgroundPermissionsAsync();
     if (bg.status !== 'granted') {
@@ -247,10 +259,12 @@ export async function enableBackgroundTracking({ force = false } = {}) {
 }
 
 async function startBackground() {
-  if (!backgroundSupported()) return false;
+  if (!trackingAllowed || !backgroundSupported()) return false;
   try {
     if (!(await TaskManager.isAvailableAsync())) return false;
+    if (!trackingAllowed) return false;
     if (!(await Location.hasStartedLocationUpdatesAsync(BACKGROUND_TASK))) {
+      if (!trackingAllowed) return false;
       await Location.startLocationUpdatesAsync(BACKGROUND_TASK, {
         accuracy: Location.Accuracy.Balanced,
         timeInterval: BG_INTERVAL_MS,
@@ -265,6 +279,10 @@ async function startBackground() {
           notificationColor: '#FFA0D1',
         },
       });
+      if (!trackingAllowed) {
+        await Location.stopLocationUpdatesAsync(BACKGROUND_TASK);
+        return false;
+      }
     }
     setCurrent({ background: true });
     return true;

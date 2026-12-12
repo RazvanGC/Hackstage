@@ -170,13 +170,14 @@ function Program({ profile, picks, save, busy }) {
 }
 
 export default function AccountScreen() {
-  const { user } = useAuth();
-  if (!user) return null;
-  return <Account key={user.uid} user={user} />;
+  const { user, guest, exitGuest } = useAuth();
+  if (!user && !guest) return null;
+  const storageId = guest ? 'guest' : user.uid;
+  return <Account key={storageId} storageId={storageId} user={user} guest={guest} exitGuest={exitGuest} />;
 }
 
-function Account({ user }) {
-  const storageKey = storagePrefix + ':' + user.uid;
+function Account({ user, guest, exitGuest, storageId }) {
+  const storageKey = storagePrefix + ':' + storageId;
   const insets = useSafeAreaInsets();
   const scroll = useRef(null);
   const [data, setData] = useState(null);
@@ -369,9 +370,9 @@ function Account({ user }) {
         )}
         <Label style={s.muted}>Demo local · Scenele, artiștii și programul sunt ilustrative.</Label>
         <View style={s.line}>
-          <Label style={s.muted}>Cont Firebase · {user.email}</Label>
+          <Label style={s.muted}>{guest ? 'Mod demo local' : `Cont Firebase · ${user.email}`}</Label>
           <View style={s.row}>
-            <Button disabled={busy} onPress={() => signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
+            <Button disabled={busy} onPress={() => guest ? exitGuest() : signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
               Deconectează-te
             </Button>
           </View>

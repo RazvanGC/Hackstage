@@ -13,34 +13,38 @@ import {
 } from '@expo-google-fonts/manrope';
 import { AppStateProvider } from '../state/AppState';
 // Imported here so the background location task is defined at startup (top-level scope).
-import { startLocationTracking } from '../services/location';
+import { setLocationTrackingAllowed, startLocationTracking, stopLocationTracking } from '../services/location';
 import { colors } from '../theme';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function AuthGuard({ children }) {
-  const { user } = useAuth();
+  const { user, guest } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (user === undefined) return;
+    if (user === undefined && !guest) return;
     const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
-    if (!user && !onAuthScreen) {
+    if (!user && !guest && !onAuthScreen) {
       router.replace('/login');
-    } else if (user && onAuthScreen) {
+    } else if ((user || guest) && onAuthScreen) {
       router.replace('/');
     }
-  }, [user, segments, router]);
+  }, [user, guest, segments, router]);
+
+  useEffect(() => {
+    setLocationTrackingAllowed(!!user && !guest);
+    if (user && !guest) {
+      startLocationTracking().catch((error) => console.warn('[location] start failed:', error.message));
+    } else if (guest || user === null) {
+      stopLocationTracking();
+    }
+  }, [user, guest]);
 
   return children;
 }
 
 export default function RootLayout() {
-  // Location pings feed the heatmap, so they start as soon as the app opens.
-  useEffect(() => {
-    startLocationTracking();
-  }, []);
-
   const [fontsLoaded] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,

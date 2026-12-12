@@ -5,22 +5,15 @@ import { colors, fonts, radius, space } from '../theme';
 // Mirrors the "Alegi ziua" / "Any-Day" ticket cards from the site.
 export default function StageCard({ stage, prediction, view = 'current', tone = 'pink', onPress }) {
   const bg = tone === 'pink' ? colors.pink : colors.blue;
-  const occupancy = prediction
-    ? view === 'forecast' ? prediction.predicted_occupancy : prediction.current_occupancy
-    : view === 'current' ? stage.crowd : null;
-  const people = prediction && (view === 'forecast' ? prediction.predicted_people : prediction.current_people);
-  const level = prediction && (view === 'forecast' ? prediction.predicted_level : prediction.current_level);
+  const occupancy = prediction ? prediction.occupancy : view === 'current' ? stage.crowd : null;
+  const people = prediction && prediction.people;
+  const level = prediction && prediction.level;
   const meterColor = {
     low: colors.occupancyLow,
     medium: colors.occupancyMedium,
     high: colors.occupancyHigh,
   }[level] || colors.onAccent;
   const levelLabel = { low: 'scăzută', medium: 'medie', high: 'ridicată' }[level];
-  const statusLabel = prediction && {
-    open: 'Deschis',
-    closed: 'Închis',
-    unsafe: 'Nesigur',
-  }[prediction.status];
 
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: bg }, pressed && { opacity: 0.85 }]}>
@@ -40,12 +33,12 @@ export default function StageCard({ stage, prediction, view = 'current', tone = 
       {prediction && (
         <>
           <Text style={styles.level}>
-            {view === 'current' ? 'Acum' : 'În 15 min'}: {Math.floor((people * 100) / prediction.capacity)}% · {levelLabel}
+            {view === 'current' ? 'Acum' : `În ${view} min`}: {Math.round(occupancy * 100)}% · {levelLabel}
           </Text>
-          <Text style={styles.prediction}>Acum: {prediction.current_people} persoane</Text>
-          <Text style={styles.prediction}>În 15 min: {prediction.predicted_people} persoane</Text>
-          <Text style={styles.prediction}>Capacitate: {prediction.capacity} persoane</Text>
-          <Text style={styles.prediction}>Statut simulat: {statusLabel}</Text>
+          <Text style={styles.prediction}>{people} persoane estimate</Text>
+          <Text style={styles.prediction}>Acum: {prediction.currentPeople} · 30 min: {prediction.forecast30}</Text>
+          <Text style={styles.prediction}>În 60 min: {prediction.forecast60} persoane</Text>
+          <Text style={styles.prediction}>Capacitate estimată: {prediction.capacity}</Text>
         </>
       )}
       {!prediction && (

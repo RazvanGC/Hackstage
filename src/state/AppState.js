@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { INITIAL_COMMENTS, INITIAL_POSTS, ME } from '../data/mock';
+import { forecastHistories, simulatedHistories } from '../ml/localData';
 
 // In-memory app state for the draft (resets on reload). Replaced by Supabase later:
 // every setter below maps to one insert/delete (likes, saves, comments tables).
@@ -15,6 +16,17 @@ export function AppStateProvider({ children }) {
   const [saved, setSaved] = useState({}); // postId → bool
   const [likedComments, setLikedComments] = useState({}); // commentId → bool
   const [seen, setSeen] = useState({}); // story id → last post id seen
+  const [scenario, setScenario] = useState('balanced');
+  const [genres, setGenres] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [avoidCrowded, setAvoidCrowded] = useState(false);
+  const [horizon, setHorizon] = useState(30);
+  const [histories, setHistories] = useState(() => simulatedHistories('balanced'));
+  const selectScenario = useCallback((next) => {
+    setHistories(simulatedHistories(next));
+    setScenario(next);
+  }, []);
+  const forecasts = useMemo(() => forecastHistories(histories), [histories]);
 
   const addPost = useCallback(({ media, type, duration, areaId, caption }) => {
     setPosts((prev) => [
@@ -53,8 +65,10 @@ export function AppStateProvider({ children }) {
       toggleCommentLike,
       seen,
       markStageSeen,
+      scenario, setScenario: selectScenario, genres, setGenres, activities, setActivities,
+      avoidCrowded, setAvoidCrowded, horizon, setHorizon, histories, setHistories, forecasts,
     }),
-    [posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments, toggleCommentLike, seen, markStageSeen]
+    [posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments, toggleCommentLike, seen, markStageSeen, scenario, selectScenario, genres, activities, avoidCrowded, horizon, histories, forecasts]
   );
   return <AppState.Provider value={value}>{children}</AppState.Provider>;
 }

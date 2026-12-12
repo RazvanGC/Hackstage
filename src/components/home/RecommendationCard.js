@@ -9,7 +9,7 @@ const SOFT = 'rgba(255,255,255,0.72)';
 
 // Personal pick from the ML model, on a photo of the venue.
 export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
-  const { area, match } = rec;
+  const { area, score } = rec;
   const accent = tone === 'pink' ? colors.pink : colors.blue;
   const now = crowdNow(area);
   const next = area.forecast[30];
@@ -28,7 +28,7 @@ export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
       <View style={styles.top}>
         <View style={[styles.match, { backgroundColor: accent }]}>
           <Sparkles size={11} color={colors.onAccent} strokeWidth={2.5} />
-          <Text style={styles.matchText}>{pct(match)}</Text>
+          <Text style={styles.matchText}>Scor {score.toFixed(2)}</Text>
         </View>
         <View style={styles.walk}>
           <Footprints size={13} color={colors.text} />

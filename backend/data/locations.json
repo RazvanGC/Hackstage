@@ -1,0 +1,16 @@
+[
+  {"id": "promenada", "name": "Promenada Nibiru", "category": "venue", "genre": "Pop", "vibe": "Concert", "now_playing": "Irina Rimes pe Center Stage", "walk_min": 2, "x": 190, "y": 300},
+  {"id": "beraria", "name": "Berăria Nibiru", "category": "venue", "genre": "Petrecere", "vibe": "Live", "now_playing": "Luis Gabriel urcă la 23:30", "walk_min": 3, "x": 280, "y": 220},
+  {"id": "arena", "name": "Nibiru Arena", "category": "venue", "genre": "Electronic", "vibe": "Club", "now_playing": "DJ set", "walk_min": 9, "x": 120, "y": 110},
+  {"id": "parc", "name": "Parcul de distracții", "category": "venue", "genre": "Distracții", "vibe": "Adrenalină", "now_playing": "Roata de 40 m", "walk_min": 5, "x": 300, "y": 420},
+  {"id": "planete", "name": "Muzeul Planetelor", "category": "venue", "genre": "Atracție", "vibe": "Chill", "now_playing": "Planetele sunt iluminate", "walk_min": 6, "x": 90, "y": 440},
+  {"id": "thefool", "name": "The Fool", "category": "venue", "genre": "Stand-up", "vibe": "Comedy", "now_playing": "Open mic", "walk_min": 4, "x": 230, "y": 360},
+  {"id": "hype", "name": "Hype Play", "category": "venue", "genre": "Copii", "vibe": "Joacă", "now_playing": "Loc de joacă de 3500 mp", "walk_min": 7, "x": 60, "y": 300},
+  {"id": "kfc", "name": "KFC", "category": "restaurant", "kind": "Pui", "walk_min": 3, "x": 210, "y": 330},
+  {"id": "tacobell", "name": "Taco Bell", "category": "restaurant", "kind": "Mexican", "walk_min": 3, "x": 220, "y": 345},
+  {"id": "burgerfactory", "name": "Burger Factory", "category": "restaurant", "kind": "Burgeri", "walk_min": 4, "x": 240, "y": 380},
+  {"id": "trevi", "name": "Trevi Pizza", "category": "restaurant", "kind": "Pizza", "walk_min": 2, "x": 180, "y": 360},
+  {"id": "baneasa", "name": "Shaormeria Băneasa", "category": "restaurant", "kind": "Shaorma", "walk_min": 2, "x": 170, "y": 330},
+  {"id": "splendid", "name": "Splendid Chicken", "category": "restaurant", "kind": "Pui", "walk_min": 5, "x": 260, "y": 400},
+  {"id": "cartofisserie", "name": "Cartofisserie", "category": "restaurant", "kind": "Cartofi", "walk_min": 4, "x": 200, "y": 400}
+]
