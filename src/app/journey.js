@@ -44,7 +44,7 @@ export default function JourneyScreen() {
 
         {!checkedIn ? (
           <View style={styles.section}>
-            <CheckInCard onCheckIn={journey.checkIn} />
+            <CheckInCard journey={journey} />
           </View>
         ) : (
           <>

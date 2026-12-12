@@ -23,7 +23,7 @@ export const ME = {
   firstName: 'Alexis',
   handle: '@alexis',
   avatar: avatar(5),
-  birthYear: 2004, // null = ask once at check-in (Journey). Later: Supabase profile.
+  birthYear: null, // unknown: asked once at check-in (src/journey/useBirthYear.js). Later: Supabase profile.
   tastes: ['Pop', 'Petrecere'], // learned by the ML model from the user's activity
 };
 

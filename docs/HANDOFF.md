@@ -63,10 +63,10 @@ Planul se reface când întârzie sau sare un pas, și învață din preferințe
 7. La final, rezumatul serii (pași făcuți, locuri descoperite, ce ai ascultat). Îl va folosi Nibiru Wrapped.
 
 ### Vârsta
-- **De unde o luăm:** nu există încă niciun câmp de vârstă în cod.
-  - Adaugă `birthYear` în `ME` (mock.js), ca sursă pentru `useMe()`.
-  - Dacă lipsește, întreabă o singură dată la check-in (selector de an).
-  - Mai târziu va fi în profilul din Supabase.
+- **De unde o luăm:** din răspunsul de la check-in, salvat pe telefon (`src/journey/useBirthYear.js`, AsyncStorage pe cont).
+  - `ME.birthYear` e `null`, iar `useMe()` dă `birthYear: null` și conturilor reale, ca să nu primească anul demo-ului.
+  - Dacă lipsește, întreabă o singură dată la check-in (selector de an); „Sari” = vârstă necunoscută, nu se mai întreabă.
+  - Mai târziu va fi în profilul din Supabase (`festival_profiles`, Alexia): `useBirthYear(me.birthYear)` folosește deja anul din profil când nu e răspuns pe telefon.
 - **Grupe:** `<16`, `16–17`, `18–24`, `25–34`, `35+`.
 - **Reguli stricte (filtre):**
   - Locațiile, evenimentele și ofertele pot avea `minAge`. Valorile reale **nu le știm**: lasă `minAge: null` și scrie `// TODO: de confirmat cu Nibiru`.
@@ -136,7 +136,7 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
 
 ## Ce e de făcut, în ordine (Alexis)
 
-**Stare la 12.12:** pașii 1 și 2 sunt făcuți (necomiși).
+**Stare la 13.12:** pașii 1–6 sunt făcuți.
 - Date: `src/data/schedule.js` (`SCHEDULE`, `PLACE_INFO` cu `hours`/`minAge`, `AGE_RULES`, `DEMO`), `src/data/timing.js` (`walkMin`, `crowdAt`, `waitAt`), `src/lib/clock.js` (ore ca minute; după miezul nopții continuă: 01:30 = 1530), `birthYear` în `ME`, `NIBIRU_URL` mutat în `venues.js`. Hook-uri noi: `useSchedule`, `usePlaces`, `useAgeRules`, `useTiming`.
 - Planificator: `src/journey/score.js`, `src/journey/planner.js` (`planEvening`, `replan`, `alternatives`), 19 teste în `tests/journey.test.mjs`.
 - Decizii: un concert salvat rămâne în plan chiar dacă e sold out (poate omul are bilet): pasul are motivul „Ai bilet? Mergi acolo” și `ticket.status: 'soldout'`, iar cardul arată „Sold out” în loc de butonul spre nibiru.net; concertele nesalvate durează cel mult 90 min în plan; bonusul de masă crește cât omul n-a mâncat; vârsta necunoscută primește doar activitățile fără limită; pașii săriți rămân în listă cu `status: 'skipped'`.
@@ -188,7 +188,17 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
   - Limitări:
     - replanificarea rulează doar cu aplicația deschisă;
     - pe Android, fără permisiunea de alarme exacte, notificările pot întârzia câteva minute.
-- Următorul: pasul 6 (vârsta: întrebarea unică la check-in).
+- Pasul 6 făcut (13.12, cu acordul lui Alexis):
+  - Filtrele (`minAge`, alcool) și ponderile pe grupe erau deja în planificator de la pasul 2; acum vine și vârsta reală.
+  - Înainte, toți primeau anul 2004 din `ME` (și conturile Supabase, prin `...ME` din `useMe()`), deci întrebarea nu apărea niciodată.
+  - `src/journey/age.js` (pur, testat): `birthYearChoices`, `readAge`/`writeAge`, `askAge`.
+  - `src/journey/useBirthYear.js`: anul pe telefon, cheia `nibiru.journey.age.v1:<userId>`, comun tuturor ecranelor (store în modul). Până se citește din telefon, se întreabă (o vârstă greșită e mai rea decât o întrebare în plus).
+  - `useJourney`: vârsta pentru planificator vine doar din `useBirthYear`; `needsAge`, `ageChoices`, `answerAge(an | null)`. `checkIn()` nu mai primește anul.
+  - `src/components/journey/AgeSheet.js`: „Anul nașterii”, rotiță de ani (ScrollView cu snap, fără pachet nou), „Gata” și „Sari”. Deschis de `CheckInCard` (primește acum `journey`).
+  - Și utilizatorul demo e întrebat. Pentru a vedea iar întrebarea: șterge datele aplicației (sau cheia din AsyncStorage).
+  - Schimbat în codul lui Marius/Kaan, cu acord: o linie în `useMe()` (`birthYear: null` pentru conturile reale).
+  - Lipsește: schimbarea anului din Cont (ecranul Alexiei).
+- Următorul: pasul 7 (căutarea pe Home).
 
 1. **Date pentru planificator.**
    - `src/data/schedule.js`: programul serii demo, `hours`, `minAge`, `ticket`.

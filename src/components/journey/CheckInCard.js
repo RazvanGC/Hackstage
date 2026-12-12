@@ -1,14 +1,24 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MapPin } from 'lucide-react-native';
 import { usePlaces } from '../../data/hooks';
 import { colors, fonts, radius, space } from '../../theme';
+import AgeSheet from './AgeSheet';
 
 // Before check-in: one big „Am ajuns”, the evening is planned right after.
 // Later the check-in comes from the geofence (Razvan).
-export default function CheckInCard({ onCheckIn }) {
+// If the age is unknown, the one question comes first (AgeSheet).
+// journey: from useJourney().
+export default function CheckInCard({ journey }) {
   const cover = usePlaces().find((p) => p.id === 'promenada')?.cover;
+  const [asking, setAsking] = useState(false);
+  const arrive = () => (journey.needsAge ? setAsking(true) : journey.checkIn());
+  const answer = (birthYear) => {
+    setAsking(false);
+    journey.answerAge(birthYear);
+  };
   return (
     <View style={styles.card}>
       <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
@@ -18,10 +28,13 @@ export default function CheckInCard({ onCheckIn }) {
         style={StyleSheet.absoluteFill}
       />
       <Text style={styles.title}>Ai ajuns la Nibiru?</Text>
-      <Pressable onPress={() => onCheckIn()} style={({ pressed }) => [styles.button, pressed && { opacity: 0.85 }]}>
+      <Pressable onPress={arrive} style={({ pressed }) => [styles.button, pressed && { opacity: 0.85 }]}>
         <MapPin size={18} color={colors.onAccent} strokeWidth={2.5} />
         <Text style={styles.buttonText}>Am ajuns</Text>
       </Pressable>
+      {asking && (
+        <AgeSheet visible choices={journey.ageChoices} onAnswer={answer} onClose={() => setAsking(false)} />
+      )}
     </View>
   );
 }

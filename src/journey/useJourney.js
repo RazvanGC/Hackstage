@@ -5,6 +5,8 @@ import { useCallback, useMemo } from 'react';
 import { useAgeRules, useMe, usePlaces, useSchedule, useTiming } from '../data/hooks';
 import { useAppState } from '../state/AppState';
 import { useProfile } from '../state/ProfileState';
+import { birthYearChoices } from './age';
+import { useBirthYear } from './useBirthYear';
 import * as J from './journey';
 
 // Concerts tonight among the saved ids (the bookmark also saves festivals, activities).
@@ -18,6 +20,8 @@ export function useJourney() {
   const places = usePlaces();
   const ageRules = useAgeRules();
   const timing = useTiming();
+  // The age comes only from the check-in answer (or, later, the profile).
+  const age = useBirthYear(me.birthYear);
 
   // Places of the posts the person liked: a hint for the score.
   const likedPlaces = useMemo(
@@ -30,7 +34,7 @@ export function useJourney() {
 
   const input = useMemo(
     () => ({
-      me: { ...me, likedPlaces },
+      me: { ...me, birthYear: age.birthYear, likedPlaces },
       year: timing.year,
       schedule,
       places,
@@ -41,7 +45,7 @@ export function useJourney() {
       from: 'gate',
       fixed,
     }),
-    [me, likedPlaces, timing, schedule, places, ageRules, fixed]
+    [me, age.birthYear, likedPlaces, timing, schedule, places, ageRules, fixed]
   );
 
   const venueIds = useMemo(() => places.filter((p) => p.type === 'venue').map((p) => p.id), [places]);
@@ -53,18 +57,19 @@ export function useJourney() {
     [setJourney, timing, input]
   );
 
+  const saveAge = age.save;
   const actions = useMemo(
     () => ({
-      // birthYear: answer to the one question, when needsAge. Safe as onPress
-      // (the press event is ignored).
-      checkIn: (birthYear) =>
+      // „Am ajuns” when the age is known (or was skipped). Safe as onPress.
+      checkIn: () => setJourney((j) => J.checkIn(j, { now: timing.minuteNow(), at: new Date().toISOString(), input })),
+      // „Am ajuns” after the one question (needsAge): the birth year, or null
+      // for „Sari”. Saved on the phone, so it isn't asked again.
+      answerAge: (birthYear) => {
+        saveAge(birthYear);
         setJourney((j) =>
-          J.checkIn(
-            j,
-            { now: timing.minuteNow(), at: new Date().toISOString(), input },
-            { birthYear: typeof birthYear === 'number' ? birthYear : undefined }
-          )
-        ),
+          J.checkIn(j, { now: timing.minuteNow(), at: new Date().toISOString(), input }, { birthYear: birthYear ?? undefined })
+        );
+      },
       done: (stepId) => run(J.markDone, stepId),
       skip: (stepId) => run(J.skip, stepId),
       accept: (stepId) => run(J.accept, stepId),
@@ -96,7 +101,7 @@ export function useJourney() {
           return reason ? J.refresh(j, { now, at: new Date().toISOString(), input }, reason) : j;
         }),
     }),
-    [run, setJourney, timing, input, profile.saved, saveInProfile, schedule]
+    [run, setJourney, timing, input, profile.saved, saveInProfile, schedule, saveAge]
   );
 
   // Variants for „Schimbă”; call when the sheet opens.
@@ -106,7 +111,9 @@ export function useJourney() {
     () => ({
       journey,
       checkedIn: !!journey.checkedInAt,
-      needsAge: journey.birthYear == null,
+      needsAge: age.needsAge,
+      // Years for the question and the one the picker starts on.
+      ageChoices: birthYearChoices(timing.year),
       // 'late' | 'full' when the plan changed by itself („Traseu refăcut”).
       replanned: journey.replanned,
       steps: J.activeSteps(journey),
@@ -117,6 +124,6 @@ export function useJourney() {
       options,
       ...actions,
     }),
-    [journey, venueIds, options, actions, fixed]
+    [journey, venueIds, options, actions, fixed, age.needsAge, timing.year]
   );
 }

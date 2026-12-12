@@ -427,7 +427,7 @@ function Provider({ children }) {
   const base = useAppStateValue();
   // „Seara ta”: the same for both sources; changed only through
   // src/journey/useJourney.js (journeys tables later).
-  const [journey, setJourney] = useState(() => initialJourney({ birthYear: ME.birthYear }));
+  const [journey, setJourney] = useState(() => initialJourney());
   const ml = useLocalForecasts();
   const value = useMemo(() => ({ ...base, ...ml, journey, setJourney }), [base, ml, journey]);
   return <AppState.Provider value={value}>{children}</AppState.Provider>;

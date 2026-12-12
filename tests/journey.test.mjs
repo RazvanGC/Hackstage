@@ -27,6 +27,7 @@ import {
   LEAVE_NOTICE,
 } from '../src/journey/journey.js';
 import { toMin } from '../src/lib/clock.js';
+import { askAge, birthYearChoices, readAge, writeAge } from '../src/journey/age.js';
 
 // ---- fixtures ----------------------------------------------------------------
 
@@ -380,6 +381,36 @@ test('journey: the age answered at check-in filters the plan', () => {
   assert.ok(!kid.steps.some((s) => s.refId === 'ursus'));
   assert.ok(grown.steps.some((s) => s.refId === 'ursus'));
   assert.ok(!young.steps.some((s) => s.refId === 'ursus'), 'the answer wins over an older age in the profile');
+});
+
+test('journey: „Sari” at the age question plans only activities without an age limit', () => {
+  // The profile no longer brings a year (useMe: birthYear null), nothing answered.
+  const lover = demo({ year: DEMO.year, me: { birthYear: null, tastes: ['Petrecere'], likedPlaces: ['beraria'] } });
+  const skipped = checkIn(initialJourney(), ctxAt(DEMO.now, lover));
+  assert.equal(skipped.birthYear, null);
+  assert.ok(skipped.steps.length > 0, 'still gets an evening');
+  assert.ok(!skipped.steps.some((s) => s.refId === 'ursus'), 'no alcohol for an unknown age');
+  const answered = checkIn(initialJourney(), ctxAt(DEMO.now, lover), { birthYear: 1995 });
+  assert.ok(answered.steps.some((s) => s.refId === 'ursus'));
+});
+
+test('age question: years offered, what is saved and when to ask', () => {
+  const { years, initial } = birthYearChoices(DEMO.year);
+  assert.equal(years[0], DEMO.year - 90);
+  assert.equal(years.at(-1), DEMO.year - 6);
+  assert.ok(years.includes(initial));
+  assert.equal(initial, DEMO.year - 20);
+
+  assert.deepEqual(readAge(writeAge(2004)), { birthYear: 2004, asked: true });
+  assert.deepEqual(readAge(writeAge(null)), { birthYear: null, asked: true }, '„Sari” is remembered');
+  for (const raw of [null, '', '{', '{"birthYear":2004}', '{"asked":true,"birthYear":"2004"}'])
+    assert.equal(readAge(raw).birthYear, null, `broken value: ${raw}`);
+  assert.equal(readAge('{"asked":true,"birthYear":"x"}').asked, true);
+
+  assert.equal(askAge({ loaded: false, asked: true, birthYear: 2004 }), true, 'not read yet: ask');
+  assert.equal(askAge({ loaded: true, asked: false, birthYear: null }), true);
+  assert.equal(askAge({ loaded: true, asked: true, birthYear: null }), false, 'skipped: not again');
+  assert.equal(askAge({ loaded: true, asked: false, birthYear: 2004 }), false, 'known from the profile');
 });
 
 test('journey: done marks the step, the place and frees the rest of the slot', () => {

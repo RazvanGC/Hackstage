@@ -33,7 +33,7 @@ export default function SearaTaCard() {
 
   let body;
   if (!journey.checkedIn) {
-    body = <CheckInCard onCheckIn={journey.checkIn} />;
+    body = <CheckInCard journey={journey} />;
   } else if (!step) {
     body = (
       <Pressable onPress={openRoute}>

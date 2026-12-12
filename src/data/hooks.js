@@ -25,6 +25,7 @@ export function useMe() {
     const displayName = user.displayName || user.email.split('@')[0];
     return {
       ...ME,
+      birthYear: null, // not the demo's: asked at check-in (Journey), later from the profile
       id: user.id,
       name: displayName,
       firstName: displayName.split(' ')[0],
