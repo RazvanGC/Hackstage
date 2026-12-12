@@ -1,4 +1,4 @@
-import { FESTIVAL, STAGES, stageById } from './mock.js';
+import { FESTIVAL, AREAS, areaById } from './mock.js';
 
 // Demo clock follows the feed: midway through the festival.
 export const editions = [
@@ -70,7 +70,7 @@ export function confirm(profile) {
 
 export function insights(profile) {
   const sets = past.filter((set) => profile.seen.includes(set.id));
-  const distribution = STAGES.map((stage) => ({
+  const distribution = AREAS.map((stage) => ({
     ...stage,
     count: sets.filter((set) => set.stageId === stage.id).length,
   }))
@@ -90,7 +90,7 @@ export function insights(profile) {
         ? 'Artistul e în favoritele tale.'
         : match
           ? 'Ai ales ' + set.genre + '.'
-          : 'Ai văzut deja seturi la ' + stageById(set.stageId).name + '.';
+          : 'Ai văzut deja seturi la ' + areaById(set.stageId).name + '.';
       return { ...set, score, reason };
     })
     .filter((set) => set.score)

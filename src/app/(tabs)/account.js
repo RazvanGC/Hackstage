@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import BottomNav from '../components/BottomNav';
-import { Button, Label, StageSummary, s } from '../components/ProfileUI';
-import { FESTIVAL, stageById } from '../data/mock';
-import { confirm, editions, initial, insights, past, toggle, upcoming } from '../data/profile';
-import { colors as c, fonts } from '../theme';
+import { signOut } from 'firebase/auth';
+import { auth } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
+import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
+import { FESTIVAL, areaById } from '../../data/mock';
+import { confirm, editions, initial, insights, past, toggle, upcoming } from '../../data/profile';
+import { colors as c, fonts } from '../../theme';
 
-const storageKey = 'nibiru.account.demo.v1';
+const storagePrefix = 'nibiru.account.demo.v1';
 const genres = [...new Set([...upcoming, ...past].map((set) => set.genre))];
 
 function Choices({ options, values, change, label = (value) => value }) {
@@ -103,7 +105,7 @@ function Editor({ mode, profile, save, cancel, busy }) {
             change={update('seen')}
             label={(id) => {
               const set = past.find((item) => item.id === id);
-              return set.artist + ' · ' + stageById(set.stageId).name;
+              return set.artist + ' · ' + areaById(set.stageId).name;
             }}
           />
         </>
@@ -133,7 +135,7 @@ function Program({ profile, picks, save, busy }) {
         return (
           <View key={set.id} style={s.line}>
             <Label style={{ color: c.blue }}>
-              {set.time} / {stageById(set.stageId).name} · {set.genre}
+              {set.time} / {areaById(set.stageId).name} · {set.genre}
             </Label>
             <Label style={s.heading}>{set.artist}</Label>
             {!!set.reason && <Label>{set.reason}</Label>}
@@ -167,7 +169,14 @@ function Program({ profile, picks, save, busy }) {
   );
 }
 
-export default function Account() {
+export default function AccountScreen() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return <Account key={user.uid} user={user} />;
+}
+
+function Account({ user }) {
+  const storageKey = storagePrefix + ':' + user.uid;
   const insets = useSafeAreaInsets();
   const scroll = useRef(null);
   const [data, setData] = useState(null);
@@ -188,7 +197,7 @@ export default function Account() {
     return () => {
       live = false;
     };
-  }, [retry]);
+  }, [retry, storageKey]);
 
   useEffect(() => {
     if (message !== 'Salvat pe acest dispozitiv') return;
@@ -359,6 +368,14 @@ export default function Account() {
           </>
         )}
         <Label style={s.muted}>Demo local · Scenele, artiștii și programul sunt ilustrative.</Label>
+        <View style={s.line}>
+          <Label style={s.muted}>Cont Firebase · {user.email}</Label>
+          <View style={s.row}>
+            <Button disabled={busy} onPress={() => signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
+              Deconectează-te
+            </Button>
+          </View>
+        </View>
       </ScrollView>
       {!!message && (
         <View
@@ -371,7 +388,6 @@ export default function Account() {
           <Button onPress={() => setMessage('')}>{message} ×</Button>
         </View>
       )}
-      <BottomNav active="profile" />
     </View>
   );
 }
