@@ -2,15 +2,15 @@
 // Screens read it through src/data/hooks.js, so swapping in the real backend
 // only means changing the hooks.
 //
-// Real (from Nibiru's app / posters): venues, concerts, festivals, ticket links,
-// the Muzeul Planetelor photo and the posters in assets/nibiru (cropped from
-// screenshots — swap in the originals). Made up: people, posts, comments,
-// restaurants, crowd numbers. The draft pretends it's 1 iulie 2027, ~22:15.
+// Real (nibiru.net, Nibiru's app, press from 2026): venues and their photos,
+// restaurant brands, concerts, festivals, ticket links, Promenada access rules.
+// Images in assets/nibiru are cropped from app screenshots — swap in originals.
+// Made up: people, posts, comments, crowd numbers, queue times, map x/y.
+// The draft pretends it's 1 iulie 2027, ~22:15.
 const img = (id) => `https://images.unsplash.com/photo-${id}?w=900&q=75&auto=format&fit=crop`;
 const avatar = (n) => `https://i.pravatar.cc/150?img=${n}`;
 
 export const NIBIRU_URL = 'https://nibiru.net';
-export const FESTIVAL = 'Nibiru 2027';
 
 export const ME = {
   id: 'me',
@@ -41,56 +41,69 @@ const U = {
   cosmin: { id: 'cosmin', name: 'Cosmin R.', handle: '@cosminr', avatar: avatar(53) },
 };
 
-// A venue = a place with its own music / activity.
+// Nibiru's venues (nibiru.net/locations).
 // crowd:    0–1 snapshots every 10 min, last value = now  (Supabase, from location pings)
 // forecast: predicted crowd in 30 / 60 min               (ML model)
 // x / y:    position on the venue map, viewBox 390 × 540 (map team)
 export const AREAS = [
   {
-    id: 'center',
-    name: 'Center Stage',
+    id: 'promenada',
+    name: 'Promenada Nibiru',
     genre: 'Pop',
     vibe: 'Concert',
-    nowPlaying: 'Irina Rimes',
-    walkMin: 4,
-    x: 160,
+    nowPlaying: 'Irina Rimes pe Center Stage',
+    walkMin: 2,
+    x: 190,
     y: 300,
     crowd: [0.42, 0.5, 0.58, 0.66, 0.74, 0.8, 0.86],
     forecast: { 30: 0.93, 60: 0.78 },
-    cover: img('1540039155733-5bb30b53aa14'),
+    cover: require('../../assets/nibiru/promenada.jpg'),
   },
   {
     id: 'beraria',
     name: 'Berăria Nibiru',
     genre: 'Petrecere',
     vibe: 'Live',
-    nowPlaying: 'Warm-up până la Luis Gabriel',
+    nowPlaying: 'Luis Gabriel urcă la 23:30',
     walkMin: 3,
     x: 280,
     y: 220,
     crowd: [0.35, 0.38, 0.44, 0.5, 0.55, 0.6, 0.63],
     forecast: { 30: 0.74, 60: 0.92 },
-    cover: img('1459749411175-04bf5292ceea'),
+    cover: require('../../assets/nibiru/beraria.jpg'),
   },
   {
     id: 'arena',
     name: 'Nibiru Arena',
     genre: 'Electronic',
-    vibe: 'Dansant',
+    vibe: 'Club',
     nowPlaying: 'DJ set',
     walkMin: 9,
     x: 120,
-    y: 120,
+    y: 110,
     crowd: [0.3, 0.32, 0.31, 0.34, 0.36, 0.38, 0.4],
     forecast: { 30: 0.45, 60: 0.56 },
-    cover: img('1514525253161-7a46d19cd819'),
+    cover: require('../../assets/nibiru/arena.jpg'),
+  },
+  {
+    id: 'parc',
+    name: 'Parcul de distracții',
+    genre: 'Distracții',
+    vibe: 'Adrenalină',
+    nowPlaying: 'Roata de 40 m',
+    walkMin: 5,
+    x: 300,
+    y: 420,
+    crowd: [0.62, 0.6, 0.56, 0.52, 0.5, 0.47, 0.45],
+    forecast: { 30: 0.42, 60: 0.36 },
+    cover: require('../../assets/nibiru/parc-distractii.jpg'),
   },
   {
     id: 'planete',
     name: 'Muzeul Planetelor',
     genre: 'Atracție',
     vibe: 'Chill',
-    nowPlaying: 'Deschis până la 02:00',
+    nowPlaying: 'Planetele sunt iluminate',
     walkMin: 6,
     x: 90,
     y: 440,
@@ -98,70 +111,55 @@ export const AREAS = [
     forecast: { 30: 0.24, 60: 0.2 },
     cover: require('../../assets/nibiru/muzeul-planetelor.jpg'),
   },
-];
-
-// Places to eat / drink. wait = minutes in line right now (from crowd at the counter).
-// Names are placeholders until we get Nibiru's real list.
-export const FOOD = [
   {
-    id: 'gratar',
-    name: 'Grătar & Mici',
-    kind: 'Grătar',
-    wait: 3,
-    walkMin: 2,
-    open: '02:00',
-    x: 250,
-    y: 380,
-    crowd: [0.5, 0.48, 0.44, 0.4, 0.36, 0.33, 0.3],
-    cover: img('1555939594-58d7cb561ad1'),
-  },
-  {
-    id: 'pizza',
-    name: 'Pizza Napoletana',
-    kind: 'Pizza',
-    wait: 6,
+    id: 'thefool',
+    name: 'The Fool',
+    genre: 'Stand-up',
+    vibe: 'Comedy',
+    nowPlaying: 'Open mic',
     walkMin: 4,
-    open: '03:00',
-    x: 300,
-    y: 330,
-    crowd: [0.4, 0.44, 0.5, 0.52, 0.55, 0.58, 0.6],
-    cover: img('1513104890138-7c749659a591'),
+    x: 230,
+    y: 360,
+    crowd: [0.2, 0.25, 0.3, 0.38, 0.45, 0.5, 0.55],
+    forecast: { 30: 0.7, 60: 0.6 },
+    cover: require('../../assets/nibiru/the-fool.jpg'),
   },
   {
-    id: 'burger',
-    name: 'Burger Bar',
-    kind: 'Burgeri',
-    wait: 14,
-    walkMin: 5,
-    open: '03:00',
-    x: 210,
-    y: 420,
-    crowd: [0.6, 0.66, 0.72, 0.78, 0.82, 0.86, 0.9],
-    cover: img('1568901346375-23c9450c58cd'),
-  },
-  {
-    id: 'beachbar',
-    name: 'Beach Bar',
-    kind: 'Cocktailuri',
-    wait: 2,
+    id: 'hype',
+    name: 'Hype Play',
+    genre: 'Copii',
+    vibe: 'Joacă',
+    nowPlaying: 'Loc de joacă de 3500 mp',
     walkMin: 7,
-    open: '04:00',
-    x: 350,
-    y: 470,
-    crowd: [0.3, 0.28, 0.26, 0.25, 0.24, 0.22, 0.2],
-    cover: img('1559339352-11d035aa65de'),
+    x: 60,
+    y: 300,
+    crowd: [0.5, 0.42, 0.35, 0.28, 0.22, 0.18, 0.15],
+    forecast: { 30: 0.1, 60: 0.05 },
+    cover: require('../../assets/nibiru/hype-play.jpg'),
   },
 ];
 
-// Busy spots without music (shown on the map only).
+// Food on the Promenada (30+ places; brands from 2026 press). wait = minutes in line now.
+export const FOOD = [
+  { id: 'kfc', name: 'KFC', kind: 'Pui', wait: 11, walkMin: 3, x: 210, y: 330, crowd: [0.6, 0.64, 0.7, 0.74, 0.78, 0.8, 0.82], cover: img('1626645738196-c2a7c87a8f58') },
+  { id: 'tacobell', name: 'Taco Bell', kind: 'Mexican', wait: 6, walkMin: 3, x: 220, y: 345, crowd: [0.4, 0.44, 0.48, 0.5, 0.52, 0.55, 0.56], cover: img('1565299585323-38d6b0865b47') },
+  { id: 'burgerfactory', name: 'Burger Factory', kind: 'Burgeri', wait: 14, walkMin: 4, x: 240, y: 380, crowd: [0.6, 0.66, 0.72, 0.78, 0.82, 0.86, 0.9], cover: img('1568901346375-23c9450c58cd') },
+  { id: 'trevi', name: 'Trevi Pizza', kind: 'Pizza', wait: 5, walkMin: 2, x: 180, y: 360, crowd: [0.4, 0.42, 0.45, 0.46, 0.48, 0.5, 0.5], cover: img('1513104890138-7c749659a591') },
+  { id: 'baneasa', name: 'Shaormeria Băneasa', kind: 'Shaorma', wait: 3, walkMin: 2, x: 170, y: 330, crowd: [0.5, 0.48, 0.44, 0.4, 0.36, 0.33, 0.3], cover: img('1529006557810-274b9b2fc783') },
+  { id: 'splendid', name: 'Splendid Chicken', kind: 'Pui', wait: 4, walkMin: 5, x: 260, y: 400, crowd: [0.35, 0.36, 0.38, 0.4, 0.4, 0.42, 0.42], cover: img('1562967914-608f82629710') },
+  { id: 'cartofisserie', name: 'Cartofisserie', kind: 'Cartofi', wait: 2, walkMin: 4, x: 200, y: 400, crowd: [0.3, 0.28, 0.26, 0.25, 0.24, 0.22, 0.2], cover: img('1573080496219-bb080dd4f877') },
+];
+
+// Busy spots without a page of their own (shown on the map only).
 export const ZONES = [{ id: 'gate', name: 'Intrare', x: 72, y: 40, crowd: [0.7, 0.62, 0.55, 0.45, 0.4, 0.36, 0.33] }];
 
 // Personal recommendations for ME (ML model output).
 export const RECOMMENDATIONS = [
-  { areaId: 'center', match: 0.94 },
+  { areaId: 'promenada', match: 0.94 },
   { areaId: 'beraria', match: 0.89 },
+  { areaId: 'thefool', match: 0.77 },
   { areaId: 'planete', match: 0.72 },
-  { areaId: 'arena', match: 0.58 },
+  { areaId: 'parc', match: 0.66 },
 ];
 
 // Concerts, from Nibiru's events page. `live` = on stage right now.
@@ -170,7 +168,7 @@ export const EVENTS = [
   {
     id: 'irina-rimes',
     artist: 'Irina Rimes',
-    areaId: 'center',
+    areaId: 'promenada',
     when: 'Acum',
     live: true,
     poster: require('../../assets/nibiru/irina-rimes.jpg'),
@@ -205,39 +203,19 @@ export const EVENTS = [
   },
 ];
 
+// All at Nibiru Arena (nibiru.net). Only the ones we have posters for.
 export const FESTIVALS = [
-  {
-    id: 'galaxia',
-    name: 'Galaxia Festival',
-    dates: '15–18 iulie',
-    from: 1,
-    poster: require('../../assets/nibiru/galaxia.jpg'),
-    url: `${NIBIRU_URL}/galaxia`,
-  },
-  {
-    id: 'nebula-x',
-    name: 'Nebula X Festival',
-    dates: '22–25 iulie',
-    from: 199,
-    poster: require('../../assets/nibiru/nebula-x.jpg'),
-    url: NIBIRU_URL,
-  },
-  {
-    id: 'kpop-days',
-    name: 'K-Pop Days',
-    dates: '6–8 august',
-    from: 1,
-    poster: require('../../assets/nibiru/kpop-days.jpg'),
-    url: NIBIRU_URL,
-  },
+  { id: 'galaxia', name: 'Galaxia Festival', dates: '15–18 iulie', from: 1, poster: require('../../assets/nibiru/galaxia.jpg'), url: `${NIBIRU_URL}/galaxia` },
+  { id: 'nebula-x', name: 'Nebula X Festival', dates: '22–25 iulie', from: 199, poster: require('../../assets/nibiru/nebula-x.jpg'), url: NIBIRU_URL },
+  { id: 'kpop-days', name: 'K-Pop Days', dates: '6–8 august', from: 1, poster: require('../../assets/nibiru/kpop-days.jpg'), url: NIBIRU_URL },
 ];
 
 // type: photo | video | live. inFeed: false = only in the venue's story (official cameras).
 export const INITIAL_POSTS = [
   {
-    id: 'cam-center',
+    id: 'cam-promenada',
     user: NIBIRU,
-    areaId: 'center',
+    areaId: 'promenada',
     time: 'acum',
     type: 'live',
     viewers: 1240,
@@ -248,7 +226,7 @@ export const INITIAL_POSTS = [
   {
     id: 'p1',
     user: U.andreea,
-    areaId: 'center',
+    areaId: 'promenada',
     time: 'acum 4 min',
     type: 'video',
     duration: '0:24',
@@ -262,48 +240,48 @@ export const INITIAL_POSTS = [
     areaId: 'beraria',
     time: 'acum 9 min',
     type: 'photo',
-    media: img('1532635241-17e820acc59f'),
+    media: require('../../assets/nibiru/beraria.jpg'),
     caption: 'Ne încălzim pentru Luis Gabriel. Încă sunt mese libere în spate.',
     likes: 541,
   },
   {
-    id: 'cam-planete',
+    id: 'info-promenada',
     user: NIBIRU,
-    areaId: 'planete',
+    areaId: 'promenada',
     time: 'acum 12 min',
     type: 'photo',
-    media: require('../../assets/nibiru/muzeul-planetelor.jpg'),
-    caption: 'Muzeul Planetelor e deschis până la 02:00. Acum se intră aproape fără coadă.',
+    media: require('../../assets/nibiru/promenada.jpg'),
+    caption: 'Promenada e deschisă zilnic de la 17:00. Studenții intră gratuit cu înscriere pe studenti.nibiru.net.',
     likes: 1480,
   },
   {
     id: 'p3',
     user: U.radu,
-    areaId: 'gratar',
+    areaId: 'baneasa',
     time: 'acum 18 min',
     type: 'photo',
-    media: img('1555939594-58d7cb561ad1'),
-    caption: 'Mici la grătar, coada merge repede.',
+    media: img('1529006557810-274b9b2fc783'),
+    caption: 'Shaorma de la Băneasa, coada merge repede.',
     likes: 187,
   },
   {
     id: 'p4',
     user: U.vlad,
-    areaId: 'arena',
+    areaId: 'parc',
     time: 'acum 26 min',
     type: 'photo',
-    media: img('1514525253161-7a46d19cd819'),
-    caption: 'Arena arată ireal în seara asta. Încă e loc.',
+    media: require('../../assets/nibiru/parc-distractii.jpg'),
+    caption: 'Am stat 5 minute la roată. Priveliștea de sus e altceva.',
     likes: 96,
   },
   {
     id: 'p5',
     user: U.maria,
-    areaId: 'center',
+    areaId: 'planete',
     time: 'acum 40 min',
     type: 'photo',
-    media: img('1501386761578-eac5c94b800a'),
-    caption: 'Prima seară din iulie.',
+    media: require('../../assets/nibiru/muzeul-planetelor.jpg'),
+    caption: 'Seara, când se aprind planetele.',
     likes: 822,
   },
   // Official cameras, story only
@@ -326,9 +304,20 @@ export const INITIAL_POSTS = [
     time: 'acum',
     type: 'live',
     viewers: 188,
-    media: img('1492684223066-81342ee5ff30'),
+    media: require('../../assets/nibiru/arena.jpg'),
     caption: '',
     likes: 240,
+    inFeed: false,
+  },
+  {
+    id: 'cam-thefool',
+    user: NIBIRU,
+    areaId: 'thefool',
+    time: 'acum 5 min',
+    type: 'photo',
+    media: require('../../assets/nibiru/the-fool.jpg'),
+    caption: 'Open mic la The Fool. Mai sunt locuri.',
+    likes: 134,
     inFeed: false,
   },
 ];
@@ -336,7 +325,7 @@ export const INITIAL_POSTS = [
 const c = (id, user, text, time, likes = 0) => ({ id, user, text, time, likes });
 
 export const INITIAL_COMMENTS = {
-  'cam-center': [
+  'cam-promenada': [
     c('c1', U.bianca, 'Venim! Pe unde e mai liber?', '1 min', 12),
     c('c2', U.tudor, 'Pe partea stângă, lângă turnul de sunet, e ok', '1 min', 31),
   ],
@@ -349,9 +338,9 @@ export const INITIAL_COMMENTS = {
     c('c6', U.vlad, 'Câte mese mai sunt?', '6 min', 0),
     c('c7', U.ioana, '@vladi vreo 4-5 în spate', '5 min', 3),
   ],
-  'cam-planete': [
-    c('c8', U.bianca, 'Merită cu copiii?', '10 min', 4),
-    c('c9', NIBIRU, 'Da, traseul durează cam 20 de minute și e potrivit pentru copii.', '8 min', 57),
+  'info-promenada': [
+    c('c8', U.bianca, 'Biletul de Promenadă include și Berăria?', '10 min', 4),
+    c('c9', NIBIRU, 'Nu, Berăria, Arena și celelalte locații cu plată au bilet separat.', '8 min', 57),
   ],
   p3: [c('c10', U.tudor, 'Cât costă o porție?', '15 min', 1)],
   p4: [],

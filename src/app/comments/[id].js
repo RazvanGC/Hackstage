@@ -36,7 +36,7 @@ export default function CommentsSheet() {
   const list = useRef(null);
 
   // Slide in on open, slide out before going back.
-  const y = useRef(new Animated.Value(height)).current;
+  const [y] = useState(() => new Animated.Value(height));
   useEffect(() => {
     Animated.spring(y, { toValue: 0, useNativeDriver: true, friction: 10, tension: 70 }).start();
   }, [y]);
@@ -46,7 +46,7 @@ export default function CommentsSheet() {
   }, [y, height]);
 
   // Drag the handle down to close.
-  const pan = useRef(
+  const [pan] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy > 4,
       onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
@@ -55,7 +55,7 @@ export default function CommentsSheet() {
         else Animated.spring(y, { toValue: 0, useNativeDriver: true, friction: 10 }).start();
       },
     })
-  ).current;
+  );
 
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));

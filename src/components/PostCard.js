@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Alert, Animated, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -39,9 +39,9 @@ function PostCard({ post }) {
 
   // Double-tap on the photo → like + heart burst.
   const lastTap = useRef(0);
-  const burst = useRef(new Animated.Value(0)).current;
-  const onMediaPress = () => {
-    const now = Date.now();
+  const [burst] = useState(() => new Animated.Value(0));
+  const onMediaPress = (e) => {
+    const now = e.nativeEvent.timestamp;
     if (now - lastTap.current < DOUBLE_TAP) {
       lastTap.current = 0;
       like(post.id);

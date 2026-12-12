@@ -25,8 +25,10 @@ export default function StageStories() {
 
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
-  indexRef.current = index;
-  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+  const [progress] = useState(() => new Animated.Value(0));
   const pausedAt = useRef(0);
   const pressStart = useRef(0);
   const closing = useRef(false);
