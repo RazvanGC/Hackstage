@@ -1,3 +1,4 @@
+import { activityPlan } from './activities.js';
 import { CONCERTS } from './concerts.js';
 import { FESTIVAL, VENUES as AREAS, venueById as areaById } from './venues.js';
 
@@ -35,6 +36,8 @@ const fresh = {
   seen: [],
   attended: [],
   saved: [],
+  interests: [],
+  visited: [],
   ready: false,
 };
 export const initial = {
@@ -45,6 +48,7 @@ export const initial = {
     name: 'Alexis P.',
     ready: true,
     genres: ['Pop'],
+    interests: ['art', 'thrill'],
     seen: ['a', 'b', 'c', 'd', 'e'],
     attended: editions.slice(0, 3),
   },
@@ -97,5 +101,12 @@ export function insights(profile) {
     .filter((set) => set.score)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
-  return { total: sets.length, distribution, leaders, observed, picks };
+  return {
+    activities: activityPlan(profile),
+    total: sets.length,
+    distribution,
+    leaders,
+    observed,
+    picks,
+  };
 }

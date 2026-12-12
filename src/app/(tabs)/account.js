@@ -1,19 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pencil } from 'lucide-react-native';
+import {
+  Bookmark,
+  CalendarDays,
+  ChevronRight,
+  Compass,
+  Music2,
+  Pencil,
+  Settings,
+  Ticket,
+  X,
+} from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useProfile } from '../../state/ProfileState';
 import { useEvents, useFestivals } from '../../data/hooks';
 import { openNibiru } from '../../lib/links';
+import { ActivityList } from '../../components/Activities';
+import { interests } from '../../data/activities';
 import BookmarkButton from '../../components/BookmarkButton';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
 import { FESTIVAL, areaById, EVENTS } from '../../data/mock';
-import { confirm, editions, genres, past, toggle } from '../../data/profile';
+import { confirm, editions, insights, genres, past, toggle } from '../../data/profile';
 import { colors as c, fonts } from '../../theme';
 
 function Choices({ options, values, change, label = (value) => value }) {
@@ -70,6 +83,17 @@ function Editor({ mode, profile, save, cancel, busy }) {
           />
         </>
       )}
+      {(intro || edit) && (
+        <>
+          <Label style={s.heading}>Ce îți place în afara muzicii?</Label>
+          <Choices
+            options={Object.keys(interests)}
+            label={(id) => interests[id]}
+            values={draft.interests ?? []}
+            change={update('interests')}
+          />
+        </>
+      )}
       {edit && (
         <>
           <Label style={s.heading}>Artiști favoriți</Label>
@@ -104,7 +128,7 @@ function Editor({ mode, profile, save, cancel, busy }) {
       )}
       {mode === 'seen' && (
         <>
-          <Label style={s.heading}>Am fost · {FESTIVAL}</Label>
+          <StageSummary stats={insights(draft)} />
           <Label style={s.muted}>
             Alege seturile văzute. Se confirmă și participarea la festival.
           </Label>
@@ -123,7 +147,9 @@ function Editor({ mode, profile, save, cancel, busy }) {
         <Button
           primary
           disabled={busy || !draft.name.trim()}
-          onPress={() => save(confirm({ ...draft, saved: profile.saved }))}
+          onPress={() =>
+            save(confirm({ ...draft, saved: profile.saved, visited: profile.visited ?? [] }))
+          }
         >
           Salvează
         </Button>
@@ -135,336 +161,437 @@ function Editor({ mode, profile, save, cancel, busy }) {
   );
 }
 
-function Program() {
-  const events = useEvents();
-  const festivals = useFestivals();
-  const { profile, stats } = useProfile();
-  const [tab, setTab] = useState(
-    stats.picks.length ? 'Pentru tine' : profile.saved.length ? 'Salvate' : 'Program',
-  );
-  const catalog = [...events, ...festivals];
-  const saved = catalog.filter((item) => profile.saved.includes(item.id));
-  const picks = stats.picks.map((pick) => ({
-    ...events.find((item) => item.id === pick.id),
-    reason: pick.reason,
-  }));
-  const items = tab === 'Salvate' ? saved : tab === 'Program' ? catalog : picks;
+const titles = {
+  intro: 'Personalizează profilul',
+  edit: 'Editează profilul',
+  seen: 'Seturi văzute',
+  history: 'Festivalurile mele',
+  saved: 'Salvate',
+  activities: 'Activități',
+  program: 'Program',
+  picks: 'Pentru tine',
+  settings: 'Setări',
+};
+
+function Row({ icon: Icon, title, detail = '', onPress }) {
   return (
-    <View style={s.section}>
-      <View
-        style={{
-          flexDirection: 'row',
-          backgroundColor: c.surfaceRaised,
-          borderRadius: 18,
-          padding: 4,
-        }}
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+    >
+      <Icon color={c.text} size={20} strokeWidth={1.8} />
+      <Label style={[styles.rowTitle, { flex: 1 }]}>{title}</Label>
+      {!!detail && <Label style={s.muted}>{detail}</Label>}
+      <ChevronRight color={c.textMuted} size={17} />
+    </Pressable>
+  );
+}
+
+function Concert({ item, close }) {
+  const title = item.artist || item.name;
+  const action = item.live
+    ? 'Vezi live'
+    : item.price
+      ? 'Bilete · ' + item.price + ' RON'
+      : 'Vezi festivalul';
+  function show() {
+    if (!item.live) return openNibiru(item.url);
+    close();
+    router.push({ pathname: '/stage/[id]', params: { id: item.areaId } });
+  }
+  return (
+    <View style={styles.concert}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={action + ' · ' + title}
+        onPress={show}
+        style={({ pressed }) => [styles.concertBody, pressed && { opacity: 0.72 }]}
       >
-        {['Pentru tine', 'Program', 'Salvate'].map((label) => {
-          const selected = tab === label;
-          return (
-            <Pressable
-              key={label}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setTab(label)}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 15,
-                backgroundColor: selected ? c.blue : 'transparent',
-              }}
-            >
-              <Label
-                style={{
-                  fontSize: 13,
-                  fontFamily: fonts.extrabold,
-                  color: selected ? c.bg : c.text,
-                }}
-              >
-                {label}
-              </Label>
-            </Pressable>
-          );
-        })}
-      </View>
-      {!items.length && (
-        <Label style={s.muted}>
-          {tab === 'Salvate'
-            ? 'Salvează concerte și festivaluri din Acasă sau din Program.'
-            : 'Explorează programul și salvează ce vrei să vezi.'}
-        </Label>
-      )}
-      {items.map((item) => (
-        <View
-          key={item.id}
-          style={{
-            padding: 12,
-            borderRadius: 20,
-            backgroundColor: c.surface,
-            borderWidth: 1,
-            borderColor: c.border,
-            gap: 12,
-          }}
-        >
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Image
-              source={item.poster}
-              contentFit="cover"
-              style={{ width: 84, height: 108, borderRadius: 12 }}
-            />
-            <View style={{ flex: 1, gap: 5, justifyContent: 'center' }}>
-              <Label style={{ color: item.live ? c.pink : c.blue, fontFamily: fonts.bold }}>
-                {item.live ? '● LIVE' : item.when || item.dates}
-              </Label>
-              <Label style={s.heading}>{item.artist || item.name}</Label>
-              <Label style={s.muted}>{item.area?.name || areaById('arena').name}</Label>
-              {!!item.reason && <Label style={{color:c.blue,fontSize:14}}>{item.reason}</Label>}
-            </View>
-          </View>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Button
-              primary
-              onPress={() =>
-                item.live
-                  ? router.push({ pathname: '/stage/[id]', params: { id: item.areaId } })
-                  : openNibiru(item.url)
-              }
-            >
-              {item.live
-                ? 'Vezi live'
-                : item.price
-                  ? 'Bilete · ' + item.price + ' RON ↗'
-                  : 'Vezi festivalul ↗'}
-            </Button>
-            <BookmarkButton item={item} />
-          </View>
+        <Image source={item.poster} contentFit="cover" style={styles.poster} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Label style={styles.rowTitle}>{title}</Label>
+          <Label style={styles.small}>
+            {item.when || item.dates} · {item.area?.name || areaById('arena').name}
+          </Label>
+          {!!item.reason && <Label style={styles.small}>{item.reason}</Label>}
+          <Label style={styles.link}>
+            {action} {item.live ? '›' : '↗'}
+          </Label>
         </View>
-      ))}
+      </Pressable>
+      <BookmarkButton item={item} />
     </View>
+  );
+}
+
+function StageHighlight({ stats, onPress }) {
+  const { leaders, total } = stats;
+  const first = leaders[0];
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.group}>
+      <Image source={areaById(first.id).cover} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <LinearGradient colors={['#08081199', '#090710ec']} style={styles.highlight}>
+        <View style={styles.between}>
+          <Label style={styles.eyebrow}>
+            {total === 1
+              ? 'Prima ta scenă'
+              : leaders.length > 1
+                ? 'Scene la egalitate'
+                : 'Scena ta'}{' '}
+            · {FESTIVAL}
+          </Label>
+          <ChevronRight size={19} color={c.text} />
+        </View>
+        <Label style={styles.hero}>{leaders.map((stage) => stage.name).join(' + ')}</Label>
+        <Label>
+          {total === 1
+            ? 'Un set văzut'
+            : (leaders.length > 1 ? 'La fiecare · ' : '') +
+              first.count +
+              ' din ' +
+              total +
+              ' seturi văzute'}
+        </Label>
+      </LinearGradient>
+    </Pressable>
   );
 }
 
 export default function AccountScreen() {
   const { user } = useAuth();
-  if (!user) return null;
-  return <Account key={user.uid} user={user} />;
+  return user ? <Account key={user.uid} user={user} /> : null;
 }
 
 function Account({ user }) {
   const insets = useSafeAreaInsets();
-  const scroll = useRef(null);
-  const {
-    active: id,
-    profile,
-    stats,
-    busy,
-    failed,
-    retry,
-    save: commit,
-    switchProfile,
-  } = useProfile();
-  const [mode, setMode] = useState('');
+  const events = useEvents();
+  const festivals = useFestivals();
+  const { active, profile, stats, busy, failed, retry, save: commit, switchProfile } = useProfile();
+  const [mode, open] = useState('');
   const [message, setMessage] = useState('');
-  const [expanded, setExpanded] = useState(false);
+  const close = () => open('');
   useEffect(() => {
     if (!message) return;
     const timeout = setTimeout(() => setMessage(''), 1800);
     return () => clearTimeout(timeout);
   }, [message]);
 
-  if (!id)
+  if (!active)
     return (
       <View style={{ padding: 32, marginTop: insets.top }}>
         <Label>{failed ? 'Nu am putut încărca profilul.' : 'Se încarcă profilul…'}</Label>
         {failed && <Button onPress={retry}>Reîncearcă</Button>}
       </View>
     );
-  const editor = profile.ready ? mode : 'intro';
 
-  function open(next) {
-    setMode(next);
-    setMessage('');
-    scroll.current?.scrollTo({ y: 0, animated: false });
-  }
   async function save(next) {
     if (await commit(next)) {
-      open('');
-      setMessage('Salvat pe acest dispozitiv');
+      close();
+      setMessage('Profil salvat');
     }
   }
-  const names = EVENTS.filter((set) => profile.favorites.includes(set.id)).map((set) => set.artist);
+
+  const demo = active === 'demo';
+  const catalog = [...events, ...festivals];
+  const saved = catalog.filter((item) => profile.saved.includes(item.id));
+  const picks = stats.picks.map((pick) => ({
+    ...events.find((event) => event.id === pick.id),
+    reason: pick.reason,
+  }));
+  const list = mode === 'saved' ? saved : mode === 'picks' ? picks : catalog;
+  const { planned, suggestions } = stats.activities;
+  const preference = [
+    ...profile.genres,
+    ...(profile.interests ?? []).map((id) => interests[id]),
+  ].join(' · ');
+  const initials = profile.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('')
+    .toUpperCase();
+  const activity = suggestions[0];
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={styles.screen}>
       <ScrollView
-        ref={scroll}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          paddingTop: insets.top + 16,
-          paddingHorizontal: 20,
-          paddingBottom: insets.bottom + 120,
-          width: '100%',
-          maxWidth: 680,
-          alignSelf: 'center',
-          gap: 16,
-        }}
+        style={{ marginBottom: Math.max(insets.bottom, 12) + 78 }}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 8, paddingBottom: 20 },
+        ]}
       >
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Label style={{ color: c.pink, fontFamily: fonts.extrabold }}>
-            {id === 'demo' ? 'NIBIRU / DEMO' : 'NIBIRU / CONT'}
-          </Label>
-          {!mode && (
-            <Button
-              disabled={busy}
-              onPress={async () => {
-                if (await switchProfile()) {
-                  setExpanded(false);
-                  open('');
-                }
-              }}
-            >
-              {id === 'demo' ? 'Contul meu' : 'Profil demo'}
-            </Button>
-          )}
-        </View>
-        <View style={s.row}>
-          <View
-            style={{
-              backgroundColor: c.blue,
-              borderRadius: 30,
-              width: 56,
-              height: 56,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+        <View style={styles.between}>
+          <Label style={s.heading}>{demo ? 'Profil demo' : 'Profilul meu'}</Label>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Setări"
+            style={styles.icon}
+            onPress={() => open('settings')}
           >
-            <Label style={[s.heading, s.ink]}>
-              {profile.name
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((word) => word[0])
-                .join('')
-                .toUpperCase()}
-            </Label>
-          </View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Label style={s.title}>{profile.name}</Label>
-            <Label style={s.muted}>{id === 'demo' ? 'Istoric demonstrativ' : user.email}</Label>
-          </View>
-          {!editor && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Editează profilul"
-              onPress={() => open('edit')}
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: pressed ? c.blue : c.pink,
-              })}
-            >
-              <Pencil size={19} color={c.onAccent} />
-            </Pressable>
-          )}
+            <Settings size={22} color={c.text} />
+          </Pressable>
         </View>
-        {!stats.total && !mode && !stats.picks.length && (
-          <Label>
-            {profile.genres.length
-              ? 'Ai ales ' + profile.genres.join(', ') + '.'
-              : 'Alege muzica pe care o asculți și îți sugerăm primul set.'}
-          </Label>
+        <View style={styles.identity}>
+          <LinearGradient
+            colors={[c.pink, c.blue]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.avatar}
+          >
+            <Label style={[s.ink, styles.initials]}>{initials}</Label>
+          </LinearGradient>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Label style={styles.name}>{profile.name}</Label>
+            {!!preference && (
+              <Label style={styles.small} numberOfLines={2}>
+                {preference}
+              </Label>
+            )}
+            <Pressable accessibilityRole="button" onPress={() => open('edit')} style={styles.edit}>
+              <Pencil size={14} color={c.blue} />
+              <Label style={styles.link}>Editează profilul</Label>
+            </Pressable>
+          </View>
+        </View>
+
+        {!profile.ready && (
+          <View style={[styles.group, styles.welcome]}>
+            <Label style={s.heading}>Ce ai chef să faci la Nibiru?</Label>
+            <Label style={s.muted}>
+              Alege muzica și activitățile care îți plac pentru sugestii personale.
+            </Label>
+            <View style={s.row}>
+              <Button primary disabled={busy} onPress={() => open('intro')}>
+                Alege preferințe
+              </Button>
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                style={styles.edit}
+                onPress={() => save(confirm(profile))}
+              >
+                <Label>Mai târziu</Label>
+              </Pressable>
+            </View>
+          </View>
         )}
-        {editor ? (
-          <Editor
-            key={id + editor}
-            mode={editor}
-            profile={profile}
-            save={save}
-            busy={busy}
-            cancel={() => open('')}
+        {!!stats.total && <StageHighlight stats={stats} onPress={() => open('seen')} />}
+        <View style={styles.group}>
+          <Row
+            icon={Bookmark}
+            title="Salvate"
+            detail={profile.saved.length ? String(profile.saved.length) : ''}
+            onPress={() => open('saved')}
           />
-        ) : (
-          <>
-            {!!stats.total && <StageSummary stats={stats} edit={() => open('seen')} />}
-            <Program key={id} />
-            {!stats.total && <StageSummary stats={stats} edit={() => open('seen')} />}
-            <View style={s.section}>
-              <Label style={s.heading}>Gusturile mele</Label>
-              <Label style={s.muted}>Genuri alese · atinge pentru a edita</Label>
-              <View style={s.row}>
-                {profile.genres.map((genre) => (
-                  <Button key={genre} selected onPress={() => open('edit')}>
-                    {genre}
-                  </Button>
-                ))}
-                <Button onPress={() => open('edit')}>+ Preferințe</Button>
-              </View>
-              {!!names.length && <Label>Artiști favoriți · {names.join(', ')}</Label>}
-              {!!stats.total && (
-                <Label style={{ color: c.blue }}>
-                  Seturi văzute la Nibiru ·{' '}
-                  {Object.entries(stats.observed)
-                    .map(([genre, count]) => genre + ' × ' + count)
-                    .join('   ')}
-                </Label>
+          <Row icon={CalendarDays} title="Program" onPress={() => open('program')} />
+          <Row
+            icon={Compass}
+            title="Activități"
+            detail={planned.length ? planned.length + ' în plan' : ''}
+            onPress={() => open('activities')}
+          />
+        </View>
+        {!!picks.length && (
+          <View>
+            <View style={styles.between}>
+              <Label style={s.heading}>Pentru tine</Label>
+              {picks.length > 1 && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.edit}
+                  onPress={() => open('picks')}
+                >
+                  <Label style={styles.link}>Vezi toate</Label>
+                </Pressable>
               )}
             </View>
-            <View style={s.section}>
-              <Label style={s.heading}>Festivalurile mele</Label>
-              {profile.attended.slice(0, expanded ? undefined : 3).map((edition) => (
-                <View key={edition} style={s.line}>
-                  <Label>{edition}</Label>
-                  {edition === FESTIVAL && !!stats.total && (
-                    <Label style={s.muted}>
-                      {stats.total === 1 ? 'Un set văzut' : stats.total + ' seturi văzute'}
-                    </Label>
-                  )}
-                </View>
-              ))}
-              <View style={s.row}>
-                <Button onPress={() => open('history')}>+ Adaugă sau editează ediții</Button>
-                {profile.attended.length > 3 && (
-                  <Button onPress={() => setExpanded(!expanded)}>
-                    {expanded ? 'Restrânge' : 'Vezi toate'}
-                  </Button>
-                )}
-              </View>
-            </View>
-          </>
-        )}
-        <Label style={s.muted}>
-          Programul din Acasă · simulare 1 iulie 2027. Preferințele se păstrează pe acest
-          dispozitiv.
-        </Label>
-        <View style={s.line}>
-          <Label style={s.muted}>Cont conectat · {user.email}</Label>
-          <View style={s.row}>
-            <Button
-              disabled={busy}
-              onPress={() =>
-                signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))
-              }
-            >
-              Deconectează-te
-            </Button>
+            <Concert item={picks[0]} close={close} />
           </View>
+        )}
+        {!picks.length && profile.ready && !!activity && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => open('activities')}
+            style={styles.concert}
+          >
+            <Image style={styles.poster} source={areaById(activity.areaId).cover} />
+            <View style={{ flex: 1, gap: 5 }}>
+              <Label style={styles.rowTitle}>{activity.name}</Label>
+              <Label style={styles.small}>{activity.reason}</Label>
+              <Label style={styles.link}>Vezi activități ›</Label>
+            </View>
+          </Pressable>
+        )}
+        <View style={styles.group}>
+          {!stats.total && (
+            <Row icon={Music2} title="Seturi văzute" detail="Adaugă" onPress={() => open('seen')} />
+          )}
+          <Row
+            icon={Ticket}
+            title="Festivalurile mele"
+            detail={profile.attended.length ? String(profile.attended.length) : 'Adaugă'}
+            onPress={() => open('history')}
+          />
         </View>
       </ScrollView>
+
+      <Modal
+        visible={!!mode}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={close}
+      >
+        <View style={styles.screen}>
+          <View
+            style={[
+              styles.content,
+              styles.between,
+              { paddingTop: insets.top + 6, paddingBottom: 8 },
+            ]}
+          >
+            <Label accessibilityRole="header" style={s.heading}>
+              {titles[mode]}
+            </Label>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Închide"
+              onPress={close}
+              style={[styles.icon, styles.pressed]}
+            >
+              <X color={c.text} size={19} />
+            </Pressable>
+          </View>
+          <ScrollView
+            key={mode}
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+          >
+            {['edit', 'intro', 'seen', 'history'].includes(mode) && (
+              <Editor mode={mode} profile={profile} save={save} cancel={close} busy={busy} />
+            )}
+            {mode === 'activities' && <ActivityList />}
+            {mode === 'saved' && !!planned.length && <ActivityList savedOnly />}
+            {mode === 'saved' && !profile.saved.length && (
+              <>
+                <Label style={s.muted}>
+                  Aici găsești concertele, festivalurile și activitățile pe care le salvezi.
+                </Label>
+                <View style={s.row}>
+                  <Button primary onPress={() => open('program')}>
+                    Explorează programul
+                  </Button>
+                </View>
+              </>
+            )}
+            {mode === 'program' && <Label style={s.muted}>Program demo · 1 iulie 2027</Label>}
+            {['saved', 'picks', 'program'].includes(mode) &&
+              list.map((item) => <Concert key={item.id} item={item} close={close} />)}
+            {mode === 'settings' && (
+              <>
+                <Label>{user.email}</Label>
+                <Label style={s.muted}>
+                  Preferințele sunt salvate pe acest dispozitiv. Programul simulează 1 iulie 2027.
+                </Label>
+                <View style={styles.group}>
+                  <Row
+                    icon={Ticket}
+                    title={demo ? 'Contul meu' : 'Profil demo'}
+                    onPress={async () => {
+                      if (await switchProfile()) close();
+                    }}
+                  />
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.edit}
+                  onPress={async () => {
+                    try {
+                      await signOut(auth);
+                    } catch {
+                      close();
+                      setMessage('Deconectarea a eșuat. Încearcă din nou.');
+                    }
+                  }}
+                >
+                  <Label style={{ color: '#ff949c' }}>Deconectează-te</Label>
+                </Pressable>
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
       {!!message && (
-        <View
-          style={{
-            position: 'absolute',
-            top: insets.top + 10,
-            alignSelf: 'center',
-          }}
-        >
-          <Button onPress={() => setMessage('')}>{message} ×</Button>
+        <View pointerEvents="none" style={[styles.toast, { bottom: insets.bottom + 96 }]}>
+          <Label accessibilityLiveRegion="polite">{message}</Label>
         </View>
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: c.bg },
+  content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20, gap: 16 },
+  between: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  avatar: {
+    height: 74,
+    width: 74,
+    borderRadius: 37,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initials: { fontSize: 26, fontFamily: fonts.extrabold },
+  name: { fontFamily: fonts.extrabold, fontSize: 25 },
+  edit: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    gap: 7,
+  },
+  link: { fontFamily: fonts.bold, color: c.blue, fontSize: 14 },
+  small: { fontSize: 14, color: c.textMuted },
+  icon: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  group: { backgroundColor: c.surface, borderRadius: 20, overflow: 'hidden' },
+  welcome: { padding: 16, gap: 10 },
+  highlight: { padding: 17, gap: 5 },
+  eyebrow: { color: c.pink, fontFamily: fonts.extrabold, fontSize: 14 },
+  hero: { fontFamily: fonts.extrabold, fontSize: 24 },
+  menuRow: {
+    paddingHorizontal: 16,
+    minHeight: 56,
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  rowTitle: { flexShrink: 1, fontSize: 16, fontFamily: fonts.bold },
+  pressed: { backgroundColor: c.surfaceRaised },
+  concert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: c.surface,
+    borderRadius: 18,
+    padding: 12,
+  },
+  concertBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  poster: { width: 64, height: 88, borderRadius: 10 },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    backgroundColor: c.surfaceRaised,
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+});

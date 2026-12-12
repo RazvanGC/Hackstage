@@ -5,7 +5,7 @@ import { colors, fonts, space } from '../../theme';
 export const GUTTER = 20;
 
 // Section title with an optional "Vezi tot →" link, as on the Nibiru app.
-export default function SectionHeader({ title, action, onAction, style }) {
+export default function SectionHeader({ title, action = undefined, onAction = undefined, style = undefined }) {
   return (
     <View style={[styles.row, style]}>
       <Text style={styles.title}>{title}</Text>

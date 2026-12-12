@@ -45,7 +45,7 @@ export function Button({
   );
 }
 
-export function StageSummary({ stats, edit }) {
+export function StageSummary({ stats }) {
   const { leaders, distribution, total } = stats;
   const tie = leaders.length > 1;
   const cover = areaById(leaders[0]?.id || 'promenada')?.cover;
@@ -111,11 +111,14 @@ export function StageSummary({ stats, edit }) {
             ))}
           </>
         )}
-        <View style={s.row}>
-          <Button onPress={edit}>
-            {total ? 'Editează seturile văzute' : 'Marchează primul set văzut'}
-          </Button>
-        </View>
+        {!!total && (
+          <Label style={{ color: c.blue }}>
+            Seturi văzute ·{' '}
+            {Object.entries(stats.observed)
+              .map(([genre, count]) => genre + ' × ' + count)
+              .join('   ')}
+          </Label>
+        )}
       </LinearGradient>
     </View>
   );

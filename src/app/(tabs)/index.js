@@ -6,6 +6,7 @@ import { Bell, Search } from 'lucide-react-native';
 import PostCard, { openPlace } from '../../components/PostCard';
 import EventCard from '../../components/home/EventCard';
 import FestivalCarousel from '../../components/home/FestivalCarousel';
+import { ActivityIdeas } from '../../components/Activities';
 import FoodCard from '../../components/home/FoodCard';
 import RecommendationCard from '../../components/home/RecommendationCard';
 import SectionHeader, { GUTTER } from '../../components/home/SectionHeader';
@@ -70,6 +71,8 @@ export default function Home() {
           <EventCard key={e.id} event={e} onPress={() => (e.live ? openStory(e.areaId) : openNibiru(e.url))} />
         ))}
       </ScrollView>
+
+      <ActivityIdeas home />
 
       <SectionHeader title="Mâncare și băuturi" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
