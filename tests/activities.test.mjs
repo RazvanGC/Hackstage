@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activities, activityPlan, changeActivity, interests } from '../src/data/activities.js';
-import { initial, insights } from '../src/data/profile.js';
+import { initial, insights } from './profileFixtures.mjs';
 import { venueById } from '../src/data/venues.js';
 
 test('each interest has discoverable activities with unique IDs and known locations', () => {

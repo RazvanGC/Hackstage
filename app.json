@@ -7,9 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hackstage.nibiruheatmap"
     },
     "android": {
+      "package": "com.hackstage.nibiruheatmap",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -36,7 +38,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Locația ta (anonimă) arată pe hartă cât de aglomerată e fiecare zonă și ne spune din ce zonă postezi.",
+          "locationWhenInUsePermission": "Locația asociată contului tău contribuie la harta aglomerației și identifică zona din care postezi.",
           "locationAlwaysAndWhenInUsePermission": "Cu locația și în fundal, harta aglomerației rămâne corectă chiar dacă închizi aplicația.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
@@ -47,10 +49,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
-          "color": "#FFA0D1",
-          "sounds": [],
-          "iosDisplayInForeground": true
+          "color": "#FFA0D1"
         }
       ]
     ],

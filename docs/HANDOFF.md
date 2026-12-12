@@ -1,0 +1,201 @@
+# Handoff: Journey („Seara ta”) + ce mai are Alexis de făcut
+
+Ultima actualizare: 12 decembrie 2026. Pentru sesiunea următoare de Claude Code și pentru Alexis.
+
+## Context scurt
+
+- Nibiru Heatmap: Expo SDK 58, React Native 0.88, **doar JavaScript**, testat în **Expo Go**. Rutele sunt în `src/app/` (expo-router).
+- Repo `RazvanGC/Hackstage`, branch-ul de lucru `Alexis`. La 12.12 `Alexis` era sincronizat cu `origin/Alexis` și conținea tot `main`.
+  - Verifică cu `git log origin/main --oneline -3` că fix-ul de TabBar (`27d27a8`) e și pe `main`.
+  - Push-ul îl face Alexis din terminalul lui; sesiunea Claude nu se poate autentifica la GitHub.
+- **Toate datele trec prin `src/data/hooks.js`.** Cu Supabase configurat (`.env.local`) vin din `AppState` (Marius); fără el, din `src/data/mock.js` plus ML-ul local al Adrianei (`src/ml`). Ecranele nu citesc niciodată direct din mock.
+- Starea în memorie (like-uri, comentarii, salvări): `src/state/AppState.js`.
+- Linkuri spre Nibiru (bilete etc.): `openNibiru(url)` din `src/lib/links.js`. **Nu vindem bilete în aplicație**, doar trimitem pe nibiru.net.
+- Ceasul demo: datele pretind că e 1 iulie 2027, în jur de 22:15.
+
+### Design (obligatoriu)
+- Font Manrope; fundal negru; roz `#FFA0D1`; albastru secundar `#ADE2FF`; carduri `#111111` cu bordură `#292929`.
+- Fără emoji, text minim, fără subtitluri explicative. Trebuie să arate ca parte din aplicația Nibiru.
+- Iconițe din `lucide-react-native`, imagini cu `expo-image`.
+
+### Reguli de cod
+- Lint-ul folosește regulile React Compiler:
+  - valorile `Animated` se țin în `useState(() => new Animated.Value(0))`, nu în `useRef().current`;
+  - fără `setState` sincron în efecte;
+  - fără `Date.now()` în render.
+- Înainte să declari ceva terminat, rulezi `npx eslint src tests` și `node --test tests/*.test.mjs`. Nu `tests/*.mjs`: `tests/mobile-parity.mjs` e un script pentru testele Python ale Adrianei și așteaptă date pe stdin, deci rămâne blocat.
+- Pachetele noi se instalează doar cu `npx expo install <pachet>`, după ce verifici documentația SDK 58: https://docs.expo.dev/versions/v58.0.0/ (vezi `AGENTS.md`).
+- npm-ul e foarte lent pe mașina asta (~40KB/s). Instalează doar ce trebuie și urmărește dacă se blochează.
+
+---
+
+## Funcționalitatea: Journey („Seara ta”)
+
+**Ideea:** omul ajunge la Nibiru fără niciun plan și nu trebuie să se gândească la nimic. Dă check-in și primește traseul serii, făcut pentru el:
+- activități, muzică și mâncare, la ore potrivite (când e coadă mică și nu e aglomerat);
+- unde mai sunt bilete, cu link spre nibiru.net;
+- progresul serii.
+
+Planul se reface când întârzie sau sare un pas, și învață din preferințele lui.
+
+### Principii
+1. **Fără întrebări.** Planul apare imediat după check-in, din ce știm deja: profil, like-uri, salvări, vârstă, ora curentă.
+   - Singura întrebare permisă, o singură dată: vârsta, dacă lipsește.
+2. **Explorare.** Nibiru vrea ca oamenii să treacă prin toate locurile. Planul dă un bonus locurilor nevizitate încă în ediția asta. Progresul arată și „locuri descoperite X/7”.
+3. **Vârsta contează** (detalii mai jos).
+4. **Concertele salvate sunt puncte fixe.** „Programul meu” nu mai e ecran separat; e partea fixă a traseului.
+5. **Nibiru câștigă și el.** Traseele planificate arată unde vor merge oamenii, pentru panoul organizatorului. Planificatorul nu împinge oamenii în zone pline (îi echilibrează).
+6. **Fără bilet nu e propus.** Pentru concertele care cer bilet separat (Berăria, Arena), pasul arată prețul, starea biletelor și butonul spre nibiru.net. Un concert sold out nu se propune.
+
+### Fluxul pentru utilizator
+1. Card pe Home, înainte de check-in: buton mare „Am ajuns”.
+   - Mai târziu check-in-ul vine automat din locație, când intri în perimetru; depinde de coordonatele reale de la Razvan.
+   - Salvăm `checkedInAt`.
+2. Cardul „Seara ta” arată pasul următor:
+   - ora și locul, cu poza locului;
+   - un motiv scurt („Coadă mică”, „Se umple la 22:30”, „Nou pentru tine”);
+   - acțiunile **Du-mă acolo**, **Schimbă** (2–3 variante) și **Sari**;
+   - progresul.
+3. Ecranul `src/app/journey.js` (`fullScreenModal`) arată tot traseul ca timeline. Pașii făcuți sunt bifați.
+4. Un pas e făcut când apeși pe el. Mai târziu, automat, când stai câteva minute în zona lui.
+5. Replanificarea se face la: sărit pas, schimbat pas, întârziere peste ~15 min, zonă care se umple.
+6. Notificare locală înainte de fiecare pas („Pleacă spre Berăria în 5 min”).
+7. La final, rezumatul serii (pași făcuți, locuri descoperite, ce ai ascultat). Îl va folosi Nibiru Wrapped.
+
+### Vârsta
+- **De unde o luăm:** nu există încă niciun câmp de vârstă în cod.
+  - Adaugă `birthYear` în `ME` (mock.js), ca sursă pentru `useMe()`.
+  - Dacă lipsește, întreabă o singură dată la check-in (selector de an).
+  - Mai târziu va fi în profilul din Supabase.
+- **Grupe:** `<16`, `16–17`, `18–24`, `25–34`, `35+`.
+- **Reguli stricte (filtre):**
+  - Locațiile, evenimentele și ofertele pot avea `minAge`. Valorile reale **nu le știm**: lasă `minAge: null` și scrie `// TODO: de confirmat cu Nibiru`.
+  - Nu inventa reguli legale în cod; tot ce ține de vârstă stă în date.
+  - Ofertele cu alcool (de ex. URSUS la Berăria) nu apar niciodată sub 18 ani.
+  - Ora de final a serii poate fi limitată pe grupă de vârstă, prin configurare (`ageRules` în date), implicit fără limită.
+- **Reguli de preferință:** câte o pondere de pornire pe tip de activitate pentru fiecare grupă de vârstă, până când modelul ML învață din date reale. De exemplu, parcul de distracții și muzeul primesc pondere mai mare la cei mici.
+
+### Datele de care are nevoie (lipsesc acum)
+- **Programul serii.** `EVENTS` au doar text de afișat (`when: 'Azi · 23:30'`). Fă un fișier `src/data/schedule.js` **fără `require()` de imagini**, ca să meargă importat în testele Node (la fel ca `venues.js`). Fiecare activitate are:
+  - `id`, `kind` (`concert` | `ride` | `show` | `museum` | `food` | `chill`)
+  - `venueId`, `start`, `end` (minute de la miezul nopții sau ISO), `durationMin` pentru activitățile fără oră fixă
+  - `genres[]`, `minAge`
+  - `ticket: { required, price, url, status: 'available' | 'few' | 'soldout' | null }`
+  - Exemplu: Promenada e inclusă în biletul de bază; Berăria și Arena cer bilet separat.
+- **Programul locațiilor:** `hours` pe fiecare locație (Promenada deschide zilnic de la 17:00).
+- **Timpii de mers între locații:** calculați din `x`/`y` (mock) până vin coordonatele reale. Funcție `walkMin(a, b)`.
+- **Aglomerație și coadă la o anumită oră:** din `crowd[]` / `forecast{30,60}` / `wait` acum, din tabelul `forecasts` al Adrianei mai târziu. Funcție `crowdAt(placeId, minute)`.
+- **Program inventat:** programul real complet nu-l avem. Pune un program plauzibil pentru seara demo (scenele, Parcul, The Fool, Muzeul Planetelor, mâncare), marcat clar ca mock. Păstrează artiștii reali deja folosiți: Irina Rimes, Luis Gabriel, Iuly Neamțu, Leo de la Roșiori.
+
+### Arhitectura
+```
+src/data/schedule.js       programul serii, date simple (importabil în Node)
+src/journey/score.js       scorul fiecărei activități
+src/journey/planner.js     planEvening(...) și replan(...), funcții pure
+src/journey/useJourney.js  sau starea în AppState: check-in, pași, semnale
+src/app/journey.js         ecranul cu tot traseul
+src/components/journey/    SearaTaCard, StepCard, SwapSheet, Progress
+tests/journey.test.mjs     teste node --test pentru planner și score
+```
+
+**Planificatorul** (pur, determinist, nu știe nimic de React):
+```js
+planEvening({ now, until, me, schedule, places, crowdAt, walkMin, fixed, visited, done }) -> steps[]
+replan(journey, { now, reason }) -> steps[]   // păstrează pașii făcuți și punctele fixe
+alternatives(journey, stepId, n = 3) -> options[]
+```
+- Pune întâi punctele fixe: concertele salvate și cele cu scor foarte mare pentru care există bilet.
+- Umple golurile greedy, ținând cont de timpul de mers și de programul locațiilor.
+- Un singur pas de mâncare în intervalul de masă, dacă omul n-a mâncat încă. Pauzele scurte sunt permise.
+- Fără suprapuneri. Nu trece de `until` (implicit închiderea, sau limita grupei de vârstă).
+- Fiecare pas: `{ id, kind, refId, venueId, start, end, status: 'planned'|'done'|'skipped', reason, ticket? }`.
+
+**Scorul** (aici intră ML-ul mai târziu):
+```
+score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la ora pasului))
+        + bonusExplorare(nevizitat) − costDrum(walkMin) − penalizareCoadă(wait)
+```
+- `potrivire` vine din genurile din profil, `ME.tastes`, like-uri și salvări pe locații sau artiști, plus ponderile pe grupa de vârstă.
+- E o formulă simplă acum. Adriana o înlocuiește cu modelul ei, iar planificatorul nu se schimbă.
+
+**Semnale pentru ML:** fiecare `accept`, `swap`, `skip`, `done`, `dwell` (cât a stat) se salvează ca `{ type, refId, at, context }` prin `hooks.js`.
+- Acum stau în memorie. Marius le va pune în Supabase, în tabelele `journeys`, `journey_steps`, `journey_signals`.
+
+**Notificări locale:** `expo-notifications`.
+- Verifică în documentația SDK 58 ce funcționează în Expo Go: notificările locale da, push-ul de la server pe Android nu.
+- Instalezi doar cu `npx expo install expo-notifications` și adaugi plugin-ul în `app.json` dacă documentația o cere.
+
+**Du-mă acolo:** până e gata harta lui Razvan, arată minutele de mers și deschide tab-ul Hartă cu locația ca parametru. Nu edita `src/app/(tabs)/map.js` fără să-l anunți pe Razvan.
+
+### Pe Home
+- „Seara ta” vine imediat după stories și **înlocuiește** secțiunea „Pentru tine”.
+- Recomandările de acolo devin variantele din „Schimbă”.
+- Celelalte secțiuni rămân: Concerte, Mâncare și băuturi, Recente.
+
+---
+
+## Ce e de făcut, în ordine (Alexis)
+
+**Stare la 12.12:** pașii 1 și 2 sunt făcuți (necomiși).
+- Date: `src/data/schedule.js` (`SCHEDULE`, `PLACE_INFO` cu `hours`/`minAge`, `AGE_RULES`, `DEMO`), `src/data/timing.js` (`walkMin`, `crowdAt`, `waitAt`), `src/lib/clock.js` (ore ca minute; după miezul nopții continuă: 01:30 = 1530), `birthYear` în `ME`, `NIBIRU_URL` mutat în `venues.js`. Hook-uri noi: `useSchedule`, `usePlaces`, `useAgeRules`, `useTiming`.
+- Planificator: `src/journey/score.js`, `src/journey/planner.js` (`planEvening`, `replan`, `alternatives`), 19 teste în `tests/journey.test.mjs`.
+- Decizii: un concert salvat rămâne în plan chiar dacă e sold out (poate omul are bilet): pasul are motivul „Ai bilet? Mergi acolo” și `ticket.status: 'soldout'`, iar cardul arată „Sold out” în loc de butonul spre nibiru.net; concertele nesalvate durează cel mult 90 min în plan; bonusul de masă crește cât omul n-a mâncat; vârsta necunoscută primește doar activitățile fără limită; pașii săriți rămân în listă cu `status: 'skipped'`.
+- Pasul 3 făcut: `src/journey/journey.js` (tranziții pure: `checkIn`, `markDone`, `skip`, `swap`, `accept`, `toggleFixed`, `refresh`, `logSignal`, plus `currentStep`, `progress`, `summary`), starea `journey` în `AppState`, hook-ul `src/journey/useJourney.js`. Pașii aleși de om (Schimbă, Du-mă acolo) au `locked: true` și rămân la replanificare. Ceasul demo: `useTiming().minuteNow()` pornește la 22:15 și merge în timp real; se apelează doar în handlere. „Făcut” nu replanifică (doar sărit, schimbat, întârziere, zonă plină).
+- De legat mai târziu: interesele din `src/data/activities.js` (Account, Alexia) ar putea intra în `me.tastes` pentru scor.
+- Pasul 4 făcut (necomis):
+  - Home: `SearaTaCard` înlocuiește „Pentru tine” (`RecommendationCard` nu mai e folosit pe Home). Arată „Am ajuns”, apoi pasul următor (ora, poza, mersul, motivul, biletul), apoi rezumatul.
+  - Ecranul `src/app/journey.js` (`fullScreenModal`): timeline, bifa pe cerc = făcut.
+  - Componentele sunt în `src/components/journey/`: `CheckInCard`, `StepActions`/`StepMeta`, `StepRow`, `SwapSheet` (+ `useSwapSheet`), `Progress`, `Summary`, `useStepInfo`.
+- Programul unic (cu acordul lui Alexis):
+  - `CONCERTS` (`src/data/concerts.js`) are acum `date`, `start`/`end` (doar la concertele din seara asta, mock) și `tickets`.
+  - `when` și `live` se calculează din ceasul demo (`src/data/demo.js`, `DEMO` mutat aici; `schedule.js` îl reexportă).
+  - Concertele din seara asta intră în `SCHEDULE` direct din `CONCERTS`.
+- Bookmark = punct fix:
+  - `ProfileProvider` e acum în `src/app/_layout.js`, în jurul Stack-ului, nu doar în `(tabs)`.
+  - `useJourney` trimite concertele salvate (`profile.saved`) ca `input.fixed`.
+  - `BookmarkButton` folosește `useJourney().bookmark`: salvează în profil și, după check-in, replanifică.
+  - `journey.fixed` rămâne pentru salvările făcute din journey.
+  - Atenție: `ProfileProvider` remontează ce e sub el când se schimbă utilizatorul (`key={user.uid}`). Acum asta include tot Stack-ul, deci la login/logout navigarea pornește de la zero.
+- Merge la 12.12 seara cu `main`, Kaan, Marius, Adriana și Alexia (Razvan nu). Decizii:
+  - Auth: Supabase (Kaan/Marius) + modul demo local al Adrianei (`guest` = utilizatorul demo). Sesiunile anonime nu contează ca un cont.
+  - Profil: v4 al Alexiei (`festival_profiles`). Fără Supabase sau pentru guest, profilul stă pe telefon (`src/services/localAccount.js`), cu orele din `CONCERTS` și ceasul demo.
+  - Concertele (`useEvents`) vin din profil (Alexia): orele din `festival_set_times` cu Supabase, din `CONCERTS` fără. Journey ia orele tot din `CONCERTS`.
+  - Prognoze: Supabase când e configurat, altfel ML-ul local al Adrianei (și în Zone).
+  - De discutat în echipă: două modele paralele în baza de date, `areas` + `crowd_snapshots` (Alexia) și `venues` + `crowd_forecasts` (Marius).
+  - `expo-dev-client` e acum în `package.json` (Marius): pentru Expo Go se pornește cu `npx expo start --go`.
+- Următorul: pasul 5 (replanificare la întârziere / zonă plină, notificări).
+
+1. **Date pentru planificator.**
+   - `src/data/schedule.js`: programul serii demo, `hours`, `minAge`, `ticket`.
+   - `walkMin` și `crowdAt`.
+   - `birthYear` în `ME`, `ageRules`.
+   - Totul expus prin `hooks.js` (`useSchedule`, …).
+2. **Scorul și planificatorul**, ca funcții pure, cu teste în `tests/journey.test.mjs`. Testele acoperă:
+   - fără suprapuneri; respectă `until` și programul locațiilor;
+   - filtrează după `minAge`; nu propune concerte sold out;
+   - punctele fixe rămân; `replan` păstrează pașii făcuți;
+   - bonusul de explorare schimbă ordinea.
+3. **Starea journey-ului:** check-in, pași, făcut / sărit / schimbat, semnale, hook-ul `useJourney()`.
+4. **Interfața:**
+   - cardul „Seara ta” pe Home (înainte și după check-in);
+   - ecranul `src/app/journey.js`, adăugat în Stack-ul din `src/app/_layout.js`;
+   - sheet-ul „Schimbă”;
+   - progresul (pași și locuri descoperite);
+   - rezumatul de final.
+5. **Replanificarea** (sărit pas, întârziere, zonă plină) și **notificările locale** înainte de fiecare pas.
+6. **Vârsta:** întrebarea unică la check-in dacă lipsește, filtrele și ponderile pe grupe.
+7. **Căutarea pe Home:** artiști, locații, restaurante, evenimente, din hook-urile existente. Butonul de căutare din header nu face nimic acum.
+8. **Mai târziu, după ce vin piesele colegilor:**
+   - **Razvan:** check-in automat și bifare automată prin geofence, cu coordonatele reale; „Du-mă acolo” pe hartă.
+   - **Adriana:** scorul ML în locul formulei; prognoza reală în `crowdAt`.
+   - **Marius:** journey-ul și semnalele în Supabase.
+   - **kaan:** notificări de la server.
+9. **Panoul organizatorului (web).** Conține:
+   - harta live și alertele de umplere;
+   - mesaje trimise doar unei zone;
+   - incidentele raportate de oameni.
+
+   Plus două lucruri noi venite din journey: câți oameni au fiecare loc în plan, pe ore, și bifa „mai sunt bilete / sold out” pe concert.
+10. **Integrator pe `main`, tot timpul:** unește branch-urile colegilor și ține `hooks.js` ca punct comun pentru date.
+
+Notă: Alexis a cerut ca deocamdată **să nu mai împărțim sarcini colegilor**. Planul general pe echipă (Marius: Supabase, kaan: auth și push, Adriana: ML, Alexia: Zone, SOS, profil, Razvan: Hartă) rămâne cel discutat anterior. Journey-ul îl face Alexis singur.

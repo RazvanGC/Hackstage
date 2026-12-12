@@ -1,54 +1,174 @@
-// Data access for screens. Today these read mock data; the Supabase and ML
-// owners replace the bodies (same return shapes) and the screens keep working.
+// Data access for screens. Reads src/state/AppState.js, which is backed by
+// Supabase when configured (.env.local) and by mock.js otherwise. Return
+// shapes are the same either way, so screens never need to know.
 import { useMemo } from 'react';
+import { forecast } from './visitTiming';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
 import { useAuth } from '../context/AuthContext';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, ZONES, areaById } from './mock';
+import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from './schedule';
+import { makeTiming } from './timing';
+import { modelLocations } from '../ml/localData';
+import { recommend } from '../ml/recommendations';
 
-// Returns the authenticated user's profile merged over the demo ME object.
+// { id, name, firstName, handle, avatar, tastes } (+ followers / following from Supabase).
+// Supabase profile first; until it loads, built from the signed-in account; else the demo ME.
 export function useMe() {
+  const { me } = useAppState();
   const { user } = useAuth();
-  if (!user) return ME;
-  const displayName = user.user_metadata?.display_name || user.email.split('@')[0];
-  return {
-    ...ME,
-    id: user.id,
-    name: displayName,
-    firstName: displayName.split(' ')[0],
-    handle: `@${displayName.toLowerCase().replace(/\s+/g, '')}`,
-    avatar: user.user_metadata?.avatar_url || `https://i.pravatar.cc/150?u=${user.id}`,
-  };
+  return useMemo(() => {
+    if (me) return me;
+    if (!user || user.demo) return ME;
+    const displayName = user.displayName || user.email.split('@')[0];
+    return {
+      ...ME,
+      id: user.id,
+      name: displayName,
+      firstName: displayName.split(' ')[0],
+      handle: `@${displayName.toLowerCase().replace(/\s+/g, '')}`,
+      avatar: user.user_metadata?.avatar_url || `https://i.pravatar.cc/150?u=${user.id}`,
+    };
+  }, [me, user]);
 }
 
-export const useAreas = () => AREAS;
+// All venues with live crowd + forecast: crowd[] (last value = now), forecast { 30, 60 }.
+// Supabase (live) when configured; otherwise the mock venues with the local
+// ML forecast (Adriana, src/ml).
+export function useAreas() {
+  const { areas, forecasts } = useAppState();
+  return useMemo(() => areas ?? AREAS.map((area) => ({ ...area, ...forecasts[area.id] })), [areas, forecasts]);
+}
 
-export const useFood = () => useMemo(() => [...FOOD].sort((a, b) => a.wait - b.wait), []);
+// Food & drinks, shortest line first.
+export function useFood() {
+  const { food, forecasts } = useAppState();
+  return useMemo(
+    () => (food ?? FOOD.map((f) => ({ ...f, ...forecasts[f.id] }))).sort((a, b) => a.wait - b.wait),
+    [food, forecasts]
+  );
+}
 
-export const useEvents = () => useMemo(() => EVENTS.map((e) => ({ ...e, area: areaById(e.areaId) })), []);
+// Concerts (live / tonight first), joined with their venue.
+export function useEvents() {
+  const {events} = useProfile();
+  return useMemo(() => events.map(event => ({
+    ...event, poster:EVENTS.find(item=>item.id===event.id)?.poster,area:areaById(event.areaId)
+  })),[events]);
+}
 
 export const useFestivals = () => FESTIVALS;
 
+// ---- Journey („Seara ta”) ----------------------------------------------------
+// Static for the demo, so built once from the mock venues (not the live
+// Supabase areas yet). Supabase / ML replace these with the same shapes
+// (see src/data/schedule.js and src/data/timing.js).
+
+// Every place the planner can send you: venues + food spots, with hours and
+// minAge. type: 'venue' | 'food' (FOOD already uses `kind` for the cuisine).
+const PLACES = [
+  ...AREAS.map((a) => ({ ...a, type: 'venue' })),
+  ...FOOD.map((f) => ({ ...f, type: 'food' })),
+].map((p) => ({ ...p, ...PLACE_INFO[p.id] }));
+
+// Demo clock: starts at 22:15 when the app opens and runs in real time.
+// TODO: the real clock (minutes from midnight of the festival day) in production.
+const APP_START = Date.now();
+const minuteNow = () => DEMO.now + Math.floor((Date.now() - APP_START) / 60000);
+
+// The gate is a place too: the evening starts there.
+const TIMING = { ...makeTiming([...PLACES, ...ZONES], DEMO.now), year: DEMO.year, minuteNow };
+
+// Tonight's activities: concerts, shows, rides, museum, food.
+export const useSchedule = () => SCHEDULE;
+
+export const usePlaces = () => PLACES;
+
+// Age groups, alcohol age, per-group end of evening and preference weights.
+export const useAgeRules = () => AGE_RULES;
+
+// { now, year, minuteNow(), walkMin(a, b), crowdAt(placeId, minute), waitAt(placeId, minute) }
+// `now` is when the forecasts were made (22:15), in minutes from midnight.
+// minuteNow() is the clock: call it in event handlers, not while rendering.
+export const useTiming = () => TIMING;
+
 export function useLives() {
-  return useMemo(() => LIVES.map((l) => ({ ...l, area: areaById(l.areaId) })), []);
+  const areas = useAreas();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => LIVES.map((l) => ({ ...l, area: areaById(l.areaId) })), [areas]);
 }
 
+// Zones (and Alexia's account advice) share the same forecast: from the live
+// crowd snapshots when Supabase is configured (never the demo crowd); without
+// Supabase, the local ML forecast on simulated data (Adriana), so the demo works.
+export function useForecastAreas() {
+  const { timing } = useProfile();
+  const local = useAreas();
+  return useMemo(() => {
+    if (!isSupabaseConfigured) return local;
+    if (!timing) return [];
+    return AREAS.flatMap((area) => {
+      const points = forecast(timing.snapshots.filter((row) => row.area_id === area.id), timing.now);
+      if (!points) return [];
+      return [{ ...area, crowd: [points[0].percent / 100], forecast: { 30: points[2].percent / 100, 60: points[4].percent / 100 } }];
+    });
+  }, [timing, local]);
+}
+
+// Without ML output yet: taste match + room to move, so two people still get
+// different picks. Replaced by public.recommendations rows once the ML job writes them.
+function baselineRecommendations(areas, tastes) {
+  return areas
+    .map((a) => {
+      const taste = tastes.includes(a.genre) ? 1 : 0;
+      const room = 1 - (a.forecast?.[30] ?? 0);
+      return { areaId: a.id, match: Math.min(0.99, Math.max(0.05, 0.6 * taste + 0.4 * room)) };
+    })
+    .sort((x, y) => y.match - x.match)
+    .slice(0, 5);
+}
+
+// Personal recommendations, joined with their venue: { areaId, match, reason?, area, pick? }.
+// Picks from the account profile (concerts the user follows, ProfileState) come first.
 export function useRecommendations() {
-  const { stats } = useProfile();
-  const personal = new Map();
-  for (const pick of stats.picks) {
-    if (!personal.has(pick.areaId)) personal.set(pick.areaId, pick);
-  }
-  const ids = new Set([...personal.keys(), ...RECOMMENDATIONS.map(item => item.areaId)]);
-  return Array.from(ids, areaId => ({
-    ...RECOMMENDATIONS.find(item => item.areaId === areaId),
-    areaId, area:areaById(areaId), pick:personal.get(areaId)
-  })).filter(item => item.area);
+  const { recommendations, forecasts, genres, activities, avoidCrowded, horizon } = useAppState();
+  const profile = useProfile();
+  const areas = useAreas();
+  const me = useMe();
+  const picks = profile?.stats?.picks;
+  return useMemo(() => {
+    // Supabase ML rows, else the Supabase baseline, else the local ML model (Adriana).
+    const list = recommendations?.length
+      ? recommendations
+      : isSupabaseConfigured
+        ? baselineRecommendations(areas, me.tastes ?? [])
+        : recommend(modelLocations, { genres, activities }, forecasts, { avoidCrowded, horizon }).map((item) => ({
+            areaId: item.id,
+            score: item.score,
+            scoreBasis: item.score_basis,
+          }));
+    const personal = new Map();
+    for (const pick of picks ?? []) {
+      if (!personal.has(pick.areaId)) personal.set(pick.areaId, pick);
+    }
+    const ids = new Set([...personal.keys(), ...list.map((r) => r.areaId)]);
+    return Array.from(ids, (areaId) => ({
+      ...list.find((r) => r.areaId === areaId),
+      areaId,
+      area: areas.find((a) => a.id === areaId) ?? areaById(areaId),
+      pick: personal.get(areaId),
+    }))
+      .filter((r) => r.area)
+      .map((r) => ({ ...r, hasForecast: !!r.area.forecast }));
+  }, [recommendations, areas, me.tastes, picks, forecasts, genres, activities, avoidCrowded, horizon]);
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
+// A preview filmed with "+" (src/services/previews.js) in post shape, so it
+// shows up in stories and the feed like any other post.
 const previewToPost = (p) => ({
   id: p.id,
   user: { id: p.user, name: p.user, handle: `@${p.user}`, avatar: null },
@@ -63,10 +183,15 @@ const previewToPost = (p) => ({
   likes: 0,
 });
 
+// Everything posted. With Supabase a preview is also a post (same id, made by a
+// database trigger), so previews only fill the gap until the feed reloads.
 function useAllPosts() {
   const { posts } = useAppState();
   const { items } = usePreviews();
-  return useMemo(() => [...items.map(previewToPost), ...posts], [items, posts]);
+  return useMemo(() => {
+    const ids = new Set(posts.map((p) => p.id));
+    return [...items.filter((p) => !ids.has(p.id)).map(previewToPost), ...posts];
+  }, [items, posts]);
 }
 
 export function useFeed() {
@@ -84,6 +209,7 @@ export function useStoryPosts(storyId) {
 
 export function useStories() {
   const all = useAllPosts();
+  const areas = useAreas();
   const { seen } = useAppState();
   return useMemo(() => {
     const story = (id, name, list, fallback) => {
@@ -99,15 +225,36 @@ export function useStories() {
         unseen: !!latest && seen[id] !== latest.id,
       };
     };
-    const venues = AREAS.map((a) => story(a.id, a.name, all.filter((p) => p.areaId === a.id), a.cover)).filter(
-      (s) => s.latestId
-    );
+    const venues = areas
+      .map((a) => story(a.id, a.name, all.filter((p) => p.areaId === a.id), a.cover))
+      .filter((s) => s.latestId);
     const official = story(NIBIRU.id, NIBIRU.name, all.filter((p) => p.user.official));
     return [official, ...venues.filter((s) => s.unseen), ...venues.filter((s) => !s.unseen)];
-  }, [all, seen]);
+  }, [all, areas, seen]);
 }
 
 export function useComments(postId) {
   const { comments } = useAppState();
   return comments[postId] ?? [];
+}
+
+// Notifications for the signed-in user, newest first:
+// { items: [{ id, type, text, time, read, postId, venueId, actor }], unread, markAllRead }
+export function useNotifications() {
+  const { notifications, unreadCount, markNotificationsRead } = useAppState();
+  return { items: notifications, unread: unreadCount, markAllRead: markNotificationsRead };
+}
+
+// Follow state for one user: { following, toggle }.
+export function useFollow(userId) {
+  const { following, follow, unfollow } = useAppState();
+  const on = !!following[userId];
+  return { following: on, toggle: () => (on ? unfollow(userId) : follow(userId)) };
+}
+
+// Saved posts, in feed order.
+export function useSavedPosts() {
+  const all = useAllPosts();
+  const { saved } = useAppState();
+  return useMemo(() => all.filter((p) => saved[p.id]), [all, saved]);
 }

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase } from '../lib/supabase';
+import { authErrorMessage, signUp } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Register() {
@@ -22,6 +22,7 @@ export default function Register() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
 
@@ -38,20 +39,19 @@ export default function Register() {
       setError('Parola trebuie să aibă cel puțin 6 caractere.');
       return;
     }
+    setConfirmation('');
     setError('');
     setLoading(true);
     try {
-      const { error: err } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { display_name: displayName.trim() },
-        },
-      });
-      if (err) setError(friendlyError(err.message));
-      // AuthGuard redirecționează automat spre / la schimbarea sesiunii
-    } catch {
-      setError('A apărut o eroare. Încearcă din nou.');
+      const { needsConfirmation } = await signUp(email.trim(), password, displayName.trim());
+      // With a session, AuthGuard din _layout.js redirecționează automat spre /
+      if (needsConfirmation) {
+        setConfirmation('Verifică adresa ' + email.trim() + ' și confirmă contul din linkul primit. Apoi intră în cont.');
+        setPassword('');
+        setConfirm('');
+      }
+    } catch (e) {
+      setError(authErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -122,6 +122,7 @@ export default function Register() {
             secureTextEntry
           />
 
+          {!!confirmation && <Text accessibilityLiveRegion="polite" style={{color:colors.blue}}>{confirmation}</Text>}
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Pressable
@@ -146,22 +147,6 @@ export default function Register() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
-
-function friendlyError(message) {
-  if (message.includes('already registered') || message.includes('already been registered')) {
-    return 'Există deja un cont cu acest email.';
-  }
-  if (message.includes('invalid') && message.includes('email')) {
-    return 'Email invalid.';
-  }
-  if (message.includes('Password should be')) {
-    return 'Parola trebuie să aibă cel puțin 6 caractere.';
-  }
-  if (message.includes('network') || message.includes('fetch')) {
-    return 'Problemă de rețea. Verifică conexiunea.';
-  }
-  return 'A apărut o eroare. Încearcă din nou.';
 }
 
 const styles = StyleSheet.create({

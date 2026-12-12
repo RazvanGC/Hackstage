@@ -1,57 +1,18 @@
-import * as Notifications from 'expo-notifications';
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-import { supabase } from '../lib/supabase';
+// Notifications on this phone. Push (remote) registration lives in ./push.js:
+// the database sends likes / comments / follows through the Expo push service
+// (table push_tokens, see supabase/migrations/20261213000000_core_schema.sql).
+// The helpers below schedule local notifications (concert reminders, crowd alerts).
+// They quietly do nothing in Expo Go / on web, where the native module is skipped.
+import { notifications, registerForPush } from './push';
 
-// Cum arată notificările când app-ul e în prim-plan.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+// Kept for older imports: registers this phone's push token for the signed-in user.
+export const registerForPushNotifications = () => registerForPush();
 
-// Cere permisiuni și înregistrează token-ul în Supabase (tabel push_tokens).
-// SQL necesar în Supabase:
-//   create table push_tokens (
-//     id uuid primary key default uuid_generate_v4(),
-//     user_id uuid references auth.users on delete cascade,
-//     token text not null,
-//     created_at timestamptz default now(),
-//     unique(user_id, token)
-//   );
-export async function registerForPushNotifications(userId) {
-  if (Platform.OS === 'web') return null;
-
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  let finalStatus = existing;
-  if (existing !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-  if (finalStatus !== 'granted') return null;
-
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-  const { data: tokenData } = await Notifications.getExpoPushTokenAsync(
-    projectId ? { projectId } : undefined
-  );
-  const token = tokenData;
-  if (!token) return null;
-
-  if (supabase && userId) {
-    await supabase
-      .from('push_tokens')
-      .upsert({ user_id: userId, token }, { onConflict: 'user_id,token' });
-  }
-
-  return token;
-}
-
-// Reminder cu 15 min înainte de un concert.
-// event: { id, artist, time (string "19:30"), areaName, datetime (Date) }
+// Reminder 15 min before a concert.
+// event: { id, artist, time (string "19:30"), areaName, areaId, datetime (Date) }
 export async function scheduleConcertReminder(event) {
-  if (!event.datetime) return;
+  const Notifications = notifications();
+  if (!Notifications || !event.datetime) return;
   const triggerDate = new Date(event.datetime.getTime() - 15 * 60 * 1000);
   if (triggerDate <= new Date()) return;
 
@@ -61,12 +22,14 @@ export async function scheduleConcertReminder(event) {
       body: `${event.artist} începe la ${event.time} la ${event.areaName}.`,
       data: { type: 'concert_reminder', areaId: event.areaId, eventId: event.id },
     },
-    trigger: { type: 'date', date: triggerDate },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate },
   });
 }
 
-// Alertă imediată când o zonă depășește 80% din capacitate.
+// Immediate alert when an area goes over 80% of capacity.
 export async function sendCrowdAlert(area) {
+  const Notifications = notifications();
+  if (!Notifications) return;
   await Notifications.scheduleNotificationAsync({
     content: {
       title: `${area.name} se aglomerează! ⚠️`,
@@ -77,8 +40,10 @@ export async function sendCrowdAlert(area) {
   });
 }
 
-// Notificare la răspuns la comentariu.
+// Reply to a comment (the server already pushes these; this is the local fallback).
 export async function notifyCommentReply({ commenterName, postId, commentText }) {
+  const Notifications = notifications();
+  if (!Notifications) return;
   await Notifications.scheduleNotificationAsync({
     content: {
       title: `${commenterName} a comentat la postarea ta`,

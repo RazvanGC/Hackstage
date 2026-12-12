@@ -12,35 +12,52 @@ import {
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
 import { AppStateProvider } from '../state/AppState';
+import { ProfileProvider } from '../state/ProfileState';
 // Imported here so the background location task is defined at startup (top-level scope).
-import { startLocationTracking } from '../services/location';
+import { setLocationTrackingAllowed, startLocationTracking, stopLocationTracking } from '../services/location';
 import { colors } from '../theme';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function AuthGuard({ children }) {
-  const { user } = useAuth();
+  const { user, guest } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (user === undefined) return;
+    if (user === undefined && !guest) return;
     const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
-    if (!user && !onAuthScreen) {
+    if (!user && !guest && !onAuthScreen) {
       router.replace('/login');
-    } else if (user && onAuthScreen) {
+    } else if ((user || guest) && onAuthScreen) {
       router.replace('/');
     }
-  }, [user, segments, router]);
+  }, [user, guest, segments, router]);
+
+  // Location pings feed the heatmap: only for a signed-in account, not the
+  // local demo (guest). Stopped on logout or when the account changes.
+  useEffect(() => {
+    const allowed = !!user?.id && !guest;
+    setLocationTrackingAllowed(allowed);
+    if (!allowed) {
+      stopLocationTracking();
+      return undefined;
+    }
+    let active = true;
+    startLocationTracking()
+      .then(() => {
+        if (!active) stopLocationTracking();
+      })
+      .catch((error) => console.warn('[location] start failed:', error.message));
+    return () => {
+      active = false;
+      stopLocationTracking();
+    };
+  }, [user?.id, guest]);
 
   return children;
 }
 
 export default function RootLayout() {
-  // Location pings feed the heatmap, so they start as soon as the app opens.
-  useEffect(() => {
-    startLocationTracking();
-  }, []);
-
   const [fontsLoaded] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
@@ -59,25 +76,30 @@ export default function RootLayout() {
       <AuthProvider>
         <AuthGuard>
           <AppStateProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.bg },
-                animation: 'fade',
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="login" options={{ animation: 'fade' }} />
-              <Stack.Screen name="register" options={{ animation: 'fade' }} />
-              <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-              <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
-              <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-              <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-              <Stack.Screen
-                name="comments/[id]"
-                options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
-              />
-            </Stack>
+            {/* Profile here (not only in the tabs): the Journey screen reads the saved concerts too. */}
+            <ProfileProvider>
+              <Stack
+                id="Root"
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.bg },
+                  animation: 'fade',
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="login" options={{ animation: 'fade' }} />
+                <Stack.Screen name="register" options={{ animation: 'fade' }} />
+                <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+                <Stack.Screen name="journey" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+                <Stack.Screen
+                  name="comments/[id]"
+                  options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
+                />
+              </Stack>
+            </ProfileProvider>
           </AppStateProvider>
         </AuthGuard>
       </AuthProvider>

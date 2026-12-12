@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase } from '../lib/supabase';
+import { authErrorMessage, signIn, useAuth } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Login() {
@@ -22,6 +22,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
+  const { enterGuest } = useAuth();
 
   async function handleLogin() {
     if (!email.trim() || !password) {
@@ -31,14 +32,10 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      const { error: err } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (err) setError(friendlyError(err.message));
-      // AuthGuard din _layout.js redirecționează automat spre / la schimbarea sesiunii
-    } catch {
-      setError('A apărut o eroare. Încearcă din nou.');
+      await signIn(email.trim(), password);
+      // AuthGuard din _layout.js redirecționează automat spre /
+    } catch (e) {
+      setError(authErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -102,6 +99,9 @@ export default function Login() {
             )}
           </Pressable>
         </View>
+        <Pressable style={styles.switchRow} onPress={enterGuest} accessibilityRole="button">
+          <Text style={styles.switchLink}>Continuă în modul demo local</Text>
+        </Pressable>
 
         <Link href="/register" asChild>
           <Pressable style={styles.switchRow}>
@@ -112,22 +112,6 @@ export default function Login() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
-
-function friendlyError(message) {
-  if (message.includes('Invalid login credentials') || message.includes('invalid_credentials')) {
-    return 'Email sau parolă incorectă.';
-  }
-  if (message.includes('Email not confirmed')) {
-    return 'Confirmă emailul înainte de a te autentifica.';
-  }
-  if (message.includes('Too many requests')) {
-    return 'Prea multe încercări. Mai încearcă mai târziu.';
-  }
-  if (message.includes('network') || message.includes('fetch')) {
-    return 'Problemă de rețea. Verifică conexiunea.';
-  }
-  return 'A apărut o eroare. Încearcă din nou.';
 }
 
 const styles = StyleSheet.create({
