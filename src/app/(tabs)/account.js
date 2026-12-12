@@ -371,7 +371,7 @@ function Account({ user, guest, exitGuest }) {
           </LinearGradient>
           <View style={{ flex: 1, gap: 4 }}>
             <Label style={styles.name}>{profile.name}</Label>
-            <Label style={styles.small} numberOfLines={1} adjustsFontSizeToFit>{guest ? 'Mod demo local' : user.email}</Label>
+            <Label style={styles.small} numberOfLines={1} adjustsFontSizeToFit>{guest && !user.local ? 'Mod demo local' : user.email}</Label>
             {!!preference && (
               <Label style={styles.small} numberOfLines={2}>
                 {preference}
@@ -525,9 +525,11 @@ function Account({ user, guest, exitGuest }) {
               list.map((item) => <Concert key={item.id} item={item} close={close} />)}
             {mode === 'settings' && (
               <>
-                <Label>{guest ? 'Mod demo local' : user.email}</Label>
+                <Label>{guest && !user.local ? 'Mod demo local' : user.email}</Label>
                 <Label style={s.muted}>
-                  Preferințele și salvările sunt sincronizate cu contul tău.
+                  {guest
+                    ? 'Preferințele și salvările rămân doar pe acest dispozitiv.'
+                    : 'Preferințele și salvările sunt sincronizate cu contul tău.'}
                 </Label>
                 <Pressable accessibilityRole="button" style={styles.edit} onPress={logout}>
                   <Label style={{ color: '#ff949c' }}>Deconectează-te</Label>

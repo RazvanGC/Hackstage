@@ -25,6 +25,7 @@ import { MAX_CAPTION, MAX_PREVIEW_SECONDS, MIN_PREVIEW_SECONDS, PREVIEW_TTL_MIN,
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
+import { closeScreen } from '../lib/nav';
 
 const fmt = (s) => `0:${String(Math.round(s)).padStart(2, '0')}`;
 
@@ -275,7 +276,7 @@ function Review({ clip, onRetake }) {
         >
           <Text style={styles.primaryBtnText}>Vezi preview-urile</Text>
         </Pressable>
-        <Pressable style={styles.ghostBtn} onPress={() => router.back()}>
+        <Pressable style={styles.ghostBtn} onPress={() => closeScreen()}>
           <Text style={styles.ghostBtnText}>Închide</Text>
         </Pressable>
       </View>
@@ -374,7 +375,7 @@ function CloseButton({ top = 0, inline = false, disabled = false }) {
   return (
     <Pressable
       style={[styles.roundBtn, !inline && { position: 'absolute', top: top + space.sm, right: space.lg }, disabled && { opacity: 0.3 }]}
-      onPress={() => router.back()}
+      onPress={() => closeScreen()}
       disabled={disabled}
       hitSlop={10}
       accessibilityLabel="Închide"

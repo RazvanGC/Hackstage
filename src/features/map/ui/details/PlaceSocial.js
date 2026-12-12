@@ -20,7 +20,7 @@ export function ArrivalsForecast({ forecast, onAlternative, alternative }) {
   const who =
     others <= 0
       ? 'Doar tu ai apăsat „Mergi” spre acest loc'
-      : `${others} ${others === 1 ? 'persoană a' : 'persoane au'} apăsat „Mergi”${mine ? ' (plus tine)' : ''} · ~${arriving} de oameni pe drum`;
+      : `${others} ${others === 1 ? 'persoană a' : 'persoane au'} apăsat „Mergi”${mine ? ' (plus tine)' : ''} · ~${people_(arriving)} pe drum`;
   const levelUp = levelSoon.id !== levelNow.id && occSoon > forecast.occNow;
   const queueUp = waitSoon != null && waitNow != null && waitSoon - waitNow >= 2;
   const body = levelUp
@@ -50,6 +50,9 @@ export function ArrivalsForecast({ forecast, onAlternative, alternative }) {
     </View>
   );
 }
+
+// „6 oameni”, „24 de oameni” (de la 20 în sus se pune „de”, mai puțin când ultimele două cifre sunt 01–19).
+const people_ = (n) => (n === 1 ? '1 om' : `${n} ${n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? 'de ' : ''}oameni`);
 
 export function TopStories({ poi }) {
   const { area, exact, stories } = useTopStories(poi);

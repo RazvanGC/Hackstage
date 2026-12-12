@@ -38,6 +38,8 @@ import { createMapActions } from '../integration/assistantActions';
 import { MAP_EVENT_TYPES, mapEvents } from '../integration/mapEvents';
 import { buildDayHistory } from '../integration/locationHistory';
 import { selectionForArea } from '../integration/appAreas';
+import { appMinuteToMapT } from '../integration/journeyBridge';
+import { DEMO } from '../../../data/demo';
 import { recordGoThere, useGoingCounts } from '../integration/goingIntents';
 import { formatClock } from '../sim/scenario';
 import TopBar, { TOP_BAR_HEIGHT } from './TopBar';
@@ -94,6 +96,9 @@ const boundsOf = (pts) => ({
   maxY: Math.max(...pts.map((p) => p.y)),
 });
 
+// Ora de pornire a hărții, în minutele ei (0 = 18:00 … 480 = 02:00).
+const MAP_START_T = Math.max(0, Math.min(480, appMinuteToMapT(DEMO.now)));
+
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -125,7 +130,8 @@ export default function MapScreen() {
   const schedule = useMemo(() => getFestivalSchedule(), []);
   const access = useMemo(() => new Set(profile.access), [profile]);
 
-  const sim = useSimulation({ initial: 90, mode: appMode });
+  // Harta pornește la ora aplicației (ceasul demo din src/data/demo.js: aceeași oră ca Home și „Seara ta”).
+  const sim = useSimulation({ initial: MAP_START_T, mode: appMode });
   const { snapshot } = sim;
   const palette = PALETTES[theme];
 

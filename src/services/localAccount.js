@@ -22,22 +22,42 @@ const TIMES = CONCERTS.filter(isTonight).map((c) => ({
   ends_at: at(toMin(c.end)),
 }));
 
+// The demo evening: tonight's set times on the demo clock (1 iulie 2027, 22:15), like the feed
+// and „Seara ta”. Also the fallback when the Supabase tables are empty or missing.
+export const demoTiming = () => ({ now: MIDNIGHT + DEMO.now * 60000, snapshots: [], times: TIMES });
+
+// The demo guest starts with a filled-in profile (the tastes of ME in mock.js), so the personal
+// cards — „Când să mergi”, „Pentru tine”, recomandările — have something to show from the first
+// second. Any change made in the app is saved over it, as for every other account.
+const demoRow = (user) => ({
+  user_id: user.id,
+  ready: true,
+  revision: 0,
+  genres: ['Pop', 'Petrecere'],
+  interests: ['thrill', 'night'],
+  favorites: ['irina-rimes'],
+  saved_ids: ['irina-rimes', 'luis-gabriel', 'activity-beergarden'],
+  seen_ids: [],
+  attended: [],
+  visited: [],
+});
+
 export function localAccountStore(user) {
   if (!user?.id) return null;
   const key = KEY + user.id;
   return {
     async read() {
       const raw = await AsyncStorage.getItem(key);
-      return { ...fromRow(raw ? JSON.parse(raw) : null, user), source: 'local' };
+      const row = raw ? JSON.parse(raw) : user.demo && !user.local ? demoRow(user) : null;
+      return { ...fromRow(row, user), source: 'local' };
     },
     async save(profile, record) {
       const row = toRow(profile, user.id, record.revision + 1);
       await AsyncStorage.setItem(key, JSON.stringify(row));
       return { ...fromRow(row, user), source: 'local' };
     },
-    // The demo clock (1 iulie 2027, 22:15), like the feed and „Seara ta”.
     async timing() {
-      return { now: MIDNIGHT + DEMO.now * 60000, snapshots: [], times: TIMES };
+      return demoTiming();
     },
   };
 }

@@ -159,6 +159,9 @@ export function useCamera() {
         const z0 = fitZ * 0.8;
         rot.set(CAMERA.rotation3D);
         goalRot.set(CAMERA.rotation3D);
+        // Ținta e 3D de la început: dacă intro-ul e sărit (ai venit din Home direct pe un traseu),
+        // prima mișcare a camerei tot înclină harta, iar butonul 2D/3D rămâne corect.
+        goalTilt.set(CAMERA.tilt3D);
         zoom.set(z0);
         const c = centerKeepingPoint(CAMERA.rotation3D, 0, z0, width, height,
           (SITE.minX + SITE.maxX) / 2, (SITE.minY + SITE.maxY) / 2, width / 2, (top + height - bottom) / 2);
@@ -167,7 +170,7 @@ export function useCamera() {
       }
       return first;
     },
-    [w, h, insetTop, insetBottom, fit, zoom, rot, goalRot, cx, cy]
+    [w, h, insetTop, insetBottom, fit, zoom, rot, goalRot, goalTilt, cx, cy]
   );
 
   return {

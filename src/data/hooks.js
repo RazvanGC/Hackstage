@@ -5,15 +5,16 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
 import { useAuth } from '../context/AuthContext';
-import { isSupabaseConfigured } from '../lib/supabase';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, ZONES, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, SPOTS, ZONES, areaById } from './mock';
 import { AGE_RULES, DEMO, FOOD_IDS, PLACE_INFO, SCHEDULE } from './schedule';
 import { CAPACITY, geofenceById } from './geo';
 import { makeCrowdAt, makeWaitAt, makeWalkMin } from './timing';
 import { makeMapWalkMin } from '../features/map/integration/journeyBridge';
 import { modelLocations } from '../ml/localData';
 import { buildIndex, search } from '../lib/search';
+import { groupFeed } from '../lib/feed';
+import { useGoingPosts } from '../state/goingPosts';
 import { useBirthYear } from '../journey/useBirthYear';
 import { ageOf } from '../journey/score';
 import * as O from '../organizer/panel';
@@ -28,7 +29,7 @@ export function useMe() {
   const { user } = useAuth();
   return useMemo(() => {
     if (me) return me;
-    if (!user || user.demo) return ME;
+    if (!user || (user.demo && !user.local)) return ME; // a local account has its own name
     const displayName = user.displayName || user.email.split('@')[0];
     return {
       ...ME,
@@ -42,20 +43,24 @@ export function useMe() {
   }, [me, user]);
 }
 
+// true = the data comes from Supabase (a signed-in account); false = mock data
+// (Supabase not configured, or the local demo user). Screens use it for the „Date simulate” notes.
+export const useRemote = () => useAppState().remote;
+
 // All venues with live crowd + forecast: crowd[] (last value = now), forecast { 30, 60 }.
 // Supabase (live) when configured; otherwise the mock venues with the local
 // ML forecast (Adriana, src/ml).
 export function useAreas() {
-  const { areas, forecasts } = useAppState();
-  return useMemo(() => isSupabaseConfigured ? (areas ?? []) : AREAS.map((area) => ({ ...area, ...forecasts[area.id] })), [areas, forecasts]);
+  const { areas, forecasts, remote } = useAppState();
+  return useMemo(() => remote ? (areas ?? []) : AREAS.map((area) => ({ ...area, ...forecasts[area.id] })), [areas, forecasts, remote]);
 }
 
 // Food & drinks, shortest line first.
 export function useFood() {
-  const { food, forecasts } = useAppState();
+  const { food, forecasts, remote } = useAppState();
   return useMemo(
-    () => [...(isSupabaseConfigured ? (food ?? []) : FOOD.map((f) => ({ ...f, ...forecasts[f.id] })))].sort((a, b) => a.wait - b.wait),
-    [food, forecasts]
+    () => [...(remote ? (food ?? []) : FOOD.map((f) => ({ ...f, ...forecasts[f.id] })))].sort((a, b) => a.wait - b.wait),
+    [food, forecasts, remote]
   );
 }
 
@@ -180,7 +185,7 @@ const MAP_PLACES = [
 // scenario: the simulated crowd of the local ML ('quiet' | 'balanced' | 'crowded', as in
 // Zone); null with Supabase (live crowd).
 export function useOrganizer() {
-  const { organizer, setOrganizer, scenario, setScenario } = useAppState();
+  const { organizer, setOrganizer, scenario, setScenario, remote } = useAppState();
   const schedule = useSchedule();
   const { crowdAt, minuteNow } = useTiming();
   return useMemo(
@@ -199,10 +204,10 @@ export function useOrganizer() {
         setOrganizer((o) => O.sendMessage(o, { id: `msg-${Date.now()}`, zoneId, text, at, reach }));
       },
       advanceIncident: (id) => setOrganizer((o) => O.advanceIncident(o, id)),
-      scenario: isSupabaseConfigured ? null : scenario,
+      scenario: remote ? null : scenario,
       setScenario,
     }),
-    [organizer, setOrganizer, schedule, crowdAt, minuteNow, scenario, setScenario]
+    [organizer, setOrganizer, schedule, crowdAt, minuteNow, scenario, setScenario, remote]
   );
 }
 
@@ -307,6 +312,34 @@ function useAllPosts() {
 export function useFeed() {
   const all = useAllPosts();
   return useMemo(() => all.filter((p) => p.inFeed !== false), [all]);
+}
+
+// The feed grouped by place (Home): the liveliest place first, its photos ranked by how fresh
+// they are, their likes and how many people said „Vreau să merg” (src/lib/feed.js).
+// → [{ placeId, place, posts, likes, going, people, score }]
+export function useFeedGroups() {
+  const feed = useFeed();
+  const food = useFood();
+  const { liked } = useAppState();
+  const mine = useGoingPosts();
+  return useMemo(() => {
+    // Only the smaller places: food spots, bars, cafés and shops. The stages and attractions are
+    // always the fullest and have the stories row to themselves.
+    const places = new Map([...food, ...SPOTS].map((place) => [place.id, place]));
+    const posts = feed
+      .filter((post) => places.has(post.areaId))
+      .map((post) => ({
+        ...post,
+        likes: post.likes + (liked[post.id] ? 1 : 0),
+        going: (post.going ?? 0) + (mine[post.id] ? 1 : 0),
+      }));
+    const peopleAt = (id) => {
+      const crowd = places.get(id)?.crowd?.at?.(-1);
+      const capacity = places.get(id)?.capacity ?? CAPACITY[id];
+      return Number.isFinite(crowd) && capacity ? crowd * capacity : null;
+    };
+    return groupFeed(posts, peopleAt).map((group) => ({ ...group, place: places.get(group.placeId) }));
+  }, [feed, food, liked, mine]);
 }
 
 export function useStoryPosts(storyId) {

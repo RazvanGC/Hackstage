@@ -47,35 +47,52 @@ export async function recordGoThere({ poiId, areaId = null, etaMin = null }) {
     emit();
   }, INTENT_WINDOW_MIN * 60000);
   emit();
-  if (!supabase) return;
+  if (!supabase || backendMissing) return;
   try {
     const { data } = await supabase.auth.getSession();
     if (!data?.session) return; // modul demo / neautentificat: rămâne local
-    await supabase.from('go_intents').insert({ poi_id: poiId, area_id: areaId, eta_min: etaMin != null ? Math.round(etaMin) : null });
+    const { error } = await supabase
+      .from('go_intents')
+      .insert({ poi_id: poiId, area_id: areaId, eta_min: etaMin != null ? Math.round(etaMin) : null });
+    if (isMissingTable(error)) backendMissing = true;
   } catch {
     // fără rețea: intenția rămâne locală; nu blocăm navigarea
   }
 }
 
 // ---------- numărul celor care se îndreaptă spre fiecare loc ----------
+// Proiectul Supabase poate să nu aibă (încă) migrarea go_intents aplicată: PostgREST răspunde
+// PGRST205 („tabela nu există”). Atunci nu mai întrebăm la fiecare 30 s și rămânem pe
+// intențiile locale + estimarea simulată, ca în modul fără backend.
+let backendMissing = false;
+const isMissingTable = (error) => error?.code === 'PGRST205' || error?.code === '42P01';
+
+// { counts: { poiId: persoane }, available: backend-ul răspunde }
 function useRemoteCounts() {
-  const [counts, setCounts] = useState({});
+  const [state, setState] = useState({ counts: {}, available: !!supabase && !backendMissing });
   useEffect(() => {
-    if (!supabase) return undefined;
+    if (!supabase || backendMissing) return undefined;
     let live = true;
+    let id = null;
     const load = async () => {
       const { data, error } = await supabase.from('poi_going_now').select('poi_id, people');
+      if (isMissingTable(error)) {
+        backendMissing = true;
+        if (id) clearInterval(id);
+        if (live) setState({ counts: {}, available: false });
+        return;
+      }
       if (!live || error || !data) return;
-      setCounts(Object.fromEntries(data.map((r) => [r.poi_id, r.people])));
+      setState({ counts: Object.fromEntries(data.map((r) => [r.poi_id, r.people])), available: true });
     };
     load();
-    const id = setInterval(load, 30000);
+    id = setInterval(load, 30000);
     return () => {
       live = false;
       clearInterval(id);
     };
   }, []);
-  return counts;
+  return state;
 }
 
 const hash = (s) => {
@@ -98,14 +115,14 @@ function simulatedGoing(poi, snapshot) {
 
 // { [poiId]: { people, mine, simulated } } — persoane (utilizatori) care merg spre loc acum.
 export function useGoingCounts(snapshot) {
-  const remote = useRemoteCounts();
+  const { counts: remote, available } = useRemoteCounts();
   const mine = useSyncExternalStore(subscribe, getLocal, getLocal);
   const minute = snapshot.t;
   return useMemo(() => {
     const out = {};
-    const hasRemote = !!supabase && Object.keys(remote).length > 0;
+    const hasRemote = available && Object.keys(remote).length > 0;
     POIS.forEach((p) => {
-      const sim = supabase ? 0 : simulatedGoing(p, snapshot);
+      const sim = available ? 0 : simulatedGoing(p, snapshot);
       const own = mine.some((m) => m.poiId === p.id) ? 1 : 0;
       const real = remote[p.id] ?? 0;
       // intenția mea e deja inclusă în remote dacă am trimis-o în backend
@@ -115,7 +132,7 @@ export function useGoingCounts(snapshot) {
     return out;
     // snapshot.t schimbă valorile simulate; restul snapshot-ului nu contează aici
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remote, mine, minute]);
+  }, [remote, available, mine, minute]);
 }
 
 // Anticiparea pentru un loc: cum va arăta peste ~ARRIVAL_MIN minute, dacă vin cei care

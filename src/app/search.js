@@ -7,6 +7,7 @@ import ResultRow, { SECTION_TITLES } from '../components/search/ResultRow';
 import { useSearch } from '../data/hooks';
 import { openNibiru } from '../lib/links';
 import { colors, fonts, radius, space } from '../theme';
+import { closeScreen } from '../lib/nav';
 
 const GUTTER = 20;
 
@@ -65,7 +66,7 @@ export default function SearchScreen() {
             </Pressable>
           )}
         </View>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
+        <Pressable onPress={() => closeScreen()} hitSlop={10} accessibilityRole="button">
           <Text style={styles.cancel}>Anulează</Text>
         </Pressable>
       </View>

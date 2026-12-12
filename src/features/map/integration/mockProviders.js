@@ -8,8 +8,8 @@ import { liveActivitiesAt } from '../sim/livePulse';
 export function getUserProfile() {
   return {
     favoriteGenres: ['House', 'Latino / reggaeton', 'Hip-hop'],
-    favoriteArtists: ['Headliner B (demo)', 'Kosmo (demo)'],
-    mustSee: ['Headliner B (demo)'],
+    favoriteArtists: ['Irina Rimes', 'Luis Gabriel'],
+    mustSee: ['Irina Rimes'],
     stagePreference: 'front',
     access: [], // fără VIP
     historyConsent: true,

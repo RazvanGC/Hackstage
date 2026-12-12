@@ -5,12 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { VisitAdvice } from '../../components/VisitAdvice';
 import { openPlace } from '../../components/PostCard';
-import { useAreas, useFood, useRecommendations } from '../../data/hooks';
+import { useAreas, useFood, useRecommendations, useRemote } from '../../data/hooks';
 import { interests } from '../../data/activities';
 import { genres, toggle } from '../../data/profile';
 import { useProfile } from '../../state/ProfileState';
 import { useAppState } from '../../state/AppState';
-import { isSupabaseConfigured } from '../../lib/supabase';
 import { modelLocations } from '../../ml/localData';
 import { colors, fonts, heatColor, radius, space } from '../../theme';
 
@@ -30,6 +29,7 @@ function Chip({ selected, label, onPress }) {
 
 export default function ZonesScreen() {
   const insets = useSafeAreaInsets();
+  const remote = useRemote();
   const areas = useAreas();
   const food = useFood();
   const recommendations = useRecommendations();
@@ -59,7 +59,7 @@ export default function ZonesScreen() {
   return <ScrollView style={styles.screen} contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: insets.bottom + 120, paddingHorizontal: 20 }}>
     <Text style={styles.title}>Zone</Text>
     {active && <VisitAdvice advice={advice} />}
-    {!isSupabaseConfigured && <Text style={styles.note}>Date simulate · nu reflectă aglomerația reală</Text>}
+    {!remote && <Text style={styles.note}>Date simulate · nu reflectă aglomerația reală</Text>}
     <View style={styles.panel}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: forYou }} onPress={() => setForYou(!forYou)} style={styles.row}>
         <View style={styles.flex}><Text style={styles.heading}>Pentru tine</Text><Text style={styles.note}>Locuri pe gustul tău</Text></View>
@@ -97,7 +97,7 @@ export default function ZonesScreen() {
         {[['default', 'Implicit'], ['match', 'Potrivire'], ['quiet', 'Mai liniștite']].map(([id, label]) =>
           <Chip key={id} label={label} selected={sort === id} onPress={() => setSort(id)} />)}
       </View>
-      {!isSupabaseConfigured && <><Text style={styles.subheading}>Scenariu demonstrativ</Text><View style={styles.chips}>
+      {!remote && <><Text style={styles.subheading}>Scenariu demonstrativ</Text><View style={styles.chips}>
         {[['quiet', 'Lejer'], ['balanced', 'Mixt'], ['crowded', 'Aglomerat']].map(([id, label]) =>
           <Chip key={id} label={label} selected={scenario === id} onPress={() => setScenario(id)} />)}
       </View></>}

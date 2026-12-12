@@ -1,10 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Clock, Footprints } from 'lucide-react-native';
+import { Clock, Footprints, Star } from 'lucide-react-native';
+import { ratingText } from '../../lib/itineraries';
 import { colors, fonts, heatColor, radius, space } from '../../theme';
 
 // Food / drinks spot with how long the line is right now.
-export default function FoodCard({ place, onPress }) {
+// rating: 1–5, from the visitors' votes (src/state/itineraryVotes.js); optional.
+export default function FoodCard({ place, rating = undefined, onPress }) {
   const { name, kind, wait, walkMin, cover } = place;
   // 0 min → calm (blue), 15+ min → packed (pink)
   const heat = heatColor(wait / 15);
@@ -31,6 +33,13 @@ export default function FoodCard({ place, onPress }) {
           <Text style={styles.metaText}>·</Text>
           <Footprints size={12} color={colors.textMuted} />
           <Text style={styles.metaText}>{walkMin} min</Text>
+          {Number.isFinite(rating) && (
+            <>
+              <Text style={styles.metaText}>·</Text>
+              <Star size={12} color={colors.pink} fill={colors.pink} />
+              <Text style={[styles.metaText, { color: colors.text }]}>{ratingText(rating)}</Text>
+            </>
+          )}
         </View>
       </View>
     </Pressable>

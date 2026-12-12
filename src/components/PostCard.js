@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react';
-import { Alert, Animated, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -44,7 +44,7 @@ function PostCard({ post }) {
   const lastTap = useRef(0);
   const [burst] = useState(() => new Animated.Value(0));
   const onMediaPress = (e) => {
-    const now = e.nativeEvent.timestamp;
+    const now = e?.nativeEvent?.timestamp ?? Date.now(); // pe web evenimentul nu are timestamp
     if (now - lastTap.current < DOUBLE_TAP) {
       lastTap.current = 0;
       like(post.id);
@@ -58,12 +58,14 @@ function PostCard({ post }) {
     }
   };
 
+  // Alert cu butoane nu există pe web: acolo „⋯” deschide direct distribuirea.
   const onMore = () =>
-    Alert.alert(post.user.name, undefined, [
-      { text: 'Distribuie', onPress: () => sharePost(post, place) },
-      { text: 'Raportează', style: 'destructive' },
-      { text: 'Anulează', style: 'cancel' },
-    ]);
+    Platform.OS === 'web'
+      ? sharePost(post, place)
+      : Alert.alert(post.user.name, undefined, [
+          { text: 'Distribuie', onPress: () => sharePost(post, place) },
+          { text: 'Anulează', style: 'cancel' },
+        ]);
 
   const crowd = place?.crowd && crowdNow(place);
 

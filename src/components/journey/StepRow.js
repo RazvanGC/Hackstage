@@ -58,7 +58,7 @@ export default function StepRow({ step, view, current, last, onDone, onGo, onSwa
         {current && (
           <View style={styles.current}>
             <Image source={image} style={styles.image} contentFit="cover" transition={200} />
-            <StepActions onGo={onGo} onSwap={onSwap} onSkip={onSkip} />
+            <StepActions onGo={onGo} onSwap={onSwap} onSkip={onSkip} compact />
           </View>
         )}
       </View>

@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { colors, fonts, radius, space } from '../theme';
+import { closeScreen } from '../lib/nav';
 
 // Temporary screen for tabs another teammate owns. Replace the whole file.
 export default function Placeholder({ title, owner, items = [], modal = false }) {
@@ -10,7 +10,7 @@ export default function Placeholder({ title, owner, items = [], modal = false })
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space.xl }]}>
       {modal && (
-        <Pressable style={styles.close} onPress={() => router.back()} hitSlop={10}>
+        <Pressable style={styles.close} onPress={() => closeScreen()} hitSlop={10}>
           <X size={20} color={colors.text} />
         </Pressable>
       )}

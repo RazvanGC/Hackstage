@@ -11,6 +11,7 @@ import { MapPin, Navigation, Video, Volume2, VolumeX, X } from 'lucide-react-nat
 import { areaById, crowdLabel, crowdNow, pct } from '../data/mock';
 import { timeAgo, usePreviews } from '../services/previews';
 import { colors, fonts, heatColor, radius, space } from '../theme';
+import { closeScreen } from '../lib/nav';
 
 export default function PreviewsScreen() {
   const { start, area } = useLocalSearchParams();
@@ -106,7 +107,7 @@ export default function PreviewsScreen() {
 
       <Pressable
         style={[styles.close, { top: insets.top + space.sm }]}
-        onPress={() => router.back()}
+        onPress={() => closeScreen()}
         hitSlop={10}
         accessibilityLabel="Închide"
       >

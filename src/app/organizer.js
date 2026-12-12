@@ -38,7 +38,9 @@ const HORIZONS = [
 // 'demo' | 'organizer' | 'loading' | 'signed-out' | 'denied'
 function useAccess() {
   const { user } = useAuth();
-  if (!isSupabaseConfigured) return 'demo';
+  // Without Supabase: the local demo sees the panel on simulated data; a local account
+  // (services/localAccounts.js) needs the organizer role, like a real one.
+  if (!isSupabaseConfigured) return !user?.local || user.role === 'organizer' ? 'demo' : 'denied';
   if (user === undefined) return 'loading';
   if (!user) return 'signed-out';
   return user.role === 'organizer' ? 'organizer' : 'denied';
@@ -86,6 +88,14 @@ function Gate({ access }) {
           style={({ pressed }) => [styles.gateBtn, pressed && styles.pressed]}
         >
           <Text style={styles.gateBtnText}>Intră în cont</Text>
+        </Pressable>
+      )}
+      {access === 'denied' && (
+        <Pressable
+          onPress={() => router.replace('/')}
+          style={({ pressed }) => [styles.gateBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.gateBtnText}>Înapoi în aplicație</Text>
         </Pressable>
       )}
     </View>

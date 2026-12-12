@@ -69,7 +69,7 @@ export async function scheduleConcertReminder(event) {
 
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Concert în 15 minute! 🎵',
+      title: 'Concert în 15 minute',
       body: `${event.artist} începe la ${event.time} la ${event.areaName}.`,
       data: { type: 'concert_reminder', areaId: event.areaId, eventId: event.id },
     },
@@ -83,8 +83,8 @@ export async function sendCrowdAlert(area) {
   if (!Notifications) return;
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: `${area.name} se aglomerează! ⚠️`,
-      body: 'Crowd-ul a depășit 80%. Mergi acum sau mai târziu.',
+      title: `${area.name} se aglomerează`,
+      body: 'Ocuparea a depășit 80%. Mergi acum sau mai târziu.',
       data: { type: 'crowd_alert', areaId: area.id },
     },
     trigger: null,

@@ -13,7 +13,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Heart } from 'lucide-react-native';
@@ -21,6 +21,7 @@ import { VerifiedName } from '../../components/PostCard';
 import { useComments, useMe } from '../../data/hooks';
 import { useAppState } from '../../state/AppState';
 import { colors, fonts, radius, space } from '../../theme';
+import { closeScreen } from '../../lib/nav';
 
 // Comments as a bottom sheet over the feed. Built by hand (transparent modal)
 // rather than a native form sheet so the input reliably sits above the keyboard.
@@ -42,7 +43,7 @@ export default function CommentsSheet() {
   }, [y]);
   const close = useCallback(() => {
     Keyboard.dismiss();
-    Animated.timing(y, { toValue: height, duration: 200, useNativeDriver: true }).start(() => router.back());
+    Animated.timing(y, { toValue: height, duration: 200, useNativeDriver: true }).start(() => closeScreen());
   }, [y, height]);
 
   // Drag the handle down to close.

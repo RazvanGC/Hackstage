@@ -73,38 +73,49 @@ const food = (id, official, name, d, queue = { max: 30, rate: 3 }, lod = 1) => (
 });
 
 // ---------------- Locurile importante (id-uri stabile) ----------------
+import { SCHEDULE } from '../../../data/schedule.js';
+
+// Programul serii e UNUL pentru toată aplicația: src/data/schedule.js (Home, „Seara ta”,
+// căutare). Scenele hărții îl preiau de acolo, ca harta să nu anunțe alți artiști sau alte ore.
+// Orele aplicației sunt minute de la miezul nopții; harta numără de la 18:00 (0…480).
+const MAP_T0 = 18 * 60;
+const onMapClock = (minute) => Math.max(0, Math.min(480, minute - MAP_T0));
+const popularityOf = (a) => (a.ticket?.status === 'soldout' ? 0.95 : a.ticket?.status === 'few' ? 0.85 : a.kind === 'concert' ? 0.7 : 0.55);
+const tonightAt = (venueId, genre) =>
+  SCHEDULE.filter((a) => a.venueId === venueId && a.start != null)
+    .sort((a, b) => a.start - b.start)
+    .map((a) => ({
+      start: onMapClock(a.start),
+      end: onMapClock(a.end),
+      artist: a.title,
+      genre: a.genres?.[0] ?? genre,
+      popularity: popularityOf(a),
+    }));
+
 const CURATED = [
   // Muzică și entertainment
   {
     id: 'arena', official: 'nibiru-arena', name: 'NIBIRU Arena', category: 'stage', lod: 0,
     details: {
       letter: 'A',
-      genre: 'Hip-hop / Trap',
+      genre: 'Festivaluri și concerte mari',
       description: 'Scena principală (Scena 02), cu publicul pe platoul din fața ei, Ultra VIP și BAR 16 · VIP.',
-      lineup: [
-        { start: 60, end: 150, artist: 'Nova Pulse (demo)', genre: 'Hip-hop', popularity: 0.5 },
-        { start: 180, end: 260, artist: 'Headliner A (demo)', genre: 'Trap', popularity: 0.95 },
-        { start: 300, end: 390, artist: 'Headliner B (demo)', genre: 'Hip-hop', popularity: 0.9 },
-      ],
+      lineup: tonightAt('arena', 'Electronic'),
     },
   },
   {
     id: 'central-stage', official: 'center-stage', name: 'NIBIRU Central Stage', category: 'stage', lod: 0,
     details: {
       letter: 'B',
-      genre: 'House / Dance',
+      genre: 'Pop românesc',
       description: 'A doua scenă, în colțul de nord-est, cu publicul pe piațeta dinspre sud-vest.',
-      lineup: [
-        { start: 60, end: 150, artist: 'Lumen (demo)', genre: 'Deep house', popularity: 0.55 },
-        { start: 150, end: 240, artist: 'Live Band (demo)', genre: 'Pop', popularity: 0.6 },
-        { start: 330, end: 450, artist: 'Kosmo (demo)', genre: 'House', popularity: 0.8 },
-      ],
+      lineup: tonightAt('promenada', 'Pop'),
     },
   },
   {
     id: 'berarie', official: 'beer-garden', name: 'Beer Garden by Ursus', category: 'bar', lod: 1,
     queue: { max: 25, rate: 5 },
-    details: { letter: 'C', rating: 4.5, price: '$$', hours: '12:00 – 04:00', description: 'Grădina de bere cu Scena 01, șase baruri Ursus și muzică live seara.', seats: 320 },
+    details: { letter: 'C', rating: 4.5, price: '$$', hours: '12:00 – 04:00', description: 'Grădina de bere cu Scena 01, șase baruri Ursus și muzică live seara.', seats: 320, lineup: tonightAt('beraria', 'Petrecere') },
   },
   {
     id: 'the-fool', official: 'the-fool', name: 'The Fool Stand-up Comedy', category: 'show', lod: 1,
@@ -112,10 +123,7 @@ const CURATED = [
       letter: 'D',
       genre: 'Stand-up',
       description: 'Spectacole de stand-up comedy în fiecare seară.',
-      lineup: [
-        { start: 120, end: 180, artist: 'Open mic (demo)', genre: 'Stand-up' },
-        { start: 210, end: 270, artist: 'Show principal (demo)', genre: 'Stand-up' },
-      ],
+      lineup: tonightAt('thefool', 'Stand-up'),
     },
   },
   {
@@ -133,12 +141,12 @@ const CURATED = [
   {
     id: 'the-bus', official: 'the-bus', name: 'The Bus', category: 'music', lod: 1,
     details: { letter: 'T', genre: 'Hip-hop old-school', description: 'Music spot într-un autobuz transformat în DJ booth, lângă Roata Panoramică.',
-      lineup: [{ start: 120, end: 300, artist: 'Vinyl set (demo)', genre: 'Hip-hop' }] },
+      lineup: [{ start: 120, end: 300, artist: 'Vinyl set', genre: 'Hip-hop' }] },
   },
   {
     id: 'eclipse', official: 'eclipse-music', name: 'Eclipse Music Spot', category: 'music', lod: 1,
     details: { letter: 'R', genre: 'Afro house', description: 'Music spot în Food Corner, lângă cupolele roz.',
-      lineup: [{ start: 180, end: 360, artist: 'Eclipse Residents (demo)', genre: 'Afro house' }] },
+      lineup: [{ start: 180, end: 360, artist: 'Eclipse Residents', genre: 'Afro house' }] },
   },
   {
     id: 'space-theatre', official: 'space-theater', name: 'NIBIRU Space Theater', category: 'show', lod: 1,

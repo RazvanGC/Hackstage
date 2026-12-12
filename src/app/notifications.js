@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, CalendarClock, MessageCircle, Users } from 'lucide-react-native';
 import { useAppState } from '../state/AppState';
 import { colors, fonts, radius, space } from '../theme';
+import { closeScreen } from '../lib/nav';
 
 const ICONS = {
   concert_reminder: { Icon: CalendarClock, color: colors.blue },
@@ -12,10 +13,26 @@ const ICONS = {
   comment_reply: { Icon: MessageCircle, color: colors.pink },
 };
 
+// Unde duce o notificare: comentariile postării, story-ul locului sau locul pe hartă.
+function openNotification(item) {
+  const { postId, areaId } = item.data ?? {};
+  if (postId) return router.push({ pathname: '/comments/[id]', params: { id: postId } });
+  if (!areaId) return undefined;
+  if (item.type === 'crowd_alert') return router.dismissTo({ pathname: '/map', params: { area: areaId, at: String(Date.now()) } });
+  return router.push({ pathname: '/stage/[id]', params: { id: areaId } });
+}
+
 function NotifItem({ item }) {
   const { Icon, color } = ICONS[item.type] ?? { Icon: Bell, color: colors.pink };
+  const target = !!(item.data?.postId || item.data?.areaId);
   return (
-    <View style={[styles.item, !item.read && styles.itemUnread]}>
+    <Pressable
+      onPress={() => openNotification(item)}
+      disabled={!target}
+      accessibilityRole={target ? 'button' : undefined}
+      accessibilityLabel={`${item.title}. ${item.body}`}
+      style={({ pressed }) => [styles.item, !item.read && styles.itemUnread, pressed && { opacity: 0.7 }]}
+    >
       <View style={[styles.iconWrap, { backgroundColor: `${color}22` }]}>
         <Icon size={20} color={color} />
       </View>
@@ -25,7 +42,7 @@ function NotifItem({ item }) {
         <Text style={styles.time}>{item.time}</Text>
       </View>
       {!item.read && <View style={styles.dot} />}
-    </View>
+    </Pressable>
   );
 }
 
@@ -33,16 +50,18 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const { notifications, markAllNotificationsRead, unreadCount } = useAppState();
 
-  // Marchează toate ca citite la deschiderea ecranului.
+  // Necititele rămân evidențiate cât ești pe ecran; se marchează citite când pleci.
+  const leave = useRef(null);
   useEffect(() => {
-    if (unreadCount > 0) markAllNotificationsRead();
-  }, []);
+    leave.current = unreadCount > 0 ? markAllNotificationsRead : null;
+  }, [unreadCount, markAllNotificationsRead]);
+  useEffect(() => () => leave.current?.(), []);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
+        <Pressable onPress={() => closeScreen()} hitSlop={12} style={styles.backBtn}>
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.heading}>Notificări</Text>

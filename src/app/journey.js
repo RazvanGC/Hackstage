@@ -1,5 +1,4 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { routeToPlace } from '../components/PostCard';
@@ -11,6 +10,7 @@ import { useStepInfo } from '../components/journey/useStepInfo';
 import { useSwapSheet } from '../components/journey/useSwapSheet';
 import { useJourney } from '../journey/useJourney';
 import { colors, fonts, radius, space } from '../theme';
+import { closeScreen } from '../lib/nav';
 
 const GUTTER = 20;
 
@@ -25,7 +25,7 @@ export default function JourneyScreen() {
   // „Du-mă acolo”: the step stays in the plan, the map opens with the route to its place.
   const go = (step) => {
     journey.accept(step.id);
-    router.back();
+    closeScreen();
     routeToPlace(step.venueId);
   };
 
@@ -37,7 +37,7 @@ export default function JourneyScreen() {
       >
         <View style={styles.header}>
           <Text style={styles.title}>Seara ta</Text>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityLabel="Închide">
+          <Pressable onPress={() => closeScreen()} hitSlop={10} style={styles.close} accessibilityLabel="Închide">
             <X size={20} color={colors.text} />
           </Pressable>
         </View>

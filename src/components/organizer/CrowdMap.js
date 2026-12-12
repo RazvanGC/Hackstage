@@ -8,8 +8,10 @@ import { colors, fonts } from '../../theme';
 import { levelColor, pct } from './ui';
 
 // react-native-svg pe web traduce onPress în proprietăți "responder" pe care React 19 nu le
-// recunoaște pe elemente SVG (erori în consolă, tap-ul nu ajunge). Pe web folosim onClick.
-const press = (fn) => (Platform.OS === 'web' ? { onClick: fn, style: { cursor: 'pointer' } } : { onPress: fn });
+// recunoaște pe elemente SVG (erori în consolă, tap-ul nu ajunge). Pe web folosim onClick;
+// onPress: null e necesar, altfel react-native-svg suprascrie onClick cu onPress (undefined).
+const press = (fn) =>
+  Platform.OS === 'web' ? { onClick: fn, onPress: null, style: { cursor: 'pointer' } } : { onPress: fn };
 
 const VIEW = { x: 0, y: 0, width: 390, height: 500 };
 const SCALE = 0.65; // venue circles smaller than the geofence, so they don't hide each other

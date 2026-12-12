@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -10,9 +10,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authErrorMessage, signIn, useAuth } from '../context/AuthContext';
+import { TEST_PASSWORD, TEST_USERS } from '../services/localAccounts';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Login() {
@@ -22,18 +23,30 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
-  const { demoAvailable, enterGuest } = useAuth();
+  const { demoAvailable, enterGuest, localAuth } = useAuth();
+  // Doar în development: /login?demo=1 intră direct în modul demo (testare pe simulator prin deep link).
+  const { demo } = useLocalSearchParams();
+  useEffect(() => {
+    if (__DEV__ && demoAvailable && demo === '1') enterGuest();
+  }, [demo, demoAvailable, enterGuest]);
 
 
-  async function handleLogin() {
-    if (!email.trim() || !password) {
+  // Un cont de test (fără server): completează câmpurile și intră direct.
+  function enterAs(account) {
+    setEmail(account.email);
+    setPassword(TEST_PASSWORD);
+    handleLogin(account.email, TEST_PASSWORD);
+  }
+
+  async function handleLogin(address = email, secret = password) {
+    if (!address.trim() || !secret) {
       setError('Completează emailul și parola.');
       return;
     }
     setError('');
     setLoading(true);
     try {
-      await signIn(email.trim(), password);
+      await signIn(address.trim(), secret);
       // AuthGuard din _layout.js redirecționează automat spre /
     } catch (e) {
       setError(authErrorMessage(e));
@@ -90,7 +103,7 @@ export default function Login() {
 
           <Pressable
             style={[styles.btn, loading && styles.btnDisabled]}
-            onPress={handleLogin}
+            onPress={() => handleLogin()}
             disabled={loading}
           >
             {loading ? (
@@ -100,6 +113,32 @@ export default function Login() {
             )}
           </Pressable>
         </View>
+        {/* Fără Supabase: conturile sunt pe dispozitiv; utilizatorii de test intră dintr-o apăsare. */}
+        {localAuth && (
+          <View style={styles.tests}>
+            <Text style={styles.testsTitle}>Conturi de test</Text>
+            <Text style={styles.testsNote}>
+              Serverul nu e configurat pe acest dispozitiv, așa că toate conturile se păstrează doar aici. Parola
+              conturilor de test: {TEST_PASSWORD}
+            </Text>
+            {TEST_USERS.map((account) => (
+              <Pressable
+                key={account.id}
+                onPress={() => enterAs(account)}
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityLabel={`Intră ca ${account.name}`}
+                style={({ pressed }) => [styles.test, pressed && { opacity: 0.7 }]}
+              >
+                <View style={styles.testText}>
+                  <Text style={styles.testName} numberOfLines={1}>{account.name}</Text>
+                  <Text style={styles.testAbout} numberOfLines={2}>{account.about}</Text>
+                </View>
+                <Text style={styles.testGo}>Intră</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {/* Local demo: development / no Supabase config only (see AuthContext DEMO_AVAILABLE). */}
         {demoAvailable && (
           <Pressable style={styles.switchRow} onPress={enterGuest} accessibilityRole="button">
@@ -146,7 +185,27 @@ const styles = StyleSheet.create({
     alignItems: 'center', marginTop: space.sm,
   },
   btnDisabled: { opacity: 0.6 },
-  btnText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onAccent },
+  btnText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onAccent, userSelect: 'none' },
+
+  tests: { marginTop: space.xxl, gap: space.sm },
+  testsTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  testsNote: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.textMuted, marginBottom: space.xs },
+  test: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 56,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  testText: { flex: 1 },
+  testName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
+  testAbout: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: colors.textMuted, marginTop: 2 },
+  testGo: { fontFamily: fonts.bold, fontSize: 14, color: colors.pink, userSelect: 'none' },
 
   switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: space.xxl },
   switchText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },

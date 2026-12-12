@@ -8,6 +8,8 @@ export const interests = {
   screen: 'Filme și meciuri',
   food: 'Gustări și shopping',
   family: 'În familie',
+  night: 'Petreceri și afterparty',
+  chill: 'Relaxare',
 };
 
 /** @type {Array<[string, string, Array<[string,string,string,boolean?]>]>} */
@@ -96,6 +98,28 @@ const groups = [
       ['food', 'Pauză de gustări', 'Alege burgeri, seafood sau gelato.'],
       ['pizza', 'Pizza Show', 'Urmărește spectacolul preparării unei pizza.', true],
       ['fashion', 'Fashion District', 'Descoperă magazinele și brandurile de lifestyle.'],
+    ],
+  ],
+  [
+    'night',
+    'promenada',
+    [
+      ['afterparty', 'Afterparty pe Center Stage', 'Rămâi la dans după ultimul concert.', true],
+      ['openair', 'DJ set pe Promenadă', 'Dansează în aer liber, printre lumini.', true],
+    ],
+  ],
+  [
+    'night',
+    'beraria',
+    [['beergarden', 'Seară la Berărie', 'Muzică live și bere rece în grădina cu 1.000 de locuri.']],
+  ],
+  [
+    'chill',
+    'promenada',
+    [
+      ['stroll', 'Plimbare pe Promenadă', 'Ia-o la pas printre lumini, terase și magazine.'],
+      ['lawn', 'Pauză pe peluze', 'Întinde-te pe iarbă între două concerte.'],
+      ['gelato', 'Gelato și cafea', 'O pauză dulce, departe de aglomerație.'],
     ],
   ],
   ['family', 'hype', [['play', 'Hype Play', 'Explorează spațiul de joacă interactiv.']]],

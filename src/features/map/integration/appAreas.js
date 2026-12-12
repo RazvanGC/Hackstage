@@ -6,7 +6,8 @@ import { zoneById } from '../data/zones';
 
 const AREA_TO_MAP = {
   // zone / locații
-  promenada: { type: 'zone', id: 'z-prom-n' },
+  // Promenada = scena ei (NIBIRU Central Stage): acolo sunt concertele și story-urile
+  promenada: { type: 'poi', id: 'central-stage' },
   beraria: { type: 'poi', id: 'berarie' },
   arena: { type: 'poi', id: 'arena' },
   parc: { type: 'poi', id: 'amusement-park' },

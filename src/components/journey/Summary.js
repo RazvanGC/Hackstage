@@ -8,9 +8,9 @@ export default function Summary({ summary, style = undefined }) {
   const schedule = useSchedule();
   const music = summary.music.map((id) => schedule.find((a) => a.id === id)?.title).filter(Boolean);
   const stats = [
-    [summary.done, 'pași'],
+    [summary.done, summary.done === 1 ? 'pas' : 'pași'],
     [`${summary.discovered}/${summary.places}`, 'locuri'],
-    [music.length, 'concerte'],
+    [music.length, music.length === 1 ? 'concert' : 'concerte'],
   ];
 
   return (

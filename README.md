@@ -1,15 +1,119 @@
-# Hackstage
+# Hackstage — NIBIRU Heatmap
 
-Aplicație Expo (SDK 58) pentru NIBIRU: feed-ul de acasă și **Live Map** (hartă 3D/2D cu heatmap,
-cozi, toalete, prieteni, rutare și simulator temporal).
+Aplicația de buzunar pentru o seară la **NIBIRU** (Costinești): vezi **live** cum e atmosfera la
+fiecare scenă, bar și restaurant, afli **cât de aglomerat** e acum și cum va fi peste 30–60 de
+minute, îți faci **planul serii** și ajungi acolo pe **harta 3D** a locului, cu traseu pe alei.
+
+Făcută cu Expo (SDK 58) pentru iOS, Android și web. Tot ce vezi merge și **fără internet sau
+cont**: modul demo rulează pe o seară hardcodată — joi, 1 iulie 2027, ora 22:15, cu Irina Rimes
+pe Center Stage.
+
+## Ce poate să facă
+
+### Acasă — ce se întâmplă acum
+
+- **Story-uri pe locuri, nu pe oameni.** Scenele și atracțiile mari au fiecare propriul story,
+  în care postează cei care sunt acolo. Deschizi „Berăria” și vezi cum e atmosfera chiar acum,
+  apoi hotărăști dacă mergi. Camerele oficiale NIBIRU apar cu eticheta **LIVE**, iar între două
+  locuri ecranul se întoarce ca un cub.
+- **Seara ta.** Apeși „Am ajuns” și primești un plan pas cu pas, făcut pe gusturile tale, vârsta
+  ta (fără alcool sub 18 ani), biletele pe care le ai și aglomerația prognozată. Fiecare pas are
+  „Du-mă acolo” (traseu pe hartă) și „Schimbă”. Dacă întârzii, planul se reface singur.
+- **Ce se întâmplă acum.** Feedul barurilor mici, al cafenelelor, magazinelor și locurilor de
+  mâncare în care s-a strâns lumea: un card pe loc, cu pozele comunității prin care dai swipe.
+  Locurile sunt ordonate după cât de apreciate sunt și câtă lume e acolo; pozele, după cât de
+  proaspete sunt, câte like-uri au și câți au spus „Vreau să merg”.
+- **Pentru tine.** Locuri recomandate, cu procent de potrivire, ocuparea de acum și cea de peste
+  30 de minute.
+- **Itinerarii de la alți vizitatori.** Te uiți peste serile făcute de alții, le dai like sau
+  dislike, iar cele mai apreciate urcă primele. Votul tău schimbă și **ratingul locurilor** din
+  itinerar (restaurant, scenă, atracție). Apeși pe o oprire și primești traseul până la ea.
+- **Idei între concerte.** Activități din parc și de pe Promenadă, amestecate cu idei „de
+  moment”: scena unde **urmează** un concert, locul în care **se strânge lumea** și un restaurant
+  cu **coadă scurtă**. „Vreau să merg” pune ideea în plan și pornește traseul.
+- **Concerte și festivaluri.** Programul sezonului 2027: Center Stage, Berăria, Arena (GALAXIA,
+  NEBULA X, K-POP DAYS, STARDUST, ROCKDAYS, RETROGRADE). Biletele se cumpără pe nibiru.net.
+- **Mâncare și băuturi.** Fiecare loc cu minutele de stat la coadă, minutele de mers și rating.
+- **Postezi și tu.** Butonul **+** publică o poză sau un clip și îl leagă de locul în care ești;
+  pe fiecare postare poți da like, comenta și distribui.
+- **Căutare și notificări.** Cauți artiști, locuri, mâncare și evenimente; primești anunțuri când
+  începe un concert salvat sau când o zonă se aglomerează.
+
+### Hartă — Live Map
+
+- **Harta oficială NIBIRU**, în 3D sau 2D: 207 locuri, 29 de zone, toate clădirile și aleile.
+- **Heatmap de aglomerație**, cozi la mâncare și la toalete, filtre (mâncare, toalete, muzică,
+  prieteni) și căutare.
+- **Traseu pe alei** până la orice loc, cu distanța, minutele de mers și avertizare când treci
+  printr-o zonă foarte aglomerată.
+- **Prieteni pe hartă** (doar cei care își partajează locația) și **Smart Meet**: aplicația
+  alege punctul de întâlnire cel mai bun pentru doi sau mai mulți prieteni și îl mută dacă se
+  aglomerează.
+- **Întreabă harta:** „Unde mănânc repede?”, „Care e cea mai liberă toaletă?”, „Unde e Andrei?”.
+- **Story-urile cele mai apreciate** ale fiecărui loc și câți oameni au spus „Merg acolo”.
+- **Transport:** trenuri și autobuze, cu amintire când trebuie să pleci spre gară.
+- **Simulator de timp:** derulezi seara de la 18:00 la 02:00 și vezi cum se mută lumea.
+
+### Zone — cât de plin e
+
+Ocuparea fiecărei zone **acum, peste 30 și peste 60 de minute**, cu sortare și filtre, plus cardul
+**„Când să mergi”**: ora cu cea mai puțină lume pentru concertele și activitățile tale.
+
+### Cont — profilul tău
+
+Genuri muzicale (Pop, Petrecere, Dance, Electronic, Hip-hop, R&B, Rock, Alternativ, Latino,
+K-pop, Retro '90, Stand-up), interese în afara muzicii (adrenalină, sport, gaming, artă, comedie,
+filme, gustări, familie, petreceri, relaxare), artiști favoriți, concerte salvate, activități în
+plan și istoricul festivalurilor la care ai fost. De aici pornesc recomandările din toată
+aplicația.
+
+### Panoul organizatorului (web)
+
+Harta de aglomerație a întregului loc, alerte când o zonă se umple, starea biletelor (un concert
+marcat „sold out” dispare din planurile vizitatorilor), mesaje către o zonă și lista de incidente.
+
+### Prognoza de aglomerație
+
+Modele antrenate (XGBoost și regresie liniară) estimează ocuparea fiecărui loc la 30 și la 60 de
+minute. Modelele sunt antrenate pe date simulate; detaliile sunt mai jos, în secțiunile tehnice.
+
+## Cum o încerci
 
 ```bash
 npm install
 npx expo start      # i = iOS, a = Android, w = web
-npm run check:map   # verifică datele hărții
 ```
 
-Documentația hărții: [docs/MAP_ARCHITECTURE.md](docs/MAP_ARCHITECTURE.md).
+- **Mod demo:** pe ecranul de intrare apeși „Continuă în modul demo local”. Primești un profil
+  completat și toată seara de 1 iulie 2027.
+- **Fără Supabase** (fără `.env.local`): ecranul de intrare arată și patru conturi de test, cu o
+  apăsare — vizitator nou, vizitator cu profil, minor și organizator.
+- **Cu Supabase:** pui `EXPO_PUBLIC_SUPABASE_URL` și `EXPO_PUBLIC_SUPABASE_KEY` în `.env.local`
+  și îți faci cont. Unde baza de date nu are încă date (postări, măsurători), aplicația arată
+  conținutul demo, ca să nu rămână niciun ecran gol.
+
+## Ce e real și ce e demo
+
+| Real | Demo (hardcodat) |
+| --- | --- |
+| Harta oficială NIBIRU: locuri, zone, clădiri, alei | Aglomerația, cozile și pozițiile prietenilor (simulate) |
+| Traseele și timpii de mers | Postările, story-urile, itinerariile și voturile lor |
+| Conturile și profilul (Supabase sau pe telefon) | Orele concertelor din seara demo |
+| Artiștii anunțați pentru 2027 și cei din sezonul 2026 | Datele concertelor neanunțate încă, prețurile |
+
+## Pentru dezvoltatori
+
+```bash
+npm run check:map             # verifică datele hărții
+npx expo lint                 # lint
+node --test tests/*.test.mjs  # teste
+```
+
+- Harta: [docs/MAP_ARCHITECTURE.md](docs/MAP_ARCHITECTURE.md) (ce face fiecare fișier) și
+  [docs/ai/MAP_NOTES_FOR_AI.md](docs/ai/MAP_NOTES_FOR_AI.md).
+- Starea proiectului pe scurt: [rezumat.md](rezumat.md); predarea între colegi:
+  [docs/HANDOFF.md](docs/HANDOFF.md).
+- Secțiunile de mai jos (în engleză) descriu prognoza de aglomerație și configurarea Supabase.
 
 ## Expo and crowd forecasting
 
@@ -29,7 +133,7 @@ In Zones open **Pentru tine** to edit interests, open **Filtre** to choose a
 sort order, and tap a location for details. Preference changes use the existing
 profile store. The quieter-spots preference is stored in its interests array.
 
-The map screen is still a placeholder. Missing crowd data is not zero crowd.
+Missing crowd data is not zero crowd (the demo fills the gaps with the simulated evening).
 Forecasts are estimates, not safety assessments, and the models were trained
 on simulated data. Expo's development server is needed to load or reload the
 bundle in Expo Go. Physical-device operation has not been verified.

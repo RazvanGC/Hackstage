@@ -31,24 +31,36 @@ export function StepMeta({ step }) {
   );
 }
 
+// Un dublu-tap pe „Sari” nu trebuie să sară și pasul următor: butonul lui apare în același
+// loc imediat după. Comun tuturor pașilor, de aceea e la nivel de modul.
+let lastSkipAt = 0;
+
 // Du-mă acolo · Schimbă · Sari
-export default function StepActions({ onGo, onSwap, onSkip }) {
+// compact: în lista traseului e loc puțin, „Schimbă” rămâne doar pictogramă (altfel
+// „Du-mă acolo” se rupe pe două-trei rânduri).
+export default function StepActions({ onGo, onSwap, onSkip, compact = false }) {
+  const skip = () => {
+    const now = Date.now();
+    if (now - lastSkipAt < 700) return;
+    lastSkipAt = now;
+    onSkip();
+  };
   return (
     <View style={styles.row}>
       <Pressable onPress={onGo} style={({ pressed }) => [styles.go, pressed && styles.pressed]}>
         <Navigation size={16} color={colors.onAccent} strokeWidth={2.5} />
-        <Text style={styles.goText}>Du-mă acolo</Text>
+        <Text style={styles.goText} numberOfLines={1}>Du-mă acolo</Text>
       </Pressable>
       <Pressable
         onPress={onSwap}
-        style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+        style={({ pressed }) => [compact ? styles.icon : styles.secondary, pressed && styles.pressed]}
         accessibilityLabel="Schimbă"
       >
         <Shuffle size={16} color={colors.text} strokeWidth={2.2} />
-        <Text style={styles.secondaryText}>Schimbă</Text>
+        {!compact && <Text style={styles.secondaryText}>Schimbă</Text>}
       </Pressable>
       <Pressable
-        onPress={onSkip}
+        onPress={skip}
         style={({ pressed }) => [styles.icon, pressed && styles.pressed]}
         accessibilityLabel="Sari"
       >

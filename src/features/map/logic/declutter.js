@@ -2,8 +2,11 @@
 //
 // Rulează pe JS doar când camera se oprește (nu la fiecare cadru): proiectăm fiecare
 // element cu aceeași matematică a camerei, apoi îl așezăm "lacom", în ordinea
-// priorității. Dacă se suprapune cu ceva deja așezat sau cade sub interfață, întâi
-// își pierde eticheta, apoi e ascuns. Selecția, destinația, scenele, tu și prietenii se arată mereu.
+// priorității. Dacă se suprapune cu ceva deja așezat sau cade sub interfață, un loc își pierde
+// întâi eticheta, apoi pastila cu timpul de așteptare, și e ascuns doar când nici iconița nu mai
+// are loc. Potrivirile filtrului activ sunt mai încăpățânate: iconița lor cedează doar în fața
+// altei iconițe (nu a unei etichete), ca să vezi toate rezultatele filtrului.
+// Selecția, destinația, scenele, tu și prietenii se arată mereu.
 // Dimensiunile (px) corespund cu engine/markers.js MARKER_SIZE.
 import { project } from '../engine/camera';
 
@@ -35,6 +38,8 @@ const iconBox = (x, y, b, centered = false) =>
     : { x0: x - b.w / 2, x1: x + b.w / 2, y0: y - b.h, y1: y + 2 };
 
 const overlaps = (a, b) => !(a.x1 + PAD < b.x0 || a.x0 - PAD > b.x1 || a.y1 + PAD < b.y0 || a.y0 - PAD > b.y1);
+// fără spațiu de siguranță: între piesele aceluiași marker (eticheta stă lipită sub pastila lui)
+const touches = (a, b) => !(a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1);
 const inside = (a, r) => a.x0 >= r.x0 && a.x1 <= r.x1 && a.y0 >= r.y0 && a.y1 <= r.y1;
 
 // cam: { cx, cy, zoom, rot, tilt, w, h }; safe: dreptunghiul liber de UI; scale: scara markerelor.
@@ -47,7 +52,12 @@ export function declutter(scene, cam, safe, scale = 1) {
     const label = opts.label ? labelBox(p.x, p.y, opts.label, opts.labelTop) : null;
     // poziție de rezervă pentru etichetă: în dreapta iconiței (folosită de prieteni)
     const alt = label && opts.labelRight != null ? sideBox(p.x, p.y, opts.label, opts.labelRight * scale) : null;
-    items.push({ kind, ref, prio, icon: iconBox(p.x, p.y, scaled(box), opts.centered), label, alt, must: !!opts.must, extra: opts.extra ? opts.extra(p) : null });
+    items.push({
+      kind, ref, prio, icon: iconBox(p.x, p.y, scaled(box), opts.centered), label, alt, must: !!opts.must,
+      extra: opts.extra ? opts.extra(p) : null,
+      // eticheta fără pastilă deasupra ei (când pastila nu are loc)
+      bare: opts.label && opts.extra ? labelBox(p.x, p.y, opts.label, 6) : null,
+    });
   };
 
   if (scene.me) push('me', null, scene.me.x, scene.me.y, BOX.me, 900, { centered: true, must: true });
@@ -84,35 +94,58 @@ export function declutter(scene, cam, safe, scale = 1) {
   });
 
   items.sort((a, b) => b.prio - a.prio);
-  const placed = [];
+  const placed = []; // { x0, x1, y0, y1, icon?: true, me?: true }
   const hidden = new Set();
   const noLabel = new Set();
+  const noWait = new Set();
   const sideLabel = new Set();
+  const free = (box, against = placed) => inside(box, safe) && against.every((p) => !overlaps(box, p));
   items.forEach((it) => {
-    const boxes = it.extra ? [it.icon, it.extra] : [it.icon];
-    // potrivirile filtrului activ (prio ≥ 700) pot sta lângă "Tu" — punctul albastru e desenat deasupra
-    const blockers = it.kind === 'marker' && it.prio >= 700 ? placed.filter((p) => !p.me) : placed;
-    const ok = boxes.every((b) => inside(b, safe) && blockers.every((p) => !overlaps(b, p)));
-    if (!ok && !it.must) {
-      hidden.add(it.ref ?? it);
+    const marker = it.kind === 'marker';
+    if (!marker) {
+      // prieteni, petreceri, etichete de zonă, tu: totul sau nimic
+      const boxes = it.extra ? [it.icon, it.extra] : [it.icon];
+      if (!boxes.every((b) => free(b)) && !it.must) {
+        hidden.add(it.ref ?? it);
+        return;
+      }
+      const labelOk = it.label && free(it.label);
+      const altOk = it.label && !labelOk && it.alt && free(it.alt);
+      placed.push(...boxes.map((b) => ({ ...b, icon: true, me: it.kind === 'me' })));
+      if (it.label) {
+        if (labelOk) placed.push(it.label);
+        else if (altOk) {
+          placed.push(it.alt);
+          sideLabel.add(it.ref);
+        } else noLabel.add(it.ref);
+      }
       return;
     }
-    // eticheta se verifică față de ce era deja așezat (nu față de propria iconiță, aflată chiar deasupra ei)
-    const labelOk = it.label && inside(it.label, safe) && placed.every((p) => !overlaps(it.label, p)) && !boxes.slice(1).some((b) => overlaps(it.label, b));
-    const altOk = it.label && !labelOk && it.alt && inside(it.alt, safe) && placed.every((p) => !overlaps(it.alt, p));
-    placed.push(...(it.kind === 'me' ? boxes.map((b) => ({ ...b, me: true })) : boxes));
+    // potrivirile filtrului activ (prio ≥ 700) cedează doar în fața altei iconițe și pot sta lângă
+    // „Tu” — punctul albastru e desenat deasupra
+    const match = it.prio >= 700;
+    const iconOk = free(it.icon, match ? placed.filter((p) => p.icon && !p.me) : placed);
+    if (!iconOk && !it.must) {
+      hidden.add(it.ref);
+      return;
+    }
+    const waitOk = !!it.extra && free(it.extra, match ? placed.filter((p) => !p.me) : placed);
+    if (it.extra && !waitOk) noWait.add(it.ref);
+    // eticheta: sub pastilă dacă pastila a rămas, altfel direct sub iconiță; se verifică față de ce
+    // era deja așezat (propria iconiță și pastilă stau chiar deasupra ei)
+    const label = it.extra && !waitOk ? it.bare : it.label;
+    const labelOk = !!label && free(label) && !(waitOk && touches(label, it.extra));
+    placed.push({ ...it.icon, icon: true });
+    if (waitOk) placed.push(it.extra);
     if (it.label) {
-      if (labelOk) placed.push(it.label);
-      else if (altOk) {
-        placed.push(it.alt);
-        sideLabel.add(it.ref);
-      } else noLabel.add(it.ref);
+      if (labelOk) placed.push(label);
+      else noLabel.add(it.ref);
     }
   });
 
   const markers = scene.markers
     .filter((m) => !hidden.has(m))
-    .map((m) => (noLabel.has(m) ? { ...m, showLabel: false } : m));
+    .map((m) => (noLabel.has(m) || noWait.has(m) ? { ...m, showLabel: m.showLabel && !noLabel.has(m), wait: noWait.has(m) ? null : m.wait } : m));
   return {
     ...scene,
     markers,

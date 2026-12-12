@@ -6,7 +6,7 @@
 // apropiată arie (atunci story-urile sunt „din apropiere”).
 import { useMemo } from 'react';
 import { useAppState } from '../../../state/AppState';
-import { useAreas, useStoryPosts } from '../../../data/hooks';
+import { useAreas, useFood, useStoryPosts } from '../../../data/hooks';
 import { poiById } from '../data/pois';
 import { zoneById } from '../data/zones';
 import { selectionForArea } from './appAreas';
@@ -39,8 +39,12 @@ export function areaForPoi(poi, areas) {
 // Cele mai apreciate story-uri (live-urile primele, apoi după like-uri), maxim `limit`.
 export function useTopStories(poi, limit = 6) {
   const areas = useAreas();
+  const food = useFood(); // postările pot fi etichetate și cu un loc de mâncare (KFC, Trevi…)
   const { liked } = useAppState();
-  const match = useMemo(() => areaForPoi(poi, areas ?? []), [poi, areas]);
+  const match = useMemo(() => {
+    const own = (food ?? []).find((f) => selectionForArea(f.id)?.id === poi?.id);
+    return own ? { area: own, exact: true } : areaForPoi(poi, areas ?? []);
+  }, [poi, areas, food]);
   const posts = useStoryPosts(match?.area.id ?? '__none__');
   const top = useMemo(
     () =>

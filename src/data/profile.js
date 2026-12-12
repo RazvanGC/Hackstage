@@ -9,7 +9,14 @@ export const editions = [
   'Summer Well 2026',
   'Jazz in the Park 2025',
 ];
-export const genres = [...new Set(CONCERTS.map((event) => event.genre))];
+// Genurile din profil: lista fixă (în ordinea asta), plus orice gen nou apărut în program.
+// „Electronic” și „Stand-up” sunt aceleași cuvinte ca în programul serii (src/data/schedule.js).
+export const genres = [
+  ...new Set([
+    'Pop', 'Petrecere', 'Dance', 'Electronic', 'Hip-hop', 'R&B', 'Rock', 'Alternativ', 'Latino', 'K-pop', "Retro '90", 'Stand-up',
+    ...CONCERTS.map((event) => event.genre),
+  ]),
+];
 
 export function toggle(values, id) {
   return values.includes(id) ? values.filter((value) => value !== id) : [...values, id];

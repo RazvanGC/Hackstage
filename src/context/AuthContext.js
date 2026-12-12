@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { localSession, localSignIn, localSignOut, localSignUp, onLocalAuthChange } from '../services/localAccounts';
 
 // Auth through Supabase. `user` keeps the shape the screens already use:
 //   undefined = still loading · null = signed out
@@ -30,12 +31,28 @@ const toUser = (session) => {
 export const DEMO_AVAILABLE = !supabase || __DEV__ || process.env.EXPO_PUBLIC_DEMO_MODE === '1';
 const DEMO_USER = { uid: 'demo', id: 'demo', email: 'demo@local', displayName: 'Demo', user_metadata: {}, role: null, demo: true };
 
+// Without Supabase (.env.local missing) accounts live on the phone: register and login work,
+// with a few ready-made test users (services/localAccounts.js). Nothing is synced.
+export const LOCAL_AUTH = !supabase;
+
 export function AuthProvider({ children }) {
-  const [account, setAccount] = useState(/** @type {ReturnType<typeof toUser> | undefined} */ (supabase ? undefined : null));
+  const [account, setAccount] = useState(/** @type {ReturnType<typeof toUser> | undefined} */ (undefined));
   const [guestMode, setGuestMode] = useState(false);
 
   useEffect(() => {
-    if (!supabase) return undefined;
+    if (!supabase) {
+      // Local accounts: the stored session first, then every login / logout.
+      let live = true;
+      const off = onLocalAuthChange((next) => {
+        setAccount(next);
+        if (next) setGuestMode(false);
+      });
+      localSession().then((next) => live && setAccount((current) => current ?? next));
+      return () => {
+        live = false;
+        off();
+      };
+    }
     // INITIAL_SESSION restores the stored session through the same stream as logout.
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const next = toUser(session);
@@ -48,10 +65,14 @@ export function AuthProvider({ children }) {
   const user = guestMode && DEMO_AVAILABLE && !account ? DEMO_USER : account;
   const value = {
     user,
-    guest: !!user?.demo, // the local demo user (not "signed out")
+    guest: !!user?.demo, // nothing synced: the local demo user or a local account (not "signed out")
     demoAvailable: DEMO_AVAILABLE,
+    localAuth: LOCAL_AUTH,
     enterGuest: () => DEMO_AVAILABLE && setGuestMode(true),
-    exitGuest: () => setGuestMode(false),
+    exitGuest: () => {
+      setGuestMode(false);
+      if (LOCAL_AUTH) localSignOut().catch(() => {});
+    },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -68,21 +89,24 @@ const fail = (error) => {
 };
 
 export async function signIn(email, password) {
-  if (!supabase) fail({ code: 'missing_config' });
+  if (!supabase) return void (await localSignIn(email, password));
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) fail(error);
 }
 
 // Returns { needsConfirmation } when the project requires email confirmation.
 export async function signUp(email, password, name) {
-  if (!supabase) fail({ code: 'missing_config' });
+  if (!supabase) {
+    await localSignUp(email, password, name);
+    return { needsConfirmation: false };
+  }
   const { data, error } = await supabase.auth.signUp({ email, password, options: { data: name ? { name, display_name: name } : {} } });
   if (error) fail(error);
   return { needsConfirmation: !data.session };
 }
 
 export async function signOut() {
-  if (!supabase) fail({ code: 'missing_config' });
+  if (!supabase) return void (await localSignOut());
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) fail(error);
 }
@@ -92,7 +116,10 @@ export function authErrorMessage(e) {
   const code = e?.code ?? '';
   if (code === 'missing_config') return 'Conexiunea la Supabase nu este configurată.';
   const msg = (e?.message ?? '').toLowerCase();
-  if (code === 'invalid_credentials' || msg.includes('invalid login')) return 'Email sau parolă incorectă.';
+  if (code === 'invalid_credentials' || msg.includes('invalid login'))
+    return LOCAL_AUTH
+      ? 'Email sau parolă incorectă. Fără server, conturile sunt doar pe acest dispozitiv: creează unul sau alege un cont de test.'
+      : 'Email sau parolă incorectă.';
   if (code === 'email_not_confirmed') return 'Confirmă-ți emailul (verifică inbox-ul), apoi intră în cont.';
   if (code === 'user_already_exists' || code === 'email_exists' || msg.includes('already registered'))
     return 'Există deja un cont cu acest email.';

@@ -62,7 +62,7 @@ export function scheduleEvents(events, times, now) {
       timed,
       live,
       ended: timed && end <= now,
-      when: !timed ? 'Ora neconfirmată' : live ? 'Acum' : localTime(start, true),
+      when: !timed ? event.when || 'Ora neconfirmată' : live ? 'Acum' : localTime(start, true),
     };
   });
 }

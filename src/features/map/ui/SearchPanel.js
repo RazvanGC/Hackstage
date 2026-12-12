@@ -157,7 +157,11 @@ export default function SearchPanel({ top, snapshot, onClose, onPick, getActions
           results.length ? (
             results.map((r) => <ResultRow key={`${r.type}-${r.id}`} item={r} snapshot={snapshot} onPress={() => onPick(r)} />)
           ) : (
-            !getActions && <Text style={styles.empty}>Niciun rezultat pentru „{q}”.</Text>
+            <Text style={styles.empty}>
+              {getActions
+                ? `Niciun loc sau prieten pentru „${q}”. Poți întreba harta, mai sus.`
+                : `Niciun rezultat pentru „${q}”.`}
+            </Text>
           )
         ) : (
           <View>
