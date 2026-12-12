@@ -224,7 +224,7 @@ export default function StageStories() {
           </Pressable>
           {place && (
             <Pressable
-              onPress={() => router.dismissTo({ pathname: '/map', params: { area: place.id } })}
+              onPress={() => router.dismissTo({ pathname: '/map', params: { area: place.id, go: '1', at: String(Date.now()) } })}
               style={({ pressed }) => [styles.go, pressed && { opacity: 0.85 }]}
               accessibilityLabel={`Arată ${place.name} pe hartă`}
             >

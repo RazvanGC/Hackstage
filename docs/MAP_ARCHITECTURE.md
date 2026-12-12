@@ -302,3 +302,14 @@ aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
 - prenumele apare într-o pastilă de la zoom mediu, la selecție sau cu filtrul „Prieteni”; dacă sub pin nu e loc, pastila trece în dreapta capului (`nameSide: 'right'`);
 - la declutter prietenii nu se ascund niciodată (prioritate 850, `must`); ei ascund POI-urile de sub ei, nu invers;
 - se desenează deasupra POI-urilor și petrecerilor; filtrul „Prieteni” încadrează camera pe tine și pe prietenii care partajează.
+
+## Story-uri pe hartă + anticipare din „go there”
+
+| Fișier | Rol |
+| --- | --- |
+| `integration/placeStories.js` | Leagă un POI de „aria” aplicației: potrivire exactă (`appAreas.js`), aceeași zonă sau cea mai apropiată arie (sub ~85 m, afișată ca „din apropiere”). `useTopStories(poi)` întoarce cele mai apreciate story-uri: live-urile primele, apoi după like-uri. |
+| `integration/goingIntents.js` | Intenții „go there”. `recordGoThere()` se apelează la „Traseu”, „Pornește navigarea” și la butonul de mers din story-uri/preview-uri (`/map?area=…&go=1`, care deschide direct traseul). `useGoingCounts()` combină Supabase (view-ul `poi_going_now`), intenția ta locală și, fără backend, vizitatori simulați (marcați „estimare”). `forecastArrivals()` estimează cum va arăta locul peste ~8 min: ocuparea zonei și coada. |
+| `ui/details/PlaceSocial.js` | `ArrivalsForecast`: cardul din foaia locului, cu propunere de alternativă când locul se aglomerează. `TopStories`: rândul de story-uri; tap deschide viewer-ul `/stage/[id]`. |
+| `supabase/migrations/20261214000000_go_intents.sql` | Tabela `go_intents` (RLS: fiecare își inserează și își citește doar intențiile proprii) + view-ul agregat `poi_going_now`: persoane distincte, după ultima destinație din ultimele 25 de minute. |
+
+**Calibrare:** `PEOPLE_PER_INTENT = 6` (un utilizator al aplicației ≈ 6 participanți), iar jumătate din cei care vin ajung la coadă. Se ajustează când există date reale din `location_pings`.

@@ -12,6 +12,8 @@ import {
   AttractionSection, FeedbackSection, LineupSection, RestroomSection, ReviewsSection, ServiceSection, VenueSection,
 } from './sections';
 import { BusSection, TrainSection } from './TransportDetails';
+import { ArrivalsForecast, TopStories } from './PlaceSocial';
+import { forecastArrivals } from '../../integration/goingIntents';
 
 const STATUS = {
   open: { label: 'Deschis', color: '#3DDC97' },
@@ -45,7 +47,7 @@ export function PoiHeader({ poi, state, onClose }) {
   );
 }
 
-export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSelect, onRemind }) {
+export function PoiDetails({ poi, snapshot, going, onRoute, onCenter, onFeedback, onSelect, onRemind }) {
   const state = snapshot.pois[poi.id];
   const zoneState = snapshot.zones[poi.zoneId];
   const distance = dist(snapshot.me, poi);
@@ -58,6 +60,9 @@ export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSel
   const isFun = ['attraction', 'gaming', 'sport'].includes(poi.category);
   const hasLineup = !!poi.details?.lineup;
   const alternative = isVenue && state.queue && state.queue.wait > 8 ? nearbyAlternative(snapshot, poi) : null;
+  // anticipare: cei care au apăsat „Mergi” spre acest loc (integration/goingIntents.js)
+  const arrivals = forecastArrivals(poi, snapshot, going);
+  const arrivalsAlt = arrivals?.rising && isVenue ? alternative ?? nearbyAlternative(snapshot, poi) : null;
 
   return (
     <View>
@@ -92,10 +97,14 @@ export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSel
         </Row>
       )}
 
+      <ArrivalsForecast forecast={arrivals} alternative={arrivalsAlt} onAlternative={(a) => onSelect({ type: 'poi', id: a.poi.id })} />
+
       <Row style={styles.actions}>
         <PrimaryButton label="Traseu" flex icon={<RouteIcon size={18} color={colors.onAccent} />} onPress={() => onRoute(poi)} />
         <PrimaryButton label="Centrează" tone="ghost" icon={<Crosshair size={17} color={colors.text} />} onPress={() => onCenter(poi)} />
       </Row>
+
+      {!poi.virtual && <TopStories poi={poi} />}
 
       {hasLineup && <LineupSection poi={poi} state={state} zoneState={zoneState} friendsHere={friendsHere} />}
       {poi.category === 'wc' && <RestroomSection poi={poi} state={state} distance={distance} />}

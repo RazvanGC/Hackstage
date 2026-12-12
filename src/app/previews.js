@@ -119,7 +119,7 @@ export default function PreviewsScreen() {
 function Slide({ item, height, active, near, muted, onToggleMute, insets }) {
   const area = areaById(item.areaId);
   const crowd = area ? crowdNow(area) : null;
-  const goThere = () => router.dismissTo({ pathname: '/map', params: { area: item.areaId } });
+  const goThere = () => router.dismissTo({ pathname: '/map', params: { area: item.areaId, go: '1', at: String(Date.now()) } });
 
   return (
     <View style={{ height, backgroundColor: '#000' }}>

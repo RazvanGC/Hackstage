@@ -38,6 +38,7 @@ import { createMapActions } from '../integration/assistantActions';
 import { MAP_EVENT_TYPES, mapEvents } from '../integration/mapEvents';
 import { buildDayHistory } from '../integration/locationHistory';
 import { selectionForArea } from '../integration/appAreas';
+import { recordGoThere, useGoingCounts } from '../integration/goingIntents';
 import { formatClock } from '../sim/scenario';
 import TopBar, { TOP_BAR_HEIGHT } from './TopBar';
 import MapControls from './MapControls';
@@ -242,6 +243,7 @@ export default function MapScreen() {
 
   // hit-test-ul (callback de gest) și asistentul citesc mereu starea curentă
   const sceneRef = useRef(scene);
+  const going = useGoingCounts(snapshot);
   const snapRef = useRef(snapshot);
   useEffect(() => {
     sceneRef.current = visibleScene;
@@ -364,6 +366,8 @@ export default function MapScreen() {
       setPreview(null);
       const r = findRoute(s.me, req.target, req.mode, s.zones, { closures: s.closures, access });
       if (r) frame(r.points.map(([x, y]) => ({ x, y })), 50);
+      // „go there”: intenția contează la anticiparea aglomerației pentru ceilalți
+      if (targetPoiId) recordGoThere({ poiId: targetPoiId, etaMin: r?.minutes });
     },
     [frame, routeReq?.mode, access]
   );
@@ -397,6 +401,7 @@ export default function MapScreen() {
     (target, title) => {
       const s = snapRef.current;
       beginSession({ kind: 'nav', mode: 'fixed', me: s.me, fixed: { x: target.x, y: target.y, label: title } });
+      if (target.id && poiById[target.id]) recordGoThere({ poiId: target.id });
     },
     [beginSession]
   );
@@ -459,13 +464,21 @@ export default function MapScreen() {
   // plus ?area=<id> trimis de Home (id-urile aplicației, vezi integration/appAreas.js).
   // Rulează la fiecare focus al tab-ului: a doua apăsare pe același loc din Home re-centrează. ----------
   const lastFocusAt = useRef(0);
+  const startRouteRef = useRef(startRoute);
+  useEffect(() => {
+    startRouteRef.current = startRoute;
+  }, [startRoute]);
   useFocusEffect(
     useCallback(() => {
     const id = requestAnimationFrame(() => {
-      const any = params.area || params.poi || params.friend || params.activity || params.zone || params.stageZone;
+      const nonce = params.at; // aceeași destinație apăsată din nou (Home) re-declanșează efectul
+      const any = nonce || params.area || params.poi || params.friend || params.activity || params.zone || params.stageZone;
       if (any) lastFocusAt.current = Date.now(); // intro-ul nu mai suprascrie centrarea
       const area = selectionForArea(params.area ? String(params.area) : null);
-      if (area) select(area);
+      // ?go=1 (butonul de mers din story-uri): direct traseul, care înregistrează și intenția
+      const goPoi = params.go && area?.type === 'poi' ? poiById[area.id] : null;
+      if (goPoi) startRouteRef.current(goPoi, goPoi.name, goPoi.id);
+      else if (area) select(area);
       else if (params.poi) select({ type: 'poi', id: String(params.poi) });
       else if (params.friend) select({ type: 'friend', id: String(params.friend) });
       else if (params.activity) select({ type: 'activity', id: String(params.activity) });
@@ -473,7 +486,7 @@ export default function MapScreen() {
       else if (params.stageZone) setPanel('festival');
     });
     return () => cancelAnimationFrame(id);
-  }, [params.area, params.poi, params.friend, params.activity, params.zone, params.stageZone, select])
+  }, [params.area, params.go, params.at, params.poi, params.friend, params.activity, params.zone, params.stageZone, select])
   );
 
   // ---------- tab inactiv: simularea se oprește (nu consumă baterie în fundal) ----------
@@ -657,6 +670,7 @@ export default function MapScreen() {
           <PoiDetails
             poi={selectedPoi}
             snapshot={snapshot}
+            going={going[selectedPoi.id]}
             onRoute={(p) => startRoute(p, p.label || p.name, p.id)}
             onCenter={(p) => camera.actions.flyTo(p.x, p.y, 3)}
             onFeedback={sim.addFeedback}
