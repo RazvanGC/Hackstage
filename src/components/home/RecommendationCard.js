@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Footprints, Minus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
+import { Minus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { crowdNow, pct } from '../../data/mock';
 import { colors, fonts, heatColor, radius, space } from '../../theme';
 
@@ -9,10 +9,10 @@ const SOFT = 'rgba(255,255,255,0.72)';
 
 // Personal pick from the ML model, on a photo of the venue.
 export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
-  const { area, match } = rec;
+  const { area } = rec;
   const accent = tone === 'pink' ? colors.pink : colors.blue;
-  const now = crowdNow(area);
-  const next = area.forecast[30];
+  const now = rec.hasForecast ? crowdNow(area) : 0;
+  const next = rec.hasForecast ? area.forecast[30] : 0;
   const diff = next - now;
   const Trend = Math.abs(diff) < 0.03 ? Minus : diff > 0 ? TrendingUp : TrendingDown;
 
@@ -28,11 +28,7 @@ export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
       <View style={styles.top}>
         <View style={[styles.match, { backgroundColor: accent }]}>
           <Sparkles size={11} color={colors.onAccent} strokeWidth={2.5} />
-          <Text style={styles.matchText}>{rec.pick ? 'Pentru tine' : pct(match)}</Text>
-        </View>
-        <View style={styles.walk}>
-          <Footprints size={13} color={colors.text} />
-          <Text style={styles.walkText}>{area.walkMin} min</Text>
+          <Text style={styles.matchText}>{rec.pick.reason}</Text>
         </View>
       </View>
 
@@ -41,10 +37,10 @@ export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
           {area.name}
         </Text>
         <Text style={styles.playing} numberOfLines={1}>
-          {rec.pick ? rec.pick.artist + ' · ' + rec.pick.when : area.nowPlaying}
+          {rec.pick.artist + ' · ' + rec.pick.when}
         </Text>
 
-        <View style={styles.stats}>
+        {rec.hasForecast && <View style={styles.stats}>
           <View>
             <Text style={styles.statLabel}>Acum</Text>
             <View style={styles.statRow}>
@@ -59,7 +55,7 @@ export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
               <Text style={styles.stat}>{pct(next)}</Text>
             </View>
           </View>
-        </View>
+        </View>}
       </View>
     </Pressable>
   );

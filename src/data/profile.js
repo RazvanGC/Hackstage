@@ -2,7 +2,6 @@ import { activityPlan } from './activities.js';
 import { CONCERTS } from './concerts.js';
 import { FESTIVAL, VENUES as AREAS, venueById as areaById } from './venues.js';
 
-// Demo clock follows the feed: midway through the festival.
 export const editions = [
   FESTIVAL,
   'Electric Castle 2026',
@@ -10,49 +9,7 @@ export const editions = [
   'Summer Well 2026',
   'Jazz in the Park 2025',
 ];
-// The Home schedule has no archive. Keep historical demo visits separate.
-export const demoHistory = [
-  ['a', 'arena', 'Electronic'],
-  ['b', 'promenada', 'Pop'],
-  ['c', 'arena', 'Electronic'],
-  ['d', 'promenada', 'Pop'],
-  ['e', 'arena', 'Electronic'],
-  ['f', 'promenada', 'Pop'],
-].map(([id, areaId, genre], index) => ({
-  id,
-  areaId,
-  genre,
-  live: false,
-  artist: 'Set demo ' + (index + 1),
-}));
-
-export const past = [...CONCERTS.filter((event) => event.live), ...demoHistory];
 export const genres = [...new Set(CONCERTS.map((event) => event.genre))];
-
-const fresh = {
-  name: 'Fan nou',
-  genres: [],
-  favorites: [],
-  seen: [],
-  attended: [],
-  saved: [],
-  interests: [],
-  visited: [],
-  ready: false,
-};
-export const initial = {
-  active: 'demo',
-  newcomer: fresh,
-  demo: {
-    ...fresh,
-    name: 'Alexis P.',
-    ready: true,
-    genres: ['Pop'],
-    interests: ['art', 'thrill'],
-    seen: ['a', 'b', 'c', 'd', 'e'],
-    attended: editions.slice(0, 3),
-  },
-};
 
 export function toggle(values, id) {
   return values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
@@ -69,8 +26,8 @@ export function confirm(profile) {
   };
 }
 
-export function insights(profile) {
-  const sets = past.filter((set) => profile.seen.includes(set.id));
+export function insights(profile, events = CONCERTS) {
+  const sets = events.filter((set) => profile.seen.includes(set.id));
   const distribution = AREAS.map((stage) => ({
     ...stage,
     count: sets.filter((set) => set.areaId === stage.id).length,
@@ -81,7 +38,8 @@ export function insights(profile) {
   const observed = {};
   for (const set of sets) observed[set.genre] = (observed[set.genre] || 0) + 1;
 
-  const picks = CONCERTS.filter((event) => !profile.seen.includes(event.id))
+  const picks = events
+    .filter((event) => !event.ended && !profile.seen.includes(event.id))
     .map((set) => {
       const favorite = profile.favorites.includes(set.id);
       const match = profile.genres.includes(set.genre);

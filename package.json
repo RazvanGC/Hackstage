@@ -22,7 +22,6 @@
     "expo-video": "~58.0.0",
     "expo-video-thumbnails": "~58.0.3",
     "expo-web-browser": "~58.1.0",
-    "firebase": "^11.10.0",
     "lucide-react-native": "^1.91.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

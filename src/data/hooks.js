@@ -1,12 +1,13 @@
 // Data access for screens. Today these read mock data; the Supabase and ML
 // owners replace the bodies (same return shapes) and the screens keep working.
+import { forecast } from './visitTiming';
 import { useMemo } from 'react';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, NIBIRU, areaById } from './mock';
 
-export const useMe = () => ME;
+export const useMe = () => useAppState().me;
 
 // All venues with live crowd + ML forecast.
 export const useAreas = () => AREAS;
@@ -15,22 +16,36 @@ export const useAreas = () => AREAS;
 export const useFood = () => useMemo(() => [...FOOD].sort((a, b) => a.wait - b.wait), []);
 
 // Concerts (live / tonight first), joined with their venue.
-export const useEvents = () => useMemo(() => EVENTS.map((e) => ({ ...e, area: areaById(e.areaId) })), []);
+export function useEvents() {
+  const {events} = useProfile();
+  return useMemo(() => events.map(event => ({
+    ...event, poster:EVENTS.find(item=>item.id===event.id)?.poster,area:areaById(event.areaId)
+  })),[events]);
+}
 
 export const useFestivals = () => FESTIVALS;
 
-// Personal recommendations, joined with their venue.
+// Recommendations and Zones share the same live forecast, never the demo crowd.
+export function useForecastAreas() {
+  const {timing} = useProfile();
+  return useMemo(()=>timing ? AREAS.flatMap(area=>{
+    const points=forecast(timing.snapshots.filter(row=>row.area_id===area.id),timing.now);
+    if(!points)return [];
+    return [{...area,crowd:[points[0].percent/100],forecast:{30:points[2].percent/100,60:points[4].percent/100}}];
+  }):[],[timing]);
+}
+
 export function useRecommendations() {
   const { stats } = useProfile();
+  const areas=useForecastAreas();
   const personal = new Map();
   for (const pick of stats.picks) {
     if (!personal.has(pick.areaId)) personal.set(pick.areaId, pick);
   }
-  const ids = new Set([...personal.keys(), ...RECOMMENDATIONS.map(item => item.areaId)]);
-  return Array.from(ids, areaId => ({
-    ...RECOMMENDATIONS.find(item => item.areaId === areaId),
-    areaId, area:areaById(areaId), pick:personal.get(areaId)
-  })).filter(item => item.area);
+  return Array.from(personal,([areaId,pick])=>{
+    const live=areas.find(item=>item.id===areaId);
+    return {areaId,area:live??areaById(areaId),hasForecast:!!live,pick};
+  });
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;

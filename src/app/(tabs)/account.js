@@ -15,18 +15,18 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { VisitAdvice } from '../../components/VisitAdvice';
 import { useProfile } from '../../state/ProfileState';
 import { useEvents, useFestivals } from '../../data/hooks';
 import { openNibiru } from '../../lib/links';
 import { ActivityList } from '../../components/Activities';
 import { interests } from '../../data/activities';
 import BookmarkButton from '../../components/BookmarkButton';
-import { signOut } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
 import { FESTIVAL, areaById, EVENTS } from '../../data/mock';
-import { confirm, editions, insights, genres, past, toggle } from '../../data/profile';
+import { confirm, editions, insights, genres, toggle } from '../../data/profile';
 import { colors as c, fonts } from '../../theme';
 
 function Choices({ options, values, change, label = (value) => value }) {
@@ -46,8 +46,8 @@ function Choices({ options, values, change, label = (value) => value }) {
 }
 
 function Editor({ mode, profile, save, cancel, busy }) {
-  const { active } = useProfile();
-  const available = active === 'demo' ? past : past.filter((set) => set.live);
+  const { events } = useProfile();
+  const available = events.filter((set) => set.live || set.ended || profile.seen.includes(set.id));
   const [draft, setDraft] = useState(profile);
   const update = (field) => (value) => setDraft((current) => ({ ...current, [field]: value }));
   const intro = mode === 'intro';
@@ -128,9 +128,11 @@ function Editor({ mode, profile, save, cancel, busy }) {
       )}
       {mode === 'seen' && (
         <>
-          <StageSummary stats={insights(draft)} />
+          <StageSummary stats={insights(draft, events)} />
           <Label style={s.muted}>
-            Alege seturile văzute. Se confirmă și participarea la festival.
+            {available.length
+              ? 'Alege seturile văzute. Se confirmă și participarea la festival.'
+              : 'Nu sunt încă seturi cu ora de început confirmată care să fi început.'}
           </Label>
           <Choices
             options={available.map((item) => item.id)}
@@ -260,17 +262,36 @@ function StageHighlight({ stats, onPress }) {
 
 export default function AccountScreen() {
   const { user } = useAuth();
-  return user ? <Account key={user.uid} user={user} /> : null;
+  return user ? <Account key={user.id} user={user} /> : null;
 }
 
 function Account({ user }) {
   const insets = useSafeAreaInsets();
   const events = useEvents();
   const festivals = useFestivals();
-  const { active, profile, stats, busy, failed, retry, save: commit, switchProfile } = useProfile();
+  const {
+    active,
+    profile,
+    stats,
+    busy,
+    failed,
+    retry,
+    save: commit,
+    configured,
+    advice,
+  } = useProfile();
   const [mode, open] = useState('');
   const [message, setMessage] = useState('');
   const close = () => open('');
+  async function logout() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } catch {
+      close();
+      setMessage('Deconectarea a eșuat. Încearcă din nou.');
+    }
+  }
   useEffect(() => {
     if (!message) return;
     const timeout = setTimeout(() => setMessage(''), 1800);
@@ -279,9 +300,17 @@ function Account({ user }) {
 
   if (!active)
     return (
-      <View style={{ padding: 32, marginTop: insets.top }}>
-        <Label>{failed ? 'Nu am putut încărca profilul.' : 'Se încarcă profilul…'}</Label>
+      <View style={[styles.content, { paddingTop: insets.top + 24 }]}>
+        <Label style={s.heading}>Profilul meu</Label>
+        <Label style={styles.name}>{user.user_metadata?.display_name || user.email}</Label>
+        <Label style={s.muted}>
+          {!configured
+            ? 'Conexiunea la Supabase nu este configurată.'
+            : failed || 'Se încarcă profilul…'}
+        </Label>
         {failed && <Button onPress={retry}>Reîncearcă</Button>}
+        {!!message && <Label>{message}</Label>}
+        <Button onPress={logout}>Deconectează-te</Button>
       </View>
     );
 
@@ -292,14 +321,14 @@ function Account({ user }) {
     }
   }
 
-  const demo = active === 'demo';
   const catalog = [...events, ...festivals];
   const saved = catalog.filter((item) => profile.saved.includes(item.id));
   const picks = stats.picks.map((pick) => ({
     ...events.find((event) => event.id === pick.id),
     reason: pick.reason,
   }));
-  const list = mode === 'saved' ? saved : mode === 'picks' ? picks : catalog;
+  const list =
+    mode === 'saved' ? saved : mode === 'picks' ? picks : catalog.filter((item) => !item.ended);
   const { planned, suggestions } = stats.activities;
   const preference = [
     ...profile.genres,
@@ -317,13 +346,10 @@ function Account({ user }) {
     <View style={styles.screen}>
       <ScrollView
         style={{ marginBottom: Math.max(insets.bottom, 12) + 78 }}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 8, paddingBottom: 20 },
-        ]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: 20 }]}
       >
         <View style={styles.between}>
-          <Label style={s.heading}>{demo ? 'Profil demo' : 'Profilul meu'}</Label>
+          <Label style={s.heading}>Profilul meu</Label>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Setări"
@@ -377,6 +403,7 @@ function Account({ user }) {
             </View>
           </View>
         )}
+        <VisitAdvice advice={advice} />
         {!!stats.total && <StageHighlight stats={stats} onPress={() => open('seen')} />}
         <View style={styles.group}>
           <Row
@@ -486,36 +513,18 @@ function Account({ user }) {
                 </View>
               </>
             )}
-            {mode === 'program' && <Label style={s.muted}>Program demo · 1 iulie 2027</Label>}
+            {mode === 'program' && (
+              <Label style={s.muted}>Orele concertelor sunt afișate în ora României.</Label>
+            )}
             {['saved', 'picks', 'program'].includes(mode) &&
               list.map((item) => <Concert key={item.id} item={item} close={close} />)}
             {mode === 'settings' && (
               <>
                 <Label>{user.email}</Label>
                 <Label style={s.muted}>
-                  Preferințele sunt salvate pe acest dispozitiv. Programul simulează 1 iulie 2027.
+                  Preferințele și salvările sunt sincronizate cu contul tău.
                 </Label>
-                <View style={styles.group}>
-                  <Row
-                    icon={Ticket}
-                    title={demo ? 'Contul meu' : 'Profil demo'}
-                    onPress={async () => {
-                      if (await switchProfile()) close();
-                    }}
-                  />
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.edit}
-                  onPress={async () => {
-                    try {
-                      await signOut(auth);
-                    } catch {
-                      close();
-                      setMessage('Deconectarea a eșuat. Încearcă din nou.');
-                    }
-                  }}
-                >
+                <Pressable accessibilityRole="button" style={styles.edit} onPress={logout}>
                   <Label style={{ color: '#ff949c' }}>Deconectează-te</Label>
                 </Pressable>
               </>

@@ -203,7 +203,7 @@ export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, are
       duration_s: durationS,
       lat: coords?.latitude ?? null,
       lng: coords?.longitude ?? null,
-      author_handle: ME.handle.replace('@', ''), // TODO: from profiles once Account has login
+      author_handle: session.user.user_metadata?.display_name || 'Fan Nibiru',
     })
     .select()
     .single();

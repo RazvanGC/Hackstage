@@ -2,9 +2,11 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { VisitAdvice } from '../../components/VisitAdvice';
+import { useProfile } from '../../state/ProfileState';
 import DemoInsights from '../../components/home/DemoInsights';
 import ForecastList from '../../components/home/ForecastList';
-import { useAreas } from '../../data/hooks';
+import { useForecastAreas } from '../../data/hooks';
 import { areaById } from '../../data/mock';
 import { colors, fonts, space } from '../../theme';
 
@@ -17,7 +19,8 @@ const openStory = (id) => router.push({ pathname: '/stage/[id]', params: { id } 
 // then the ML demo (crowd prediction + recommendations from backend/).
 export default function ZonesScreen() {
   const insets = useSafeAreaInsets();
-  const areas = useAreas();
+  const areas = useForecastAreas();
+  const {advice,active}=useProfile();
   const sorted = useMemo(() => [...areas].sort((a, b) => b.forecast[30] - a.forecast[30]), [areas]);
   const demoAreas = useMemo(
     () => Object.entries(DEMO_STAGES).map(([demoId, venueId]) => ({ ...areaById(venueId), id: demoId })),
@@ -32,7 +35,9 @@ export default function ZonesScreen() {
     >
       <View style={styles.gutter}>
         <Text style={styles.title}>Zone</Text>
-        <ForecastList areas={sorted} onPressArea={(a) => openStory(a.id)} />
+        {active && <VisitAdvice advice={advice} />}
+        {sorted.length ? <ForecastList areas={sorted} onPressArea={(a) => openStory(a.id)} /> :
+          <Text style={{color:colors.textMuted,marginVertical:16}}>Nu există măsurători recente suficiente pentru prognoză.</Text>}
       </View>
       <DemoInsights areas={demoAreas} onSelectArea={(demoId) => openStory(DEMO_STAGES[demoId])} />
     </ScrollView>

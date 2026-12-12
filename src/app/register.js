@@ -11,22 +11,23 @@ import {
   View,
 } from 'react-native';
 import { Link } from 'expo-router';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { auth } from '../lib/firebase';
+import { supabase } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Register() {
   const insets = useSafeAreaInsets();
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
 
   async function handleRegister() {
-    if (!email.trim() || !password || !confirm) {
+    if (!displayName.trim() || !email.trim() || !password || !confirm) {
       setError('Completează toate câmpurile.');
       return;
     }
@@ -38,13 +39,25 @@ export default function Register() {
       setError('Parola trebuie să aibă cel puțin 6 caractere.');
       return;
     }
+    setConfirmation('');
     setError('');
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, email.trim(), password);
-      // AuthGuard din _layout.js redirecționează automat spre /
-    } catch (e) {
-      setError(friendlyError(e.code));
+      const { data, error: err } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { display_name: displayName.trim() },
+        },
+      });
+      if (err) setError(friendlyError(err.message));
+      else if (!data.session) {
+        setConfirmation('Verifică adresa ' + email.trim() + ' și confirmă contul din linkul primit. Apoi intră în cont.');
+        setPassword('');
+        setConfirm('');
+      }
+    } catch {
+      setError('A apărut o eroare. Încearcă din nou.');
     } finally {
       setLoading(false);
     }
@@ -60,7 +73,6 @@ export default function Register() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand */}
         <View style={styles.brand}>
           <Text style={styles.logo}>NIBIRU</Text>
           <View style={styles.brandTag}>
@@ -71,8 +83,18 @@ export default function Register() {
         <Text style={styles.heading}>Creează-ți contul.</Text>
         <Text style={styles.sub}>Fii prima persoană care postează de la scena ta preferată.</Text>
 
-        {/* Formular */}
         <View style={styles.form}>
+          <TextInput
+            style={[styles.input, focused === 'name' && styles.inputFocused]}
+            placeholder="Nume afișat"
+            placeholderTextColor={colors.textFaint}
+            value={displayName}
+            onChangeText={setDisplayName}
+            onFocus={() => setFocused('name')}
+            onBlur={() => setFocused(null)}
+            autoCapitalize="words"
+            autoCorrect={false}
+          />
           <TextInput
             style={[styles.input, focused === 'email' && styles.inputFocused]}
             placeholder="Email"
@@ -106,6 +128,7 @@ export default function Register() {
             secureTextEntry
           />
 
+          {!!confirmation && <Text accessibilityLiveRegion="polite" style={{color:colors.blue}}>{confirmation}</Text>}
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Pressable
@@ -121,7 +144,6 @@ export default function Register() {
           </Pressable>
         </View>
 
-        {/* Switch la login */}
         <Link href="/login" asChild>
           <Pressable style={styles.switchRow}>
             <Text style={styles.switchText}>Ai deja cont?</Text>
@@ -133,24 +155,20 @@ export default function Register() {
   );
 }
 
-function friendlyError(code) {
-  switch (code) {
-    case 'auth/email-already-in-use':
-      return 'Există deja un cont cu acest email.';
-    case 'auth/invalid-email':
-      return 'Email invalid.';
-    case 'auth/weak-password':
-      return 'Parola trebuie să aibă cel puțin 6 caractere.';
-    case 'auth/network-request-failed':
-      return 'Problemă de rețea. Verifică conexiunea.';
-    // Firebase project setup, not the user's fault: Authentication isn't enabled
-    // or Email/Password is off (Firebase Console → Authentication → Sign-in method).
-    case 'auth/configuration-not-found':
-    case 'auth/operation-not-allowed':
-      return 'Înregistrarea nu e activă încă. Revino puțin mai târziu.';
-    default:
-      return 'A apărut o eroare. Încearcă din nou.';
+function friendlyError(message) {
+  if (message.includes('already registered') || message.includes('already been registered')) {
+    return 'Există deja un cont cu acest email.';
   }
+  if (message.includes('invalid') && message.includes('email')) {
+    return 'Email invalid.';
+  }
+  if (message.includes('Password should be')) {
+    return 'Parola trebuie să aibă cel puțin 6 caractere.';
+  }
+  if (message.includes('network') || message.includes('fetch')) {
+    return 'Problemă de rețea. Verifică conexiunea.';
+  }
+  return 'A apărut o eroare. Încearcă din nou.';
 }
 
 const styles = StyleSheet.create({
@@ -159,65 +177,32 @@ const styles = StyleSheet.create({
 
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xxl },
   logo: { fontFamily: fonts.extrabold, fontSize: 22, letterSpacing: 1.5, color: colors.text },
-  brandTag: {
-    backgroundColor: colors.pinkDim,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
+  brandTag: { backgroundColor: colors.pinkDim, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   brandTagText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.pink },
 
-  heading: {
-    fontFamily: fonts.extrabold,
-    fontSize: 34,
-    letterSpacing: -0.8,
-    color: colors.text,
-  },
+  heading: { fontFamily: fonts.extrabold, fontSize: 34, letterSpacing: -0.8, color: colors.text },
   sub: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.textMuted,
-    marginTop: space.sm,
-    marginBottom: space.xxl,
-    maxWidth: 300,
+    fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.textMuted,
+    marginTop: space.sm, marginBottom: space.xxl, maxWidth: 300,
   },
 
   form: { gap: space.md },
   input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.lg,
-    paddingVertical: 16,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.text,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.sm, paddingHorizontal: space.lg, paddingVertical: 16,
+    fontFamily: fonts.medium, fontSize: 16, color: colors.text,
   },
   inputFocused: { borderColor: colors.pink },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: 13,
-    color: '#FF6B6B',
-    marginTop: -space.xs,
-  },
+  error: { fontFamily: fonts.medium, fontSize: 13, color: '#FF6B6B', marginTop: -space.xs },
 
   btn: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.sm,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: space.sm,
+    backgroundColor: colors.pink, borderRadius: radius.sm, paddingVertical: 18,
+    alignItems: 'center', marginTop: space.sm,
   },
   btnDisabled: { opacity: 0.6 },
   btnText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onAccent },
 
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: space.xxl,
-  },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: space.xxl },
   switchText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },
   switchLink: { color: colors.pink, fontFamily: fonts.semibold },
 });

@@ -58,16 +58,16 @@ export default function Home() {
         ))}
       </ScrollView>
 
-      <SectionHeader title="Pentru tine" />
+      {!!recs.length && <><SectionHeader title="Pentru tine" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
         {recs.map((r, i) => (
           <RecommendationCard key={r.areaId} rec={r} tone={i % 2 === 0 ? 'pink' : 'blue'} onPress={() => openStory(r.areaId)} />
         ))}
-      </ScrollView>
+      </ScrollView></>}
 
       <SectionHeader title="Concerte" action="Vezi tot" onAction={() => openNibiru(NIBIRU_URL)} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
-        {events.map((e) => (
+        {events.filter(e=>!e.ended).map((e) => (
           <EventCard key={e.id} event={e} onPress={() => (e.live ? openStory(e.areaId) : openNibiru(e.url))} />
         ))}
       </ScrollView>

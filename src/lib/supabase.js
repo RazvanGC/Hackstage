@@ -1,7 +1,7 @@
 // Shared Supabase client. Configure it in .env.local (see .env.example):
 //   EXPO_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 //   EXPO_PUBLIC_SUPABASE_KEY=<publishable / anon key>
-// Without them `supabase` is null and the app keeps running on mock data.
+// Authentication requires the project URL and publishable key.
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
@@ -31,29 +31,11 @@ if (supabase && Platform.OS !== 'web') {
   });
 }
 
-// Pings and uploads need a user for RLS. Until the Account screen has real
-// login we fall back to an anonymous Supabase user (enable "Anonymous sign-ins"
-// in Authentication → Providers). A later real login replaces this session.
-let pending = null;
+// Background work must never sign a user back in after logout.
 export async function ensureSession() {
   if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  if (data.session) return data.session;
-  if (!pending) {
-    pending = supabase.auth
-      .signInAnonymously()
-      .then(({ data: d, error }) => {
-        if (error) {
-          console.warn('[supabase] anonymous sign-in failed:', error.message);
-          return null;
-        }
-        return d.session;
-      })
-      .finally(() => {
-        pending = null;
-      });
-  }
-  return pending;
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user && !session.user.is_anonymous ? session : null;
 }
 
 export const publicUrl = (bucket, path) =>

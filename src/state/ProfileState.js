@@ -1,8 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Alert } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { initial, insights, toggle } from '../data/profile';
+import { insights, toggle } from '../data/profile';
+import { fromRow } from '../data/profileRecord';
+import { CONCERTS } from '../data/concerts';
+import { scheduleEvents, visitAdvice } from '../data/visitTiming';
+import { supabase } from '../lib/supabase';
+import { accountStore } from '../services/account';
 
 const ProfileContext = createContext(null);
 export const useProfile = () => useContext(ProfileContext);
@@ -10,88 +14,113 @@ export const useProfile = () => useContext(ProfileContext);
 export function ProfileProvider({ children }) {
   const { user } = useAuth();
   return (
-    <Session key={user?.uid} user={user}>
+    <Session key={user?.id} user={user}>
       {children}
     </Session>
   );
 }
 
 function Session({ user, children }) {
-  const key = 'nibiru.account.home.v2:' + user?.uid;
-  const [data, setData] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const store = useMemo(() => accountStore(supabase, user?.id), [user?.id]);
+  const [record, setRecord] = useState(null);
+  const [timing, setTiming] = useState(null);
+  const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const writing = useRef(false);
-  const name = user?.displayName || user?.email?.split('@')[0] || 'Fan nou';
-
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!store) return;
     let live = true;
-    async function load() {
-      const raw = await AsyncStorage.getItem(key);
-      if (raw) return JSON.parse(raw);
-      // Old fictional concert IDs cannot represent attendance at Home concerts.
-      const legacy = await AsyncStorage.getItem('nibiru.account.demo.v1:' + user.uid);
-      const old = legacy && JSON.parse(legacy).newcomer;
-      const newcomer = { ...initial.newcomer, name };
-      if (old) {
-        if (old.name !== initial.newcomer.name) newcomer.name = old.name;
-        newcomer.attended = old.attended.map((value) =>
-          value === 'Promenada Nibiru 2027' ? 'Nibiru 2027' : value,
-        );
-        newcomer.genres = old.genres;
-        newcomer.ready = old.ready;
+    let latest = 0;
+    async function refresh() {
+      const seq = ++latest;
+      const now = Date.now();
+      try {
+        const result = await store.timing(now);
+        if (live && seq === latest) setTiming(result);
+      } catch {
+        if (live && seq === latest) setTiming({ now, snapshots: [], times: [] });
       }
-      return { ...initial, active: 'newcomer', newcomer };
     }
-    load()
-      .then((value) => {
-        if (live) setData(value);
+    store
+      .read()
+      .then((data) => {
+        if (live) setRecord(data);
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error) => {
+        if (live)
+          setFailed(
+            error.code === 'PGRST205'
+              ? 'Tabelul profilurilor nu este disponibil în Supabase.'
+              : 'Profilul nu poate fi încărcat. Verifică autentificarea și conexiunea.',
+          );
       });
+    refresh();
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'background') refresh();
+    }, 60000);
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
     return () => {
       live = false;
+      clearInterval(timer);
+      listener.remove();
     };
-  }, [key, name, retry, user?.uid]);
+  }, [store, attempt]);
 
-  async function persist(next) {
-    if (!data || writing.current) return false;
+  function retry() {
+    setFailed('');
+    setRecord(null);
+    setAttempt((n) => n + 1);
+  }
+  async function save(next) {
+    if (!store || !record || writing.current) return false;
     writing.current = true;
     setBusy(true);
     try {
-      await AsyncStorage.setItem(key, JSON.stringify(next));
-      setData(next);
+      setRecord(await store.save(next, record));
       return true;
-    } catch {
-      Alert.alert('Salvarea a eșuat', 'Încearcă din nou.');
+    } catch (error) {
+      const conflict = ['23505', 'PGRST116', 'STALE'].includes(error?.code);
+      if (conflict) retry();
+      Alert.alert(
+        'Profil nesalvat',
+        conflict
+          ? 'Profilul s-a schimbat pe alt dispozitiv. Verifică datele reîncărcate.'
+          : 'Verifică conexiunea și încearcă din nou.',
+      );
       return false;
     } finally {
       writing.current = false;
       setBusy(false);
     }
   }
-  const profile = data?.[data.active] ?? initial.newcomer;
-  const save = (next) => persist({ ...data, [data.active]: next });
+  const profile = record?.profile ?? fromRow(null, user ?? {}).profile;
+  const events = useMemo(
+    () => scheduleEvents(CONCERTS, timing?.times ?? [], timing?.now ?? 0),
+    [timing],
+  );
+  const stats = insights(profile, events);
+  const advice = timing
+    ? visitAdvice(profile, events, timing.snapshots, timing.now)
+    : { status: 'loading' };
   const bookmark = (id) => save({ ...profile, saved: toggle(profile.saved, id) });
   return (
     <ProfileContext.Provider
       value={{
         profile,
-        stats: insights(profile),
-        active: data?.active,
-        busy: busy || !data,
+        stats,
+        events,
+        advice,
+        timing,
+        active: record ? user.id : null,
+        busy: busy || !record,
         failed,
-        retry: () => {
-          setFailed(false);
-          setRetry((n) => n + 1);
-        },
+        configured: !!store,
+        retry,
         save,
         bookmark,
-        switchProfile: () =>
-          persist({ ...data, active: data.active === 'demo' ? 'newcomer' : 'demo' }),
       }}
     >
       {children}

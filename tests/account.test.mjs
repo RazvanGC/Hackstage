@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { confirm, editions, initial, insights, toggle } from '../src/data/profile.js';
+import { initial, insights } from './profileFixtures.mjs';
+import { confirm, editions, toggle } from '../src/data/profile.js';
 
 const { demo, newcomer } = initial;
 test('new profile has no matches, with a saved festival', () => {
