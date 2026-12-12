@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   locationMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
   heatDot: { width: 6, height: 6, borderRadius: 3 },
   locationMetaText: { fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted },
-  burst: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 
   actions: {
     flexDirection: 'row',

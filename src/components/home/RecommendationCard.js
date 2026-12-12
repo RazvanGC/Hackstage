@@ -28,7 +28,7 @@ export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
       <View style={styles.top}>
         <View style={[styles.match, { backgroundColor: accent }]}>
           <Sparkles size={11} color={colors.onAccent} strokeWidth={2.5} />
-          <Text style={styles.matchText}>{pct(match)}</Text>
+          <Text style={styles.matchText}>{rec.pick ? 'Pentru tine' : pct(match)}</Text>
         </View>
         <View style={styles.walk}>
           <Footprints size={13} color={colors.text} />
@@ -41,7 +41,7 @@ export default function RecommendationCard({ rec, tone = 'pink', onPress }) {
           {area.name}
         </Text>
         <Text style={styles.playing} numberOfLines={1}>
-          {area.nowPlaying}
+          {rec.pick ? rec.pick.artist + ' · ' + rec.pick.when : area.nowPlaying}
         </Text>
 
         <View style={styles.stats}>

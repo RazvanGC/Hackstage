@@ -1,3 +1,4 @@
+import BookmarkButton from '../BookmarkButton';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { ArrowUpRight } from 'lucide-react-native';
@@ -9,32 +10,39 @@ export default function EventCard({ event, onPress }) {
   const { artist, area, when, live, price, poster } = event;
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
-      accessibilityLabel={`${artist}, ${area.name}, ${when}${live ? '' : ', bilete'}`}
-    >
-      <View>
-        <Image source={poster} style={styles.poster} contentFit="cover" transition={200} />
-        <View style={[styles.when, live && styles.whenLive]}>
-          {live && <View style={styles.liveDot} />}
-          <Text style={[styles.whenText, live && styles.whenTextLive]}>{when}</Text>
+    <View>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+        accessibilityLabel={`${artist}, ${area.name}, ${when}${live ? '' : ', bilete'}`}
+      >
+        <View>
+          <Image source={poster} style={styles.poster} contentFit="cover" transition={200} />
+          <View style={[styles.when, live && styles.whenLive]}>
+            {live && <View style={styles.liveDot} />}
+            <Text style={[styles.whenText, live && styles.whenTextLive]}>{when}</Text>
+          </View>
         </View>
-      </View>
 
-      <View style={styles.body}>
-        <Text style={styles.artist} numberOfLines={1}>
-          {artist}
-        </Text>
-        <Text style={styles.venue} numberOfLines={1}>
-          {area.name}
-        </Text>
-        <View style={styles.cta}>
-          <Text style={styles.ctaText}>{live ? 'Vezi live' : price ? `${price} RON` : 'Bilete'}</Text>
-          {!live && <ArrowUpRight size={15} color={colors.onAccent} strokeWidth={2.5} />}
+        <View style={styles.body}>
+          <Text style={styles.artist} numberOfLines={1}>
+            {artist}
+          </Text>
+          <Text style={styles.venue} numberOfLines={1}>
+            {area.name}
+          </Text>
+          <View style={styles.cta}>
+            <Text style={styles.ctaText}>
+              {live ? 'Vezi live' : price ? `${price} RON` : 'Bilete'}
+            </Text>
+            {!live && <ArrowUpRight size={15} color={colors.onAccent} strokeWidth={2.5} />}
+          </View>
         </View>
+      </Pressable>
+      <View style={{ position: 'absolute', right: 8, top: 8 }}>
+        <BookmarkButton item={event} />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
