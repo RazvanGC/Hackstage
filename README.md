@@ -38,7 +38,7 @@ The home screen can display simulated crowd forecasts and personalized stage
 recommendations from the Python API. This is a demo, not live festival data:
 crowd snapshots, stage tags and popularity are fixtures, and the crowd model is
 trained on simulated data when the API starts. Preference selections stay in
-memory and are not saved. There is no authentication or production data handling.
+memory and are not saved. The demo API has no authentication or production data handling.
 
 1. Activate the project's Python environment and install the API and test
    dependencies:
@@ -62,9 +62,7 @@ memory and are not saved. There is no authentication or production data handling
    variables. In another terminal, install the JavaScript dependencies with
    `npm ci`, start Expo with `npx expo start`, and fully reload the app after
    changing the value. Expo SDK 58 requires a supported Node version (at least
-   Node 22.13 in the Node 22 series). The current lockfile produced an npm peer
-   dependency conflict between React 19.3.0 and react-dom 19.3.1 under npm 9;
-   this existing dependency issue must be resolved before a standard install.
+   Node 22.13 in the Node 22 series).
 4. On the phone, confirm the URL's `/docs` page opens before testing the app.
    `localhost` on a physical phone refers to the phone, not the computer. WSL 2
    normally requires additional LAN forwarding or mirrored networking; see
@@ -80,7 +78,9 @@ The home screen supports multiple music and activity preferences, two test
 profiles, an avoidance toggle, and balanced/quiet/crowded demo scenarios. Stage
 cards show simulated current and predicted counts, capacity, occupancy and
 organizer status. Only a 15-minute prediction is supported; 30 minutes is
-disabled rather than extrapolated.
+disabled rather than extrapolated. The separate recommendation cards and
+30-minute forecast above the ML demo are static interface examples from the
+main branch, not predictions from the demo API. The map is still a placeholder.
 
 The demo API exposes `GET /demo/crowd` and `POST /demo/recommendations`. Both
 responses include `simulated: true`; choose a scenario with `balanced`, `quiet`

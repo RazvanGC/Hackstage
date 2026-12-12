@@ -40,3 +40,12 @@ export const space = {
   xl: 24,
   xxl: 32,
 };
+
+// Heat colour for a crowd level 0–1: blue (calm) → pink (packed).
+export function heatColor(c) {
+  const t = Math.max(0, Math.min(1, c));
+  const from = [173, 226, 255];
+  const to = [255, 160, 209];
+  const [r, g, b] = from.map((v, i) => Math.round(v + (to[i] - v) * t));
+  return `rgb(${r},${g},${b})`;
+}
