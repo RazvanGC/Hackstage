@@ -258,11 +258,11 @@ function StageHighlight({ stats, onPress }) {
 }
 
 export default function AccountScreen() {
-  const { user } = useAuth();
-  return user ? <Account key={user.uid} user={user} /> : null;
+  const { user, guest, exitGuest } = useAuth();
+  return user ? <Account key={user.uid} user={user} guest={guest} exitGuest={exitGuest} /> : null;
 }
 
-function Account({ user }) {
+function Account({ user, guest, exitGuest }) {
   const insets = useSafeAreaInsets();
   const events = useEvents();
   const festivals = useFestivals();
@@ -490,7 +490,7 @@ function Account({ user }) {
               list.map((item) => <Concert key={item.id} item={item} close={close} />)}
             {mode === 'settings' && (
               <>
-                <Label>{user.email}</Label>
+                <Label>{guest ? 'Mod demo local' : user.email}</Label>
                 <Label style={s.muted}>
                   Preferințele sunt salvate pe acest dispozitiv. Programul simulează 1 iulie 2027.
                 </Label>
@@ -507,6 +507,7 @@ function Account({ user }) {
                   accessibilityRole="button"
                   style={styles.edit}
                   onPress={async () => {
+                    if (guest) return exitGuest();
                     try {
                       await supabase.auth.signOut();
                     } catch {

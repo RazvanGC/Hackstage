@@ -133,10 +133,10 @@ const uploadFile = (path, uri, mimeType, _session, onProgress) =>
 
 // Uploads the clip + thumbnail and creates the preview row.
 // onProgress(0–1). Returns the preview in UI shape.
-export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, areaSource, caption, coords, onProgress }) {
+export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, areaSource, caption, coords, onProgress, localOnly = false }) {
   const text = (caption ?? '').trim().slice(0, MAX_CAPTION);
 
-  if (!supabase) {
+  if (!supabase || localOnly) {
     // Demo mode: keep it local so the flow can be shown without a backend.
     const p = {
       id: `local-${Date.now()}`,

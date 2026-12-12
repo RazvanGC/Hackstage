@@ -7,9 +7,11 @@ import { useAppState } from '../state/AppState';
 import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, RECOMMENDATIONS, ZONES, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, ZONES, areaById } from './mock';
 import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from './schedule';
 import { makeTiming } from './timing';
+import { modelLocations } from '../ml/localData';
+import { recommend } from '../ml/recommendations';
 
 // { id, name, firstName, handle, avatar, tastes } (+ followers / following from Supabase).
 // Supabase profile first; until it loads, built from the signed-in account; else the demo ME.
@@ -32,15 +34,20 @@ export function useMe() {
 }
 
 // All venues with live crowd + forecast: crowd[] (last value = now), forecast { 30, 60 }.
+// Supabase (live) when configured; otherwise the mock venues with the local
+// ML forecast (Adriana, src/ml).
 export function useAreas() {
-  const { areas } = useAppState();
-  return areas ?? AREAS;
+  const { areas, forecasts } = useAppState();
+  return useMemo(() => areas ?? AREAS.map((area) => ({ ...area, ...forecasts[area.id] })), [areas, forecasts]);
 }
 
 // Food & drinks, shortest line first.
 export function useFood() {
-  const { food } = useAppState();
-  return useMemo(() => [...(food ?? FOOD)].sort((a, b) => a.wait - b.wait), [food]);
+  const { food, forecasts } = useAppState();
+  return useMemo(
+    () => (food ?? FOOD.map((f) => ({ ...f, ...forecasts[f.id] }))).sort((a, b) => a.wait - b.wait),
+    [food, forecasts]
+  );
 }
 
 // Concerts (live / tonight first), joined with their venue. Program is static for now.
@@ -107,30 +114,34 @@ function baselineRecommendations(areas, tastes) {
 // Personal recommendations, joined with their venue: { areaId, match, reason?, area, pick? }.
 // Picks from the account profile (concerts the user follows, ProfileState) come first.
 export function useRecommendations() {
-  const { recommendations } = useAppState();
+  const { recommendations, forecasts, genres, activities, avoidCrowded, horizon } = useAppState();
   const profile = useProfile();
   const areas = useAreas();
   const me = useMe();
   const picks = profile?.stats?.picks;
   return useMemo(() => {
+    // Supabase ML rows, else the Supabase baseline, else the local ML model (Adriana).
     const list = recommendations?.length
       ? recommendations
       : isSupabaseConfigured
         ? baselineRecommendations(areas, me.tastes ?? [])
-        : RECOMMENDATIONS;
+        : recommend(modelLocations, { genres, activities }, forecasts, { avoidCrowded, horizon }).map((item) => ({
+            areaId: item.id,
+            score: item.score,
+            scoreBasis: item.score_basis,
+          }));
     const personal = new Map();
     for (const pick of picks ?? []) {
       if (!personal.has(pick.areaId)) personal.set(pick.areaId, pick);
     }
     const ids = new Set([...personal.keys(), ...list.map((r) => r.areaId)]);
-    // areaById reads the live list, which changes together with `areas`.
     return Array.from(ids, (areaId) => ({
       ...list.find((r) => r.areaId === areaId),
       areaId,
-      area: areaById(areaId),
+      area: areas.find((a) => a.id === areaId) ?? areaById(areaId),
       pick: personal.get(areaId),
     })).filter((r) => r.area);
-  }, [recommendations, areas, me.tastes, picks]);
+  }, [recommendations, areas, me.tastes, picks, forecasts, genres, activities, avoidCrowded, horizon]);
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;

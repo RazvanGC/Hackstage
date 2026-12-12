@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import * as db from '../services/db';
 import { listenForNotificationTaps, registerForPush } from '../services/push';
 import { initialJourney } from '../journey/journey';
+import { forecastHistories, simulatedHistories } from '../ml/localData';
 
 // App-wide state. Same context value either way, so screens don't care where
 // the data comes from:
@@ -395,6 +396,30 @@ function useLocalState() {
   );
 }
 
+// Local ML (Adriana, src/ml): simulated crowd scenario, forecasts and the
+// preferences for the recommendations. Used when Supabase isn't configured
+// (see useAreas / useRecommendations in src/data/hooks.js).
+function useLocalForecasts() {
+  const [scenario, setScenario] = useState('balanced');
+  const [genres, setGenres] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [avoidCrowded, setAvoidCrowded] = useState(false);
+  const [horizon, setHorizon] = useState(30);
+  const [histories, setHistories] = useState(() => simulatedHistories('balanced'));
+  const selectScenario = useCallback((next) => {
+    setHistories(simulatedHistories(next));
+    setScenario(next);
+  }, []);
+  const forecasts = useMemo(() => forecastHistories(histories), [histories]);
+  return useMemo(
+    () => ({
+      scenario, setScenario: selectScenario, genres, setGenres, activities, setActivities,
+      avoidCrowded, setAvoidCrowded, horizon, setHorizon, histories, setHistories, forecasts,
+    }),
+    [scenario, selectScenario, genres, activities, avoidCrowded, horizon, histories, forecasts]
+  );
+}
+
 // Chosen once at startup (env doesn't change at runtime), so hook order is stable.
 const useAppStateValue = isSupabaseConfigured ? useRemoteState : useLocalState;
 
@@ -403,7 +428,8 @@ function Provider({ children }) {
   // „Seara ta”: the same for both sources; changed only through
   // src/journey/useJourney.js (journeys tables later).
   const [journey, setJourney] = useState(() => initialJourney({ birthYear: ME.birthYear }));
-  const value = useMemo(() => ({ ...base, journey, setJourney }), [base, journey]);
+  const ml = useLocalForecasts();
+  const value = useMemo(() => ({ ...base, ...ml, journey, setJourney }), [base, ml, journey]);
   return <AppState.Provider value={value}>{children}</AppState.Provider>;
 }
 

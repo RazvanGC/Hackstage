@@ -23,6 +23,7 @@ import { AREAS, areaById } from '../data/mock';
 import { enableBackgroundTracking, startLocationTracking, useLocationStatus } from '../services/location';
 import { MAX_CAPTION, MAX_PREVIEW_SECONDS, MIN_PREVIEW_SECONDS, PREVIEW_TTL_MIN, uploadPreview } from '../services/previews';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
 
 const fmt = (s) => `0:${String(Math.round(s)).padStart(2, '0')}`;
@@ -38,6 +39,7 @@ export default function PostScreen() {
 
 // ---- 1. Recording -------------------------------------------------------------
 function Recorder({ onDone }) {
+  const { guest } = useAuth();
   const insets = useSafeAreaInsets();
   const cam = useRef(null);
   const [camPerm, requestCam] = useCameraPermissions();
@@ -51,8 +53,8 @@ function Recorder({ onDone }) {
   const loc = useLocationStatus();
 
   useEffect(() => {
-    startLocationTracking();
-  }, []);
+    if (!guest) startLocationTracking().catch((error) => console.warn('[location] start failed:', error.message));
+  }, [guest]);
 
   useEffect(() => {
     if (!recording) return;
@@ -208,6 +210,7 @@ function AreaPill({ loc }) {
 
 // ---- 2. Review + upload -------------------------------------------------------
 function Review({ clip, onRetake }) {
+  const { guest } = useAuth();
   const insets = useSafeAreaInsets();
   const loc = useLocationStatus();
   const player = useVideoPlayer(clip.uri, (p) => {
@@ -241,12 +244,13 @@ function Review({ clip, onRetake }) {
         caption,
         coords: loc.coords,
         onProgress: setProgress,
+        localOnly: guest,
       });
       // No addPost here: the preview store already has it, and Home reads previews as posts.
       setPosted(preview);
       setPhase('done');
       // The user just showed they care: ask once for background location, which makes the heatmap accurate.
-      enableBackgroundTracking();
+      if (!guest) enableBackgroundTracking();
     } catch (e) {
       setError(e?.message ?? String(e));
       setPhase('error');
@@ -263,7 +267,7 @@ function Review({ clip, onRetake }) {
         <Text style={styles.permTitle}>Preview postat!</Text>
         <Text style={styles.permText}>
           Apare la {areaById(areaId)?.name} pentru următoarele {PREVIEW_TTL_MIN} de minute.
-          {isSupabaseConfigured ? '' : '\n(Mod demo: Supabase nu e configurat, preview-ul e doar pe telefonul tău.)'}
+          {isSupabaseConfigured && !guest ? '' : '\n(Mod demo: preview-ul e doar pe telefonul tău.)'}
         </Text>
         <Pressable
           style={styles.primaryBtn}

@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase';
 //   undefined = still loading · null = signed out
 //   { uid, id, email, displayName, user_metadata } = signed in
 // Without Supabase configured (.env.local), a local demo user is signed in so
-// the app still opens on mock data.
+// the app still opens on mock data. `guest` = that demo user (also chosen from
+// the login screen, Adriana): previews stay on the phone, no location pings.
 // Push tokens are registered by AppState (src/services/push.js) once signed in.
 const AuthContext = createContext(null);
 
@@ -24,16 +25,30 @@ const toUser = (session) => {
 };
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(supabase ? undefined : DEMO_USER);
+  const [account, setAccount] = useState(supabase ? undefined : DEMO_USER);
+  const [guestMode, setGuestMode] = useState(false);
 
   useEffect(() => {
     if (!supabase) return undefined;
-    supabase.auth.getSession().then(({ data }) => setUser(toUser(data.session)));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(toUser(session)));
+    const signedIn = (session) => {
+      const next = toUser(session);
+      setAccount(next);
+      if (next) setGuestMode(false);
+    };
+    supabase.auth.getSession().then(({ data }) => signedIn(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => signedIn(session));
     return () => data.subscription.unsubscribe();
   }, []);
 
-  return <AuthContext.Provider value={{ user }}>{children}</AuthContext.Provider>;
+  // „Continuă în modul demo local” (login screen): the demo user, nothing synced.
+  const user = guestMode && !account ? DEMO_USER : account;
+  const value = {
+    user,
+    guest: !!user?.demo,
+    enterGuest: () => setGuestMode(true),
+    exitGuest: () => setGuestMode(false),
+  };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
