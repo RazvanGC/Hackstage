@@ -4,13 +4,8 @@ import { supabase } from '../lib/supabase';
 // Auth through Supabase. `user` keeps the shape the screens already use:
 //   undefined = still loading · null = signed out
 //   { uid, id, email, displayName, user_metadata } = signed in
-// Without Supabase configured (.env.local), a local demo user is signed in so
-// the app still opens on mock data. `guest` = that demo user (also chosen from
-// the login screen, Adriana): previews stay on the phone, no location pings.
-// Push tokens are registered by AppState (src/services/push.js) once signed in.
 const AuthContext = createContext(null);
 
-const DEMO_USER = { uid: 'demo', id: 'demo', email: 'demo@local', displayName: 'Demo', user_metadata: {}, demo: true };
 const toUser = (session) => {
   const u = session?.user;
   // Anonymous sessions are not an account (Alexia): treated as signed out.
@@ -20,35 +15,24 @@ const toUser = (session) => {
     uid: u.id,
     id: u.id,
     email: u.email,
-    displayName: meta.name || meta.display_name || null,
+    displayName: meta.display_name || meta.full_name || meta.name || null,
     user_metadata: meta,
   };
 };
 
 export function AuthProvider({ children }) {
-  const [account, setAccount] = useState(supabase ? undefined : DEMO_USER);
-  const [guestMode, setGuestMode] = useState(false);
+  const [user, setUser] = useState(/** @type {ReturnType<typeof toUser> | undefined} */ (supabase ? undefined : null));
 
   useEffect(() => {
     if (!supabase) return undefined;
-    const signedIn = (session) => {
-      const next = toUser(session);
-      setAccount(next);
-      if (next) setGuestMode(false);
-    };
-    supabase.auth.getSession().then(({ data }) => signedIn(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => signedIn(session));
+    // INITIAL_SESSION restores the stored session through the same stream as logout.
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(toUser(session));
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
-  // „Continuă în modul demo local” (login screen): the demo user, nothing synced.
-  const user = guestMode && !account ? DEMO_USER : account;
-  const value = {
-    user,
-    guest: !!user?.demo,
-    enterGuest: () => setGuestMode(true),
-    exitGuest: () => setGuestMode(false),
-  };
+  const value = { user, guest: !user };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -57,35 +41,36 @@ export const useAuth = () => useContext(AuthContext);
 // ---- actions for the login / register / account screens -----------------------
 // Errors are thrown with a `code` the screens turn into Romanian messages.
 const fail = (error) => {
-  const e = new Error(error.message);
-  e.code = error.code ?? error.name;
-  e.status = error.status;
-  throw e;
+  throw Object.assign(new Error(error.message), {
+    code: error.code ?? error.name,
+    status: error.status,
+  });
 };
 
 export async function signIn(email, password) {
-  if (!supabase) return;
+  if (!supabase) fail({ code: 'missing_config' });
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) fail(error);
 }
 
 // Returns { needsConfirmation } when the project requires email confirmation.
 export async function signUp(email, password, name) {
-  if (!supabase) return { needsConfirmation: false };
+  if (!supabase) fail({ code: 'missing_config' });
   const { data, error } = await supabase.auth.signUp({ email, password, options: { data: name ? { name, display_name: name } : {} } });
   if (error) fail(error);
   return { needsConfirmation: !data.session };
 }
 
 export async function signOut() {
-  if (!supabase) return;
-  const { error } = await supabase.auth.signOut();
+  if (!supabase) fail({ code: 'missing_config' });
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) fail(error);
 }
 
 // Supabase Auth error codes → message for the user.
 export function authErrorMessage(e) {
   const code = e?.code ?? '';
+  if (code === 'missing_config') return 'Conexiunea la Supabase nu este configurată.';
   const msg = (e?.message ?? '').toLowerCase();
   if (code === 'invalid_credentials' || msg.includes('invalid login')) return 'Email sau parolă incorectă.';
   if (code === 'email_not_confirmed') return 'Confirmă-ți emailul (verifică inbox-ul), apoi intră în cont.';

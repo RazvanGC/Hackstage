@@ -19,24 +19,23 @@ import { colors } from '../theme';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function AuthGuard({ children }) {
-  const { user, guest } = useAuth();
+  const { user } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (user === undefined && !guest) return;
+    if (user === undefined) return;
     const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
-    if (!user && !guest && !onAuthScreen) {
+    if (!user && !onAuthScreen) {
       router.replace('/login');
-    } else if ((user || guest) && onAuthScreen) {
+    } else if (user && onAuthScreen) {
       router.replace('/');
     }
-  }, [user, guest, segments, router]);
+  }, [user, segments, router]);
 
-  // Location pings feed the heatmap: only for a signed-in account, not the
-  // local demo (guest). Stopped on logout or when the account changes.
+  // Stop tracking on logout or when the account changes.
   useEffect(() => {
-    const allowed = !!user?.id && !guest;
+    const allowed = !!user?.id;
     setLocationTrackingAllowed(allowed);
     if (!allowed) {
       stopLocationTracking();
@@ -52,7 +51,7 @@ function AuthGuard({ children }) {
       active = false;
       stopLocationTracking();
     };
-  }, [user?.id, guest]);
+  }, [user?.id]);
 
   return children;
 }

@@ -260,11 +260,11 @@ function StageHighlight({ stats, onPress }) {
 }
 
 export default function AccountScreen() {
-  const { user, guest, exitGuest } = useAuth();
-  return user ? <Account key={user.id} user={user} guest={guest} exitGuest={exitGuest} /> : null;
+  const { user } = useAuth();
+  return user ? <Account key={user.id} user={user} />: null;
 }
 
-function Account({ user, guest, exitGuest }) {
+function Account({ user }) {
   const insets = useSafeAreaInsets();
   const events = useEvents();
   const festivals = useFestivals();
@@ -283,8 +283,7 @@ function Account({ user, guest, exitGuest }) {
   const [message, setMessage] = useState('');
   const close = () => open('');
   async function logout() {
-    // Local demo (guest, Adriana): back to the login screen, nothing to sign out of.
-    if (guest) return exitGuest();
+    close();
     try {
       await signOut();
     } catch {
@@ -370,6 +369,7 @@ function Account({ user, guest, exitGuest }) {
           </LinearGradient>
           <View style={{ flex: 1, gap: 4 }}>
             <Label style={styles.name}>{profile.name}</Label>
+            <Label style={styles.small} numberOfLines={1} adjustsFontSizeToFit>{user.email}</Label>
             {!!preference && (
               <Label style={styles.small} numberOfLines={2}>
                 {preference}
@@ -462,6 +462,9 @@ function Account({ user, guest, exitGuest }) {
             onPress={() => open('history')}
           />
         </View>
+        <Pressable accessibilityRole="button" style={[styles.edit, { minHeight: 44 }]} onPress={logout}>
+          <Label style={{ color: '#ff949c' }}>Deconectează-te</Label>
+        </Pressable>
       </ScrollView>
 
       <Modal
@@ -520,7 +523,7 @@ function Account({ user, guest, exitGuest }) {
               list.map((item) => <Concert key={item.id} item={item} close={close} />)}
             {mode === 'settings' && (
               <>
-                <Label>{guest ? 'Mod demo local' : user.email}</Label>
+                <Label>{user.email}</Label>
                 <Label style={s.muted}>
                   Preferințele și salvările sunt sincronizate cu contul tău.
                 </Label>

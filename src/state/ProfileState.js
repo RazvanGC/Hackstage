@@ -8,7 +8,6 @@ import { scheduleEvents, visitAdvice } from '../data/visitTiming';
 import { supabase } from '../lib/supabase';
 import { accountStore } from '../services/account';
 import { updateProfile } from '../services/db';
-import { localAccountStore } from '../services/localAccount';
 
 const ProfileContext = createContext(null);
 export const useProfile = () => useContext(ProfileContext);
@@ -23,14 +22,7 @@ export function ProfileProvider({ children }) {
 }
 
 function Session({ user, children }) {
-  // Supabase account (festival_profiles); on the phone without Supabase or for
-  // the local demo user (guest), so the app still works in Expo Go.
-  const remote = !!supabase && !user?.demo;
-  const store = useMemo(
-    () => (remote ? accountStore(supabase, user?.id) : localAccountStore(user)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [remote, user?.id]
-  );
+  const store = useMemo(() => accountStore(supabase, user?.id), [user?.id]);
   const [record, setRecord] = useState(null);
   const [timing, setTiming] = useState(null);
   const [failed, setFailed] = useState('');
@@ -90,7 +82,7 @@ function Session({ user, children }) {
     try {
       setRecord(await store.save(next, record));
       // Name + genres also feed the Supabase profile (Marius: recommendations); offline is fine.
-      if (remote) {
+      if (user?.id) {
         updateProfile(user.id, { name: next.name, tastes: next.genres }).catch((e) =>
           console.warn('[profile] sync failed:', e?.message ?? e)
         );
