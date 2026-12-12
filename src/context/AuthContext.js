@@ -13,7 +13,8 @@ const AuthContext = createContext(null);
 const DEMO_USER = { uid: 'demo', id: 'demo', email: 'demo@local', displayName: 'Demo', user_metadata: {}, demo: true };
 const toUser = (session) => {
   const u = session?.user;
-  if (!u) return null;
+  // Anonymous sessions are not an account (Alexia): treated as signed out.
+  if (!u || u.is_anonymous) return null;
   const meta = u.user_metadata ?? {};
   return {
     uid: u.id,

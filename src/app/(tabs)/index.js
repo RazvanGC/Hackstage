@@ -63,7 +63,7 @@ export default function Home() {
 
       <SectionHeader title="Concerte" action="Vezi tot" onAction={() => openNibiru(NIBIRU_URL)} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
-        {events.map((e) => (
+        {events.filter(e=>!e.ended).map((e) => (
           <EventCard key={e.id} event={e} onPress={() => (e.live ? openStory(e.areaId) : openNibiru(e.url))} />
         ))}
       </ScrollView>

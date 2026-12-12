@@ -59,12 +59,13 @@ function fakeCoords() {
 
 // ---- queue -------------------------------------------------------------------
 let queueLock = Promise.resolve();
-const withQueue = (fn) => {
+const withQueue = (userId, fn) => {
+  const key = QUEUE_KEY + ':' + userId;
   const run = queueLock.then(async () => {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
+    const raw = await AsyncStorage.getItem(key);
     const q = raw ? JSON.parse(raw) : [];
     const next = await fn(q);
-    if (next) await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(next.slice(-MAX_QUEUE)));
+    if (next) await AsyncStorage.setItem(key, JSON.stringify(next.slice(-MAX_QUEUE)));
   });
   queueLock = run.catch(() => {});
   return run;
@@ -81,20 +82,20 @@ export async function flushPings() {
   try {
     for (;;) {
       if (!trackingAllowed) return;
+      const session = await ensureSession();
+      if (!session) return;
       let batch = [];
-      await withQueue((q) => {
+      await withQueue(session.user.id, (q) => {
         batch = q.slice(0, BATCH);
       });
       if (!batch.length) return;
-      const session = await ensureSession();
-      if (!session || !trackingAllowed) return;
       const { error } = await supabase.from('location_pings').insert(batch);
       if (error) {
         console.warn('[location] ping upload failed, will retry:', error.message);
         return;
       }
       // Drop what was sent; pings queued meanwhile were appended after it.
-      await withQueue((q) => q.slice(batch.length));
+      await withQueue(session.user.id, (q) => q.slice(batch.length));
     }
   } catch (e) {
     console.warn('[location] flush error:', e?.message ?? e);
@@ -129,8 +130,10 @@ async function handleFix(loc, source) {
 
   lastSentAt = now;
   lastSentArea = areaId;
-  // user_id is filled in by the database (default auth.uid()).
+  const session = await ensureSession();
+  if (!session) return;
   const ping = {
+    user_id: session.user.id,
     lat: coords.latitude,
     lng: coords.longitude,
     accuracy_m: coords.accuracy != null ? Math.round(coords.accuracy) : null,
@@ -138,7 +141,7 @@ async function handleFix(loc, source) {
     source,
     recorded_at: new Date(at).toISOString(),
   };
-  await withQueue((q) => [...q, ping]);
+  await withQueue(session.user.id, (q) => [...q, ping]);
   await flushPings();
 }
 
@@ -147,7 +150,7 @@ async function handleFix(loc, source) {
 try {
   TaskManager.defineTask(BACKGROUND_TASK, async ({ data, error }) => {
     if (error) return;
-    const locs = data?.locations;
+    const locs = data && typeof data === 'object' && 'locations' in data && Array.isArray(data.locations) ? data.locations : [];
     if (locs?.length) await handleFix(locs[locs.length - 1], 'background');
   });
 } catch (e) {
@@ -229,7 +232,10 @@ export function stopLocationTracking() {
   heartbeat = null;
   appStateSub?.remove();
   appStateSub = null;
-  setCurrent({ status: 'idle' });
+  lastFix = null;
+  lastSentAt = 0;
+  lastSentArea = undefined;
+  setCurrent({ status: 'idle', coords: null, area: null, updatedAt: null });
   Location.hasStartedLocationUpdatesAsync(BACKGROUND_TASK)
     .then((on) => on && Location.stopLocationUpdatesAsync(BACKGROUND_TASK))
     .catch(() => {});
@@ -275,7 +281,7 @@ async function startBackground() {
         activityType: Location.ActivityType.Fitness,
         foregroundService: {
           notificationTitle: 'Nibiru Heatmap',
-          notificationBody: 'Contribui anonim la harta aglomerației',
+          notificationBody: 'Locația contului tău contribuie la harta aglomerației',
           notificationColor: '#FFA0D1',
         },
       });

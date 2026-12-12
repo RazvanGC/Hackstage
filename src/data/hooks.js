@@ -2,6 +2,7 @@
 // Supabase when configured (.env.local) and by mock.js otherwise. Return
 // shapes are the same either way, so screens never need to know.
 import { useMemo } from 'react';
+import { forecast } from './visitTiming';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -50,11 +51,12 @@ export function useFood() {
   );
 }
 
-// Concerts (live / tonight first), joined with their venue. Program is static for now.
+// Concerts (live / tonight first), joined with their venue.
 export function useEvents() {
-  const areas = useAreas();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => EVENTS.map((e) => ({ ...e, area: areaById(e.areaId) })), [areas]);
+  const {events} = useProfile();
+  return useMemo(() => events.map(event => ({
+    ...event, poster:EVENTS.find(item=>item.id===event.id)?.poster,area:areaById(event.areaId)
+  })),[events]);
 }
 
 export const useFestivals = () => FESTIVALS;
@@ -96,6 +98,23 @@ export function useLives() {
   const areas = useAreas();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => LIVES.map((l) => ({ ...l, area: areaById(l.areaId) })), [areas]);
+}
+
+// Zones (and Alexia's account advice) share the same forecast: from the live
+// crowd snapshots when Supabase is configured (never the demo crowd); without
+// Supabase, the local ML forecast on simulated data (Adriana), so the demo works.
+export function useForecastAreas() {
+  const { timing } = useProfile();
+  const local = useAreas();
+  return useMemo(() => {
+    if (!isSupabaseConfigured) return local;
+    if (!timing) return [];
+    return AREAS.flatMap((area) => {
+      const points = forecast(timing.snapshots.filter((row) => row.area_id === area.id), timing.now);
+      if (!points) return [];
+      return [{ ...area, crowd: [points[0].percent / 100], forecast: { 30: points[2].percent / 100, 60: points[4].percent / 100 } }];
+    });
+  }, [timing, local]);
 }
 
 // Without ML output yet: taste match + room to move, so two people still get
@@ -140,7 +159,9 @@ export function useRecommendations() {
       areaId,
       area: areas.find((a) => a.id === areaId) ?? areaById(areaId),
       pick: personal.get(areaId),
-    })).filter((r) => r.area);
+    }))
+      .filter((r) => r.area)
+      .map((r) => ({ ...r, hasForecast: !!r.area.forecast }));
   }, [recommendations, areas, me.tastes, picks, forecasts, genres, activities, avoidCrowded, horizon]);
 }
 

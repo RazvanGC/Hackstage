@@ -1,7 +1,7 @@
 // Shared Supabase client. Configure it in .env.local (see .env.example):
 //   EXPO_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 //   EXPO_PUBLIC_SUPABASE_KEY=<publishable / anon key>
-// Without them `supabase` is null and the app keeps running on mock data.
+// Authentication requires the project URL and publishable key.
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
@@ -33,10 +33,12 @@ if (supabase && Platform.OS !== 'web') {
 
 // The signed-in user's session (login / register screens, Supabase Auth), or
 // null before login. Pings and uploads wait in their queues until there is one.
+// Anonymous sessions don't count: background work must never sign a user back
+// in after logout.
 export async function ensureSession() {
   if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  return data.session ?? null;
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user && !session.user.is_anonymous ? session : null;
 }
 
 export async function currentUserId() {

@@ -33,14 +33,26 @@ function AuthGuard({ children }) {
     }
   }, [user, guest, segments, router]);
 
+  // Location pings feed the heatmap: only for a signed-in account, not the
+  // local demo (guest). Stopped on logout or when the account changes.
   useEffect(() => {
-    setLocationTrackingAllowed(!!user && !guest);
-    if (user && !guest) {
-      startLocationTracking().catch((error) => console.warn('[location] start failed:', error.message));
-    } else if (guest || user === null) {
+    const allowed = !!user?.id && !guest;
+    setLocationTrackingAllowed(allowed);
+    if (!allowed) {
       stopLocationTracking();
+      return undefined;
     }
-  }, [user, guest]);
+    let active = true;
+    startLocationTracking()
+      .then(() => {
+        if (!active) stopLocationTracking();
+      })
+      .catch((error) => console.warn('[location] start failed:', error.message));
+    return () => {
+      active = false;
+      stopLocationTracking();
+    };
+  }, [user?.id, guest]);
 
   return children;
 }
@@ -67,6 +79,7 @@ export default function RootLayout() {
             {/* Profile here (not only in the tabs): the Journey screen reads the saved concerts too. */}
             <ProfileProvider>
               <Stack
+                id="Root"
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: colors.bg },

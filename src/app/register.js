@@ -22,6 +22,7 @@ export default function Register() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
 
@@ -38,12 +39,17 @@ export default function Register() {
       setError('Parola trebuie să aibă cel puțin 6 caractere.');
       return;
     }
+    setConfirmation('');
     setError('');
     setLoading(true);
     try {
       const { needsConfirmation } = await signUp(email.trim(), password, displayName.trim());
       // With a session, AuthGuard din _layout.js redirecționează automat spre /
-      if (needsConfirmation) setError('Cont creat! Confirmă-ți emailul (verifică inbox-ul), apoi intră în cont.');
+      if (needsConfirmation) {
+        setConfirmation('Verifică adresa ' + email.trim() + ' și confirmă contul din linkul primit. Apoi intră în cont.');
+        setPassword('');
+        setConfirm('');
+      }
     } catch (e) {
       setError(authErrorMessage(e));
     } finally {
@@ -116,6 +122,7 @@ export default function Register() {
             secureTextEntry
           />
 
+          {!!confirmation && <Text accessibilityLiveRegion="polite" style={{color:colors.blue}}>{confirmation}</Text>}
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Pressable
