@@ -22,8 +22,7 @@ import { openNibiru } from '../../lib/links';
 import { ActivityList } from '../../components/Activities';
 import { interests } from '../../data/activities';
 import BookmarkButton from '../../components/BookmarkButton';
-import { supabase } from '../../lib/supabase';
-import { useAuth } from '../../context/AuthContext';
+import { signOut, useAuth } from '../../context/AuthContext';
 import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
 import { FESTIVAL, areaById, EVENTS } from '../../data/mock';
 import { confirm, editions, insights, genres, toggle } from '../../data/profile';
@@ -287,8 +286,7 @@ function Account({ user, guest, exitGuest }) {
     // Local demo (guest, Adriana): back to the login screen, nothing to sign out of.
     if (guest) return exitGuest();
     try {
-      const { error } = await supabase.auth.signOut({ scope: 'local' });
-      if (error) throw error;
+      await signOut();
     } catch {
       close();
       setMessage('Deconectarea a eșuat. Încearcă din nou.');
