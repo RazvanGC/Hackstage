@@ -43,7 +43,16 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#FFA0D1",
+          "sounds": [],
+          "iosDisplayInForeground": true
+        }
+      ]
     ],
     "scheme": "nibiruheatmap",
     "backgroundColor": "#000000"
