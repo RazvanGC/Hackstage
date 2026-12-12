@@ -1,0 +1,36 @@
+{
+  "start_date": "2027-07-01",
+  "timezone": "Europe/Bucharest",
+  "days": 14,
+  "seed": 42,
+  "response_rate": 0.18,
+  "noise_fraction": 0.012,
+  "movement_fraction": 0.65,
+  "capacities_estimated": {
+    "promenada": 4000,
+    "beraria": 1200,
+    "arena": 5000,
+    "parc": 1600,
+    "planete": 900,
+    "thefool": 450,
+    "hype": 500,
+    "kfc": 160,
+    "tacobell": 120,
+    "burgerfactory": 150,
+    "trevi": 110,
+    "baneasa": 120,
+    "splendid": 100,
+    "cartofisserie": 100
+  },
+  "events": [
+    {"artist": "Irina Rimes", "location_id": "promenada", "day_offsets": [0], "start_time": "21:45", "duration_minutes": 105, "popularity": 0.95},
+    {"artist": "Luis Gabriel", "location_id": "beraria", "day_offsets": [0], "start_time": "23:30", "duration_minutes": 75, "popularity": 0.85},
+    {"artist": "Iuly Neamțu", "location_id": "beraria", "day_offsets": [3], "start_time": "22:00", "duration_minutes": 90, "popularity": 0.8},
+    {"artist": "Leo de la Roșiori", "location_id": "arena", "day_offsets": [49], "start_time": "21:30", "duration_minutes": 90, "popularity": 0.9},
+    {"artist": "Pulse Theory", "location_id": "beraria", "start_time": "19:30", "duration_minutes": 60, "popularity": 0.5},
+    {"artist": "Tide Club", "location_id": "arena", "start_time": "20:00", "duration_minutes": 90, "popularity": 0.65},
+    {"artist": "Echo Atlas", "location_id": "promenada", "start_time": "21:00", "duration_minutes": 30, "popularity": 0.6},
+    {"artist": "Iris Nova", "location_id": "promenada", "start_time": "21:30", "duration_minutes": 75, "popularity": 0.75},
+    {"artist": "Flux Mode", "location_id": "beraria", "start_time": "22:30", "duration_minutes": 60, "popularity": 0.7}
+  ]
+}

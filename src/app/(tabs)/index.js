@@ -6,27 +6,29 @@ import { Bell, Search } from 'lucide-react-native';
 import PostCard, { openPlace } from '../../components/PostCard';
 import EventCard from '../../components/home/EventCard';
 import FestivalCarousel from '../../components/home/FestivalCarousel';
+import { ActivityIdeas } from '../../components/Activities';
 import FoodCard from '../../components/home/FoodCard';
-import RecommendationCard from '../../components/home/RecommendationCard';
+import SearaTaCard from '../../components/journey/SearaTaCard';
 import SectionHeader, { GUTTER } from '../../components/home/SectionHeader';
 import StageBubble from '../../components/home/StageBubble';
-import { useEvents, useFeed, useFestivals, useFood, useRecommendations, useStories } from '../../data/hooks';
+import { useEvents, useFeed, useFestivals, useFood, useStories } from '../../data/hooks';
 import { NIBIRU_URL } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { openNibiru } from '../../lib/links';
 import { colors, fonts, radius, space } from '../../theme';
 
 const openStory = (id) => router.push({ pathname: '/stage/[id]', params: { id } });
 const FESTIVALS_AFTER = 2; // the festivals block sits after this many posts
 
-// Home: stories (official cameras + venues) → picks for you → concerts → food → feed.
+// Home: stories (official cameras + venues) → „Seara ta” → concerts → food → feed.
 export default function Home() {
   const insets = useSafeAreaInsets();
   const stories = useStories();
-  const recs = useRecommendations();
   const events = useEvents();
   const food = useFood();
   const festivals = useFestivals();
   const feed = useFeed();
+  const { unreadCount } = useAppState();
 
   const items = useMemo(
     () => [...feed.slice(0, FESTIVALS_AFTER), { id: 'festivals', block: true }, ...feed.slice(FESTIVALS_AFTER)],
@@ -44,9 +46,9 @@ export default function Home() {
           <Pressable style={styles.iconBtn} accessibilityLabel="Caută">
             <Search size={20} color={colors.text} />
           </Pressable>
-          <Pressable style={styles.iconBtn} accessibilityLabel="Notificări">
+          <Pressable style={styles.iconBtn} accessibilityLabel="Notificări" onPress={() => router.push('/notifications')}>
             <Bell size={20} color={colors.text} />
-            <View style={styles.badge} />
+            {unreadCount > 0 && <View style={styles.badge} />}
           </Pressable>
         </View>
       </View>
@@ -57,19 +59,16 @@ export default function Home() {
         ))}
       </ScrollView>
 
-      <SectionHeader title="Pentru tine" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
-        {recs.map((r, i) => (
-          <RecommendationCard key={r.areaId} rec={r} tone={i % 2 === 0 ? 'pink' : 'blue'} onPress={() => openStory(r.areaId)} />
-        ))}
-      </ScrollView>
+      <SearaTaCard />
 
       <SectionHeader title="Concerte" action="Vezi tot" onAction={() => openNibiru(NIBIRU_URL)} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
-        {events.map((e) => (
+        {events.filter(e=>!e.ended).map((e) => (
           <EventCard key={e.id} event={e} onPress={() => (e.live ? openStory(e.areaId) : openNibiru(e.url))} />
         ))}
       </ScrollView>
+
+      <ActivityIdeas home />
 
       <SectionHeader title="Mâncare și băuturi" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>

@@ -2,9 +2,11 @@ import { Tabs } from 'expo-router';
 import TabBar from '../../components/TabBar';
 import { colors } from '../../theme';
 
+// ProfileProvider lives in the root layout (src/app/_layout.js).
 export default function TabsLayout() {
   return (
     <Tabs
+      id="HomeTabs"
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
     >

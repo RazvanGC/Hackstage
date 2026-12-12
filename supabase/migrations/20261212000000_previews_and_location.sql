@@ -1,6 +1,6 @@
 -- Nibiru Heatmap: previews (short videos) + location pings + crowd heatmap.
 -- Run in Supabase: SQL Editor → paste → Run (or `supabase db push`).
--- Also enable: Authentication → Providers → Anonymous sign-ins (until real login exists).
+-- The app uses Supabase Auth email sessions for uploads and pings.
 
 -- ---------------------------------------------------------------------------
 -- Areas: mirrors src/data/mock.js + src/data/geo.js (id, capacity, geofence).
