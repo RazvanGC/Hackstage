@@ -24,7 +24,26 @@
       "expo-router",
       "expo-font",
       "expo-image",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Nibiru Heatmap folosește camera ca să filmezi preview-uri scurte din festival.",
+          "microphonePermission": "Nibiru Heatmap folosește microfonul ca preview-urile tale să aibă sunet.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Locația ta (anonimă) arată pe hartă cât de aglomerată e fiecare zonă și ne spune din ce zonă postezi.",
+          "locationAlwaysAndWhenInUsePermission": "Cu locația și în fundal, harta aglomerației rămâne corectă chiar dacă închizi aplicația.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-video"
     ],
     "scheme": "nibiruheatmap",
     "backgroundColor": "#000000"

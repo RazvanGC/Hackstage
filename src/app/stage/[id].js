@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Eye, Footprints, Heart, MessageCircle, X } from 'lucide-react-native';
@@ -13,6 +14,20 @@ import { colors, fonts, heatColor, radius, space } from '../../theme';
 
 const DURATION = 5000; // ms per post
 const HOLD = 220; // press longer than this pauses instead of skipping
+// Video previews (filmed with "+") last as long as the clip.
+const durationOf = (post) => (post?.videoUrl && post.durationS ? post.durationS * 1000 : DURATION);
+
+function StoryVideo({ uri, paused }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+    p.play();
+  });
+  useEffect(() => {
+    if (paused) player.pause();
+    else player.play();
+  }, [paused, player]);
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
+}
 
 // Instagram-style viewer for one story: a venue, or the official Nibiru account.
 // Tap right → next, tap left → previous, hold → pause.
@@ -33,6 +48,7 @@ export default function StageStories() {
   const pressStart = useRef(0);
   const closing = useRef(false);
   const away = useRef(false); // comments open on top
+  const [paused, setPaused] = useState(false); // held down or comments open
 
   const close = useCallback(() => {
     if (closing.current) return;
@@ -51,12 +67,12 @@ export default function StageStories() {
       progress.setValue(from);
       Animated.timing(progress, {
         toValue: 1,
-        duration: DURATION * (1 - from),
+        duration: durationOf(posts[indexRef.current]) * (1 - from),
         easing: Easing.linear,
         useNativeDriver: false,
       }).start(({ finished }) => finished && next());
     },
-    [progress, next]
+    [progress, next, posts]
   );
 
   const pause = () =>
@@ -75,6 +91,7 @@ export default function StageStories() {
     useCallback(() => {
       if (away.current) {
         away.current = false;
+        setPaused(false);
         play(pausedAt.current);
       }
     }, [play])
@@ -89,10 +106,12 @@ export default function StageStories() {
 
   const onPressIn = () => {
     pressStart.current = Date.now();
+    setPaused(true);
     pause();
   };
 
   const onPressOut = (e) => {
+    setPaused(false);
     if (Date.now() - pressStart.current > HOLD) return play(pausedAt.current);
     if (e.nativeEvent.pageX < width / 3) {
       if (indexRef.current > 0) setIndex((i) => i - 1);
@@ -121,6 +140,7 @@ export default function StageStories() {
 
   const onComments = () => {
     pause();
+    setPaused(true);
     away.current = true;
     openComments(post.id);
   };
@@ -129,6 +149,7 @@ export default function StageStories() {
     <View style={styles.screen}>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={onPressIn} onPressOut={onPressOut}>
         <Image source={post.media} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} />
+        {!!post.videoUrl && <StoryVideo key={post.id} uri={post.videoUrl} paused={paused} />}
       </Pressable>
 
       <LinearGradient

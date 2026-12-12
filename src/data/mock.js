@@ -150,6 +150,10 @@ export const FOOD = [
   { id: 'cartofisserie', name: 'Cartofisserie', kind: 'Cartofi', wait: 2, walkMin: 4, x: 200, y: 400, crowd: [0.3, 0.28, 0.26, 0.25, 0.24, 0.22, 0.2], cover: img('1573080496219-bb080dd4f877') },
 ];
 
+// Demo previews for src/services/previews.js when Supabase isn't configured.
+// Empty: the official cameras are posts now (INITIAL_POSTS).
+export const LIVES = [];
+
 // Busy spots without a page of their own (shown on the map only).
 export const ZONES = [{ id: 'gate', name: 'Intrare', x: 72, y: 40, crowd: [0.7, 0.62, 0.55, 0.45, 0.4, 0.36, 0.33] }];
 
