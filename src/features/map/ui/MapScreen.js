@@ -16,7 +16,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { colors, fonts } from '../../../theme';
-import BottomNav from '../../../components/BottomNav';
 import MapCanvasLoader from '../engine/MapCanvasLoader';
 import { useCamera } from '../engine/useCamera';
 import { useMapGestures } from '../engine/useMapGestures';
@@ -37,6 +36,7 @@ import { compatibility, getFestivalSchedule, getUserProfile } from '../integrati
 import { createMapActions } from '../integration/assistantActions';
 import { MAP_EVENT_TYPES, mapEvents } from '../integration/mapEvents';
 import { buildDayHistory } from '../integration/locationHistory';
+import { selectionForArea } from '../integration/appAreas';
 import { formatClock } from '../sim/scenario';
 import TopBar from './TopBar';
 import MapControls from './MapControls';
@@ -53,7 +53,7 @@ import { FriendDetails, FriendHeader } from './details/FriendDetails';
 import { ActivityDetails, ActivityHeader } from './details/ActivityDetails';
 
 const TOP_UI = 150; // înălțimea barei de sus (căutare + filtre + 3D/2D), fără safe area
-const NAV_H = 68;
+const NAV_H = 68; // bara de tab-uri a aplicației (components/TabBar)
 const BOTTOM_CARD = 210; // cronologie + cardul de festival
 const SESSION_CARD = 330;
 const SHEET_PEEK = 0.48;
@@ -385,18 +385,21 @@ export default function MapScreen() {
     });
   }, []);
 
-  // ---------- deep link-uri: nibiruheatmap://map?poi=… / friend / activity / zone ----------
+  // ---------- deep link-uri: nibiruheatmap://map?poi=… / friend / activity / zone,
+  // plus ?area=<id> trimis de Home (id-urile aplicației, vezi integration/appAreas.js) ----------
   useEffect(() => {
     // după primul cadru, ca harta să fie montată
     const id = requestAnimationFrame(() => {
-      if (params.poi) select({ type: 'poi', id: String(params.poi) });
+      const area = selectionForArea(params.area ? String(params.area) : null);
+      if (area) select(area);
+      else if (params.poi) select({ type: 'poi', id: String(params.poi) });
       else if (params.friend) select({ type: 'friend', id: String(params.friend) });
       else if (params.activity) select({ type: 'activity', id: String(params.activity) });
       else if (params.zone) select({ type: 'zone', id: String(params.zone) });
       else if (params.stageZone) setPanel('festival');
     });
     return () => cancelAnimationFrame(id);
-  }, [params.poi, params.friend, params.activity, params.zone, params.stageZone, select]);
+  }, [params.area, params.poi, params.friend, params.activity, params.zone, params.stageZone, select]);
 
   // ---------- intro: zbor din 2D în 3D după primul layout ----------
   const onLayout = useCallback(
@@ -529,8 +532,6 @@ export default function MapScreen() {
           </>
         )}
       </View>
-
-      <BottomNav active="map" />
 
       <BottomSheet
         open={sheetOpen}

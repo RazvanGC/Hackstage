@@ -48,7 +48,7 @@ npx expo start         # apoi: i = iOS, a = Android, w = web
 ## Arhitectura pe scurt
 
 ```
-src/app/map.js                  ruta /map (doar re-exportă ecranul)
+src/app/(tabs)/map.js           tab-ul Hartă (doar re-exportă ecranul)
 src/features/map/
   constants.js                  sistemul de coordonate, limite cameră, praguri LOD, interval simulare
   data/       DATE STATICE      geometrie, POI-uri, zone, graf pietonal, prieteni, moduri, review-uri
@@ -88,9 +88,10 @@ Formulele sunt documentate în `engine/camera.js`.
 
 | Fișier | Rol |
 | --- | --- |
-| `src/app/map.js` | Ruta `/map`. Doar re-exportă `MapScreen`. |
+| `src/app/(tabs)/map.js` | Tab-ul „Hartă”. Doar re-exportă `MapScreen`; acceptă `?area=<id>` de la Home. |
 | `src/app/_layout.js` | Adăugat `GestureHandlerRootView` (necesar pentru gesturi) și tranziție `fade` între ecrane. |
-| `src/components/BottomNav.js` | Tab-urile Home și Hartă navighează acum între `/` și `/map`. |
+| `src/components/TabBar.js` | Bara de tab-uri a aplicației (a echipei); harta lasă loc pentru ea jos. |
+| `features/map/integration/appAreas.js` | Traduce id-urile din Home (`promenada`, `beraria`, `kfc`…) în selecții pe hartă. |
 | `src/theme.js` | Adăugat `crowdColors` (verde → roșu intens + gri), refolosibile în alte ecrane. |
 | `eslint.config.js` | Generat de `npx expo lint` (config-ul standard Expo). |
 | `package.json` | Dependențe noi (prin `expo install`): Skia, Reanimated, Worklets, Gesture Handler, react-dom/react-native-web. Scripturi: `check:map`, `map:icons`, `map:snapshot`, `postinstall` (wasm Skia). |

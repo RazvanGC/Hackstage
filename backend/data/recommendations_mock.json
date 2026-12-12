@@ -1,0 +1,54 @@
+{
+  "stages": [
+    {
+      "id": "main",
+      "name": "Main Stage",
+      "genres": ["rock", "pop"],
+      "activities": ["concert"],
+      "vibes": ["energetic"],
+      "popularity": 0.9
+    },
+    {
+      "id": "beach",
+      "name": "Beach Stage",
+      "genres": ["electronic", "house"],
+      "activities": ["dj set"],
+      "vibes": ["relaxed"],
+      "popularity": 0.7
+    },
+    {
+      "id": "promenada",
+      "name": "Scena Promenada",
+      "genres": ["world"],
+      "activities": ["dance", "live performance"],
+      "vibes": ["energetic"],
+      "popularity": 0.5
+    },
+    {
+      "id": "planet",
+      "name": "Planet Dome",
+      "genres": ["electronic", "techno"],
+      "activities": ["silent disco", "dj set"],
+      "vibes": ["energetic"],
+      "popularity": 0.6
+    }
+  ],
+  "users": [
+    {
+      "name": "Exemplu electronic",
+      "genres": ["electronic"],
+      "activities": ["dj set"],
+      "vibes": [],
+      "liked_stage_ids": ["beach"],
+      "disliked_stage_ids": []
+    },
+    {
+      "name": "Exemplu concert",
+      "genres": ["rock"],
+      "activities": ["concert"],
+      "vibes": ["energetic"],
+      "liked_stage_ids": [],
+      "disliked_stage_ids": []
+    }
+  ]
+}

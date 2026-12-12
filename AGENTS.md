@@ -42,6 +42,6 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Live Map module
 
-The NIBIRU Live Map lives in `src/features/map/` (route `src/app/map.js`). Before changing it, read
+The NIBIRU Live Map lives in `src/features/map/` (tab `src/app/(tabs)/map.js`). Before changing it, read
 `docs/MAP_ARCHITECTURE.md` (what every file does) and `docs/ai/MAP_NOTES_FOR_AI.md` (SDK 58 gotchas:
 Skia PathBuilder, RNGH v3 hooks, shared values via `.set()`). Run `npm run check:map` and `npx expo lint` after edits.

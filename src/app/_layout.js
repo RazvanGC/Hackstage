@@ -1,4 +1,5 @@
-import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -11,9 +12,36 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
+import { AppStateProvider } from '../state/AppState';
+// Imported here so the background location task is defined at startup (top-level scope).
+import { startLocationTracking } from '../services/location';
 import { colors } from '../theme';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+
+function AuthGuard({ children }) {
+  const { user } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (user === undefined) return;
+    const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
+    if (!user && !onAuthScreen) {
+      router.replace('/login');
+    } else if (user && onAuthScreen) {
+      router.replace('/');
+    }
+  }, [user, segments, router]);
+
+  return children;
+}
 
 export default function RootLayout() {
+  // Location pings feed the heatmap, so they start as soon as the app opens.
+  useEffect(() => {
+    startLocationTracking();
+  }, []);
+
   const [fontsLoaded] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
@@ -30,13 +58,30 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: 'fade',
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        />
+        <AuthProvider>
+          <AuthGuard>
+            <AppStateProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.bg },
+                  animation: 'fade',
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="login" options={{ animation: 'fade' }} />
+                <Stack.Screen name="register" options={{ animation: 'fade' }} />
+                <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+                <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+                <Stack.Screen
+                  name="comments/[id]"
+                  options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
+                />
+              </Stack>
+            </AppStateProvider>
+          </AuthGuard>
+        </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
