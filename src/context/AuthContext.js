@@ -22,6 +22,9 @@ const toUser = (session) => {
     email: u.email,
     displayName: meta.name || meta.display_name || null,
     user_metadata: meta,
+    // 'organizer' opens the organizer panel. app_metadata is set only on the
+    // server (Supabase dashboard / service role), so users can't give it to themselves.
+    role: u.app_metadata?.role ?? null,
   };
 };
 

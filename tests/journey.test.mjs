@@ -16,12 +16,19 @@ import {
   options,
   progress,
   refresh,
+  reminders,
+  replanReason,
   skip,
   summary,
   swap,
   toggleFixed,
+  FILLS,
+  LATE_MIN,
+  LEAVE_NOTICE,
 } from '../src/journey/journey.js';
 import { toMin } from '../src/lib/clock.js';
+import { askAge, birthYearChoices, readAge, writeAge } from '../src/journey/age.js';
+import { withTickets } from '../src/organizer/panel.js';
 
 // ---- fixtures ----------------------------------------------------------------
 
@@ -377,6 +384,36 @@ test('journey: the age answered at check-in filters the plan', () => {
   assert.ok(!young.steps.some((s) => s.refId === 'ursus'), 'the answer wins over an older age in the profile');
 });
 
+test('journey: „Sari” at the age question plans only activities without an age limit', () => {
+  // The profile no longer brings a year (useMe: birthYear null), nothing answered.
+  const lover = demo({ year: DEMO.year, me: { birthYear: null, tastes: ['Petrecere'], likedPlaces: ['beraria'] } });
+  const skipped = checkIn(initialJourney(), ctxAt(DEMO.now, lover));
+  assert.equal(skipped.birthYear, null);
+  assert.ok(skipped.steps.length > 0, 'still gets an evening');
+  assert.ok(!skipped.steps.some((s) => s.refId === 'ursus'), 'no alcohol for an unknown age');
+  const answered = checkIn(initialJourney(), ctxAt(DEMO.now, lover), { birthYear: 1995 });
+  assert.ok(answered.steps.some((s) => s.refId === 'ursus'));
+});
+
+test('age question: years offered, what is saved and when to ask', () => {
+  const { years, initial } = birthYearChoices(DEMO.year);
+  assert.equal(years[0], DEMO.year - 90);
+  assert.equal(years.at(-1), DEMO.year - 6);
+  assert.ok(years.includes(initial));
+  assert.equal(initial, DEMO.year - 20);
+
+  assert.deepEqual(readAge(writeAge(2004)), { birthYear: 2004, asked: true });
+  assert.deepEqual(readAge(writeAge(null)), { birthYear: null, asked: true }, '„Sari” is remembered');
+  for (const raw of [null, '', '{', '{"birthYear":2004}', '{"asked":true,"birthYear":"2004"}'])
+    assert.equal(readAge(raw).birthYear, null, `broken value: ${raw}`);
+  assert.equal(readAge('{"asked":true,"birthYear":"x"}').asked, true);
+
+  assert.equal(askAge({ loaded: false, asked: true, birthYear: 2004 }), true, 'not read yet: ask');
+  assert.equal(askAge({ loaded: true, asked: false, birthYear: null }), true);
+  assert.equal(askAge({ loaded: true, asked: true, birthYear: null }), false, 'skipped: not again');
+  assert.equal(askAge({ loaded: true, asked: false, birthYear: 2004 }), false, 'known from the profile');
+});
+
 test('journey: done marks the step, the place and frees the rest of the slot', () => {
   const j1 = checkIn(initialJourney({ birthYear: 2004 }), ctxAt(DEMO.now));
   const step = j1.steps[0];
@@ -467,4 +504,122 @@ test('journey: progress and summary count places discovered', () => {
   assert.equal(s.steps.length, 1);
   assert.deepEqual(s.music, first.kind === 'concert' ? [first.refId] : []);
   assert.equal(logSignal(j, 'dwell', 'parc', { at: 'x', now: 1400 }, { minutes: 6 }).signals.at(-1).context.minutes, 6);
+});
+
+// ---- step 5: replanning by itself, reminders ------------------------------------
+
+const checkedIn = (input = demo({ year: DEMO.year })) => checkIn(initialJourney({ birthYear: 2004 }), ctxAt(DEMO.now, input));
+
+test('planner: each step keeps the crowd it was planned with', () => {
+  const steps = planEvening(demo({ crowdAt: flat(0.37) }));
+  assert.ok(steps.length > 0);
+  for (const s of steps) assert.equal(s.crowd, 0.37);
+});
+
+test('replanReason: late after LATE_MIN with nothing done, not before', () => {
+  const j = checkedIn();
+  const step = currentStep(j);
+  const at = (now) => replanReason(j, { now, crowdAt: flat(0.5) });
+  assert.equal(at(Math.max(step.start, j.now) + LATE_MIN - 1), null);
+  assert.equal(at(Math.max(step.start, j.now) + LATE_MIN), 'late');
+  assert.equal(replanReason(initialJourney(), { now: 2000, crowdAt: flat(0.5) }), null, 'not before check-in');
+});
+
+test('replanReason: an action after the start puts lateness off; a chosen step only counts once over', () => {
+  const j = checkedIn();
+  const step = currentStep(j);
+  assert.ok(step.end - step.start > LATE_MIN + 10, 'fixture: a long enough first step');
+  const reason = (jj, now, fixed) => replanReason(jj, { now, crowdAt: flat(0.5), fixed });
+  const later = j.steps.find((s) => s.status === 'planned' && s.id !== step.id);
+  const touched = accept(j, later.id, ctxAt(step.start + 10));
+  assert.equal(reason(touched, step.start + LATE_MIN), null, 'touched at +10');
+  assert.equal(reason(touched, step.start + 10 + LATE_MIN), 'late');
+
+  const chosen = accept(j, step.id, ctxAt(DEMO.now));
+  assert.equal(reason(chosen, step.start + LATE_MIN), null, '„Du-mă acolo”');
+  assert.equal(reason(chosen, step.end), 'late', 'its time is over');
+  assert.equal(reason(j, step.start + LATE_MIN, [step.refId]), null, 'a concert saved in the profile counts as chosen');
+});
+
+test('refresh late: replans from now, shows „Traseu refăcut”, logs it, and doesn\'t loop', () => {
+  const j = checkedIn();
+  const step = currentStep(j);
+  const now = Math.max(step.start, j.now) + LATE_MIN;
+  const r = refresh(j, ctxAt(now), replanReason(j, { now, crowdAt: flat(0.5) }));
+  assert.equal(r.replanned, 'late');
+  assert.equal(r.signals.at(-1).type, 'replan');
+  assert.equal(r.signals.at(-1).context.reason, 'late');
+  assert.ok(planned(r.steps).every((s) => s.status === 'done' || s.start >= now), 'nothing planned in the past');
+  assert.equal(replanReason(r, { now, crowdAt: flat(0.5) }), null, 'no second replan right away');
+  assertValid(r.steps, { ...demo(), now });
+
+  const next = currentStep(r);
+  assert.equal(markDone(r, next.id, ctxAt(now + 1)).replanned, null, 'the next action clears the label');
+  assert.equal(refresh(j, ctxAt(now), 'save').replanned, null, 'the bookmark is not „refăcut”');
+});
+
+test('replanReason: full when a step ahead fills up since it was planned', () => {
+  const j = checkedIn(demo({ year: DEMO.year, crowdAt: flat(0.2) }));
+  const step = currentStep(j);
+  const now = DEMO.now;
+  assert.ok(step.start > now, 'fixture: the first step is still ahead');
+  const busy = (venueId, level) => (id) => (id === venueId ? level : 0.2);
+  const reason = (jj, level, venueId = step.venueId) => replanReason(jj, { now, crowdAt: busy(venueId, level) });
+  assert.equal(reason(j, 0.2 + FILLS.rise - 0.01), null, 'small rise');
+  assert.equal(reason(j, 0.45), null, 'below FILLS.min');
+  assert.equal(reason(j, 0.7), 'full');
+
+  const later = activeSteps(j).find((s) => s.venueId !== step.venueId && s.start > step.end);
+  assert.equal(reason(j, 0.7, later.venueId), 'full', 'a later step counts too');
+
+  const atPlace = j.steps.filter((s) => s.venueId === step.venueId && s.status === 'planned');
+  const chosen = atPlace.reduce((jj, s) => accept(jj, s.id, ctxAt(now)), j);
+  assert.equal(reason(chosen, 0.7), null, 'chosen steps stay');
+
+  const input = demo({ year: DEMO.year, crowdAt: busy(step.venueId, 0.7) });
+  const r = refresh(j, ctxAt(now, input), 'full');
+  assert.equal(r.replanned, 'full');
+  assert.equal(reason(r, 0.7), null, 'planned again with the new crowd: no loop');
+  assertValid(r.steps, { ...input, now });
+});
+
+test('replanReason: soldout when the organizer sells out a ticket of a step ahead', () => {
+  const j = checkedIn();
+  const now = DEMO.now;
+  const step = activeSteps(j).find((s) => s.ticket?.required && s.status === 'planned' && s.start > now);
+  assert.ok(step, 'fixture: a step ahead with its own ticket');
+  const soldOut = withTickets(SCHEDULE, { [step.refId]: 'soldout' });
+  const reason = (jj, schedule = soldOut, fixed = []) => replanReason(jj, { now, crowdAt: flat(0.5), fixed, schedule });
+
+  assert.equal(reason(j, SCHEDULE), null, 'nothing changed');
+  assert.equal(reason(j, withTickets(SCHEDULE, { [step.refId]: 'few' })), null, 'only sold out counts');
+  assert.equal(reason(j), 'soldout');
+  assert.equal(reason(accept(j, step.id, ctxAt(now))), null, 'a chosen step stays (may have a ticket)');
+  assert.equal(reason(j, soldOut, [step.refId]), null, 'a saved concert stays');
+
+  const input = demo({ year: DEMO.year, schedule: soldOut });
+  const r = refresh(j, ctxAt(now, input), 'soldout');
+  assert.equal(r.replanned, 'soldout', '„Traseu refăcut”');
+  assert.equal(r.signals.at(-1).context.reason, 'soldout');
+  assert.ok(!planned(r.steps).some((s) => s.refId === step.refId), 'not proposed any more');
+  assert.equal(reason(r), null, 'no loop');
+  assertValid(r.steps, { ...input, now });
+});
+
+test('reminders: LEAVE_NOTICE before leaving, none in the past or at the same place', () => {
+  const j = checkedIn();
+  const steps = activeSteps(j);
+  const list = reminders(j, { now: DEMO.now - 60, walkMin, from: 'gate' });
+  for (const r of list) {
+    const i = steps.findIndex((s) => s.id === r.stepId);
+    const prev = steps[i - 1]?.venueId ?? 'gate';
+    assert.notEqual(prev, steps[i].venueId);
+    assert.equal(r.at, steps[i].start - walkMin(prev, steps[i].venueId) - LEAVE_NOTICE);
+    assert.equal(r.id, `journey-${r.stepId}`);
+  }
+  assert.ok(list.length > 0);
+  const later = list[1]?.at ?? list[0].at;
+  assert.ok(reminders(j, { now: later, walkMin }).every((r) => r.at > later), 'past ones dropped');
+  const done = markDone(j, steps[0].id, ctxAt(steps[0].end));
+  assert.ok(!reminders(done, { now: DEMO.now - 60, walkMin }).some((r) => r.stepId === steps[0].id), 'done: none');
 });

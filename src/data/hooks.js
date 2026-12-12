@@ -1,7 +1,7 @@
 // Data access for screens. Reads src/state/AppState.js, which is backed by
 // Supabase when configured (.env.local) and by mock.js otherwise. Return
 // shapes are the same either way, so screens never need to know.
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { forecast } from './visitTiming';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
@@ -9,10 +9,16 @@ import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { timeAgo, usePreviews } from '../services/previews';
 import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, ZONES, areaById } from './mock';
-import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from './schedule';
-import { makeTiming } from './timing';
+import { AGE_RULES, DEMO, FOOD_IDS, PLACE_INFO, SCHEDULE } from './schedule';
+import { CAPACITY, geofenceById } from './geo';
+import { makeCrowdAt, makeWaitAt, makeWalkMin } from './timing';
 import { modelLocations } from '../ml/localData';
 import { recommend } from '../ml/recommendations';
+import { buildIndex, search } from '../lib/search';
+import { useBirthYear } from '../journey/useBirthYear';
+import { ageOf } from '../journey/score';
+import * as O from '../organizer/panel';
+import { toMin } from '../lib/clock';
 
 // { id, name, firstName, handle, avatar, tastes } (+ followers / following from Supabase).
 // Supabase profile first; until it loads, built from the signed-in account; else the demo ME.
@@ -25,6 +31,7 @@ export function useMe() {
     const displayName = user.displayName || user.email.split('@')[0];
     return {
       ...ME,
+      birthYear: null, // not the demo's: asked at check-in (Journey), later from the profile
       id: user.id,
       name: displayName,
       firstName: displayName.split(' ')[0],
@@ -62,9 +69,9 @@ export function useEvents() {
 export const useFestivals = () => FESTIVALS;
 
 // ---- Journey („Seara ta”) ----------------------------------------------------
-// Static for the demo, so built once from the mock venues (not the live
-// Supabase areas yet). Supabase / ML replace these with the same shapes
-// (see src/data/schedule.js and src/data/timing.js).
+// Places, hours and positions are static for the demo (the mock venues); the
+// crowd follows useAreas / useFood (local ML without Supabase, live with it).
+// See src/data/schedule.js and src/data/timing.js.
 
 // Every place the planner can send you: venues + food spots, with hours and
 // minAge. type: 'venue' | 'food' (FOOD already uses `kind` for the cuisine).
@@ -76,13 +83,40 @@ const PLACES = [
 // Demo clock: starts at 22:15 when the app opens and runs in real time.
 // TODO: the real clock (minutes from midnight of the festival day) in production.
 const APP_START = Date.now();
-const minuteNow = () => DEMO.now + Math.floor((Date.now() - APP_START) / 60000);
+let demoShift = 0;
+const shiftListeners = new Set();
+const minuteNow = () => DEMO.now + demoShift + Math.floor((Date.now() - APP_START) / 60000);
+
+// Development only (long press on „Seara ta”): moves the demo clock forward,
+// to see the late replanning without waiting.
+export function advanceDemoClock(min) {
+  demoShift += min;
+  shiftListeners.forEach((listener) => listener());
+}
+
+// Minutes the demo clock was moved forward; changes when it moves.
+export const useDemoShift = () =>
+  useSyncExternalStore(
+    (listener) => {
+      shiftListeners.add(listener);
+      return () => shiftListeners.delete(listener);
+    },
+    () => demoShift
+  );
 
 // The gate is a place too: the evening starts there.
-const TIMING = { ...makeTiming([...PLACES, ...ZONES], DEMO.now), year: DEMO.year, minuteNow };
+const WALK_PLACES = [...PLACES, ...ZONES];
+const walkMin = makeWalkMin(WALK_PLACES);
+const live = (p) =>
+  p ? Object.fromEntries(['crowd', 'forecast', 'wait'].filter((k) => p[k] != null).map((k) => [k, p[k]])) : {};
 
-// Tonight's activities: concerts, shows, rides, museum, food.
-export const useSchedule = () => SCHEDULE;
+// Tonight's activities: concerts, shows, rides, museum, food. Ticket states
+// as the organizer set them (organizer panel), so a concert marked sold out
+// isn't proposed any more.
+export function useSchedule() {
+  const { organizer } = useAppState();
+  return useMemo(() => O.withTickets(SCHEDULE, organizer.tickets), [organizer.tickets]);
+}
 
 export const usePlaces = () => PLACES;
 
@@ -91,8 +125,119 @@ export const useAgeRules = () => AGE_RULES;
 
 // { now, year, minuteNow(), walkMin(a, b), crowdAt(placeId, minute), waitAt(placeId, minute) }
 // `now` is when the forecasts were made (22:15), in minutes from midnight.
-// minuteNow() is the clock: call it in event handlers, not while rendering.
-export const useTiming = () => TIMING;
+// minuteNow() is the clock: call it in event handlers and effects, not while rendering.
+// crowdAt / waitAt change with the crowd data (e.g. Zone → „Aglomerat”).
+export function useTiming() {
+  const areas = useAreas();
+  const food = useFood();
+  return useMemo(() => {
+    const byId = new Map([...areas, ...food].map((p) => [p.id, p]));
+    const places = WALK_PLACES.map((p) => ({ ...p, ...live(byId.get(p.id)) }));
+    const crowdAt = makeCrowdAt(places, DEMO.now);
+    return { now: DEMO.now, year: DEMO.year, minuteNow, walkMin, crowdAt, waitAt: makeWaitAt(places, crowdAt, DEMO.now) };
+  }, [areas, food]);
+}
+
+// Search on Home: artists, venues, tonight's events and festivals, food.
+// [{ type: 'artist' | 'venue' | 'event' | 'food', items: [{ key, id, title, ref }] }]
+// Age limits as in the planner: alcohol only from 18, unknown age sees only
+// what has no limit.
+export function useSearch(query) {
+  const events = useEvents();
+  const areas = useAreas();
+  const food = useFood();
+  const schedule = useSchedule();
+  const me = useMe();
+  const { birthYear } = useBirthYear(me.birthYear);
+  const index = useMemo(
+    () => buildIndex({ events, areas, food, schedule, festivals: FESTIVALS, places: PLACES, ageRules: AGE_RULES }),
+    [events, areas, food, schedule]
+  );
+  const age = ageOf({ birthYear }, DEMO.year);
+  return useMemo(() => search(index, query, { age }), [index, query, age]);
+}
+
+// ---- Organizer panel (web, src/app/organizer.js) ---------------------------------
+// Ticket states, messages and incidents live in AppState for now. Supabase
+// later (Marius): see docs/HANDOFF.md, pasul 9.
+
+// Every place on the panel's map: venues, food spots and the gate, with the
+// map x / y (390 × 540, ~metres), the radius that counts as inside and the
+// estimated capacity (geo.js). type: 'venue' | 'food' | 'zone'
+const MAP_PLACES = [
+  ...AREAS.map((a) => ({ id: a.id, name: a.name, type: 'venue', x: a.x, y: a.y })),
+  ...FOOD.map((f) => ({ id: f.id, name: f.name, type: 'food', x: f.x, y: f.y })),
+  ...ZONES.map((z) => ({ id: z.id, name: z.name, type: 'zone', x: z.x, y: z.y })),
+].map((p) => ({ ...p, radius: geofenceById(p.id)?.radiusM ?? 15, capacity: CAPACITY[p.id] ?? null }));
+
+// { places, crowdAt, minuteNow, tickets, messages, incidents, setTicket, send, advanceIncident,
+//   scenario, setScenario }
+// tickets: tonight's activities that need their own ticket, with the current state.
+// crowdAt(placeId, minute) → 0–1, minuteNow(): as in useTiming (only in handlers / effects).
+// scenario: the simulated crowd of the local ML ('quiet' | 'balanced' | 'crowded', as in
+// Zone); null with Supabase (live crowd).
+export function useOrganizer() {
+  const { organizer, setOrganizer, scenario, setScenario } = useAppState();
+  const schedule = useSchedule();
+  const { crowdAt, minuteNow } = useTiming();
+  return useMemo(
+    () => ({
+      places: MAP_PLACES,
+      crowdAt,
+      minuteNow,
+      tickets: schedule.filter((a) => a.ticket?.required && a.start != null),
+      messages: organizer.messages,
+      incidents: O.sortIncidents(organizer.incidents),
+      setTicket: (activityId, status) => setOrganizer((o) => O.setTicket(o, activityId, status)),
+      // TODO: push to the phones in that zone (kaan), from Supabase (Marius).
+      send: ({ zoneId, text }) => {
+        const at = minuteNow();
+        const reach = O.peopleIn(crowdAt(zoneId, at), CAPACITY[zoneId]);
+        setOrganizer((o) => O.sendMessage(o, { id: `msg-${Date.now()}`, zoneId, text, at, reach }));
+      },
+      advanceIncident: (id) => setOrganizer((o) => O.advanceIncident(o, id)),
+      scenario: isSupabaseConfigured ? null : scenario,
+      setScenario,
+    }),
+    [organizer, setOrganizer, schedule, crowdAt, minuteNow, scenario, setScenario]
+  );
+}
+
+// How many people have each place in their route, per half hour, 20:00–02:00.
+// MOCK until the journeys are in Supabase: SIMULATED visitors planned with the
+// real planner (O.simulateVisitors), plus this phone's own route after check-in.
+// Food spots are one row ('food').
+// → { slots, rows: { [placeId | 'food']: counts[] }, total }
+const SIMULATED = 500;
+const LOAD = { from: toMin('20:00'), to: toMin('02:00'), slot: 30 };
+const foodRow = (id) => (FOOD_IDS.includes(id) ? 'food' : id);
+
+export function usePlannedLoad() {
+  const { journey } = useAppState();
+  const schedule = useSchedule();
+  const timing = useTiming();
+  const simulated = useMemo(
+    () =>
+      O.simulateVisitors(
+        SIMULATED,
+        {
+          schedule,
+          places: PLACES,
+          ageRules: AGE_RULES,
+          year: timing.year,
+          walkMin: timing.walkMin,
+          crowdAt: timing.crowdAt,
+          waitAt: timing.waitAt,
+        },
+        { arrive: [toMin('19:30'), timing.now] }
+      ),
+    [schedule, timing]
+  );
+  return useMemo(() => {
+    const own = journey.checkedInAt ? [journey.steps] : [];
+    return O.plannedLoad([...simulated, ...own], { ...LOAD, group: foodRow });
+  }, [simulated, journey]);
+}
 
 export function useLives() {
   const areas = useAreas();
