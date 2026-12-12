@@ -3,23 +3,37 @@
 import { useMemo } from 'react';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
+import { useAuth } from '../context/AuthContext';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
 
-export const useMe = () => ME;
+// Returns the authenticated user's profile merged over the demo ME object.
+export function useMe() {
+  const { user } = useAuth();
+  if (!user) return ME;
+  const displayName = user.user_metadata?.display_name || user.email.split('@')[0];
+  return {
+    ...ME,
+    id: user.id,
+    name: displayName,
+    firstName: displayName.split(' ')[0],
+    handle: `@${displayName.toLowerCase().replace(/\s+/g, '')}`,
+    avatar: user.user_metadata?.avatar_url || `https://i.pravatar.cc/150?u=${user.id}`,
+  };
+}
 
-// All venues with live crowd + ML forecast.
 export const useAreas = () => AREAS;
 
-// Food & drinks, shortest line first.
 export const useFood = () => useMemo(() => [...FOOD].sort((a, b) => a.wait - b.wait), []);
 
-// Concerts (live / tonight first), joined with their venue.
 export const useEvents = () => useMemo(() => EVENTS.map((e) => ({ ...e, area: areaById(e.areaId) })), []);
 
 export const useFestivals = () => FESTIVALS;
 
-// Personal recommendations, joined with their venue.
+export function useLives() {
+  return useMemo(() => LIVES.map((l) => ({ ...l, area: areaById(l.areaId) })), []);
+}
+
 export function useRecommendations() {
   const { stats } = useProfile();
   const personal = new Map();
@@ -35,8 +49,6 @@ export function useRecommendations() {
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
-// A preview filmed with "+" (src/services/previews.js, Supabase) in post shape,
-// so it shows up in stories and the feed like any other post.
 const previewToPost = (p) => ({
   id: p.id,
   user: { id: p.user, name: p.user, handle: `@${p.user}`, avatar: null },
@@ -51,21 +63,17 @@ const previewToPost = (p) => ({
   likes: 0,
 });
 
-// Everything posted: previews from the last 30 min first, then the rest.
 function useAllPosts() {
   const { posts } = useAppState();
   const { items } = usePreviews();
   return useMemo(() => [...items.map(previewToPost), ...posts], [items, posts]);
 }
 
-// Feed posts, newest first (official camera clips that are story-only are left out).
 export function useFeed() {
   const all = useAllPosts();
   return useMemo(() => all.filter((p) => p.inFeed !== false), [all]);
 }
 
-// Posts behind one story bubble: the official account, or one venue.
-// Live camera first, then the rest newest first.
 export function useStoryPosts(storyId) {
   const all = useAllPosts();
   return useMemo(() => {
@@ -74,8 +82,6 @@ export function useStoryPosts(storyId) {
   }, [all, storyId]);
 }
 
-// Story bubbles on Home: the official account first, then every venue with posts.
-// Unseen before seen, like Instagram; `live` when a camera or a user streams there.
 export function useStories() {
   const all = useAllPosts();
   const { seen } = useAppState();

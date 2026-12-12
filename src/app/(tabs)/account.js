@@ -21,8 +21,7 @@ import { openNibiru } from '../../lib/links';
 import { ActivityList } from '../../components/Activities';
 import { interests } from '../../data/activities';
 import BookmarkButton from '../../components/BookmarkButton';
-import { signOut } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
 import { FESTIVAL, areaById, EVENTS } from '../../data/mock';
@@ -509,7 +508,7 @@ function Account({ user }) {
                   style={styles.edit}
                   onPress={async () => {
                     try {
-                      await signOut(auth);
+                      await supabase.auth.signOut();
                     } catch {
                       close();
                       setMessage('Deconectarea a eșuat. Încearcă din nou.');
