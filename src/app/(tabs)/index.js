@@ -1,23 +1,37 @@
+import { useMemo } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
-import PostCard from '../../components/PostCard';
+import PostCard, { openPlace } from '../../components/PostCard';
+import EventCard from '../../components/home/EventCard';
+import FestivalCarousel from '../../components/home/FestivalCarousel';
+import FoodCard from '../../components/home/FoodCard';
 import RecommendationCard from '../../components/home/RecommendationCard';
+import SectionHeader, { GUTTER } from '../../components/home/SectionHeader';
 import StageBubble from '../../components/home/StageBubble';
-import { useFeed, useRecommendations, useStages } from '../../data/hooks';
+import { useEvents, useFeed, useFestivals, useFood, useRecommendations, useStories } from '../../data/hooks';
+import { NIBIRU_URL } from '../../data/mock';
+import { openNibiru } from '../../lib/links';
 import { colors, fonts, radius, space } from '../../theme';
 
-const GUTTER = 20;
-const openArea = (areaId) => router.push({ pathname: '/map', params: { area: areaId } });
-const openStage = (areaId) => router.push({ pathname: '/stage/[id]', params: { id: areaId } });
+const openStory = (id) => router.push({ pathname: '/stage/[id]', params: { id } });
+const FESTIVALS_AFTER = 2; // the festivals block sits after this many posts
 
-// Home: stages as stories → picks for you (ML) → live posts from the festival.
+// Home: stories (official cameras + venues) → picks for you → concerts → food → feed.
 export default function Home() {
   const insets = useSafeAreaInsets();
-  const stages = useStages();
+  const stories = useStories();
   const recs = useRecommendations();
+  const events = useEvents();
+  const food = useFood();
+  const festivals = useFestivals();
   const feed = useFeed();
+
+  const items = useMemo(
+    () => [...feed.slice(0, FESTIVALS_AFTER), { id: 'festivals', block: true }, ...feed.slice(FESTIVALS_AFTER)],
+    [feed]
+  );
 
   const header = (
     <View>
@@ -38,35 +52,44 @@ export default function Home() {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
-        {stages.map((s) => (
-          <StageBubble key={s.area.id} stage={s} onPress={() => openStage(s.area.id)} />
+        {stories.map((s) => (
+          <StageBubble key={s.id} story={s} onPress={() => openStory(s.id)} />
         ))}
       </ScrollView>
 
-      <Text style={styles.sectionTitle}>Pentru tine</Text>
+      <SectionHeader title="Pentru tine" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
         {recs.map((r, i) => (
-          <RecommendationCard
-            key={r.areaId}
-            rec={r}
-            tone={i % 2 === 0 ? 'pink' : 'blue'}
-            onPress={() => openArea(r.areaId)}
-          />
+          <RecommendationCard key={r.areaId} rec={r} tone={i % 2 === 0 ? 'pink' : 'blue'} onPress={() => openStory(r.areaId)} />
         ))}
       </ScrollView>
 
-      <Text style={[styles.sectionTitle, styles.feedTitle]}>Recente</Text>
+      <SectionHeader title="Concerte" action="Vezi tot" onAction={() => openNibiru(NIBIRU_URL)} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+        {events.map((e) => (
+          <EventCard key={e.id} event={e} onPress={() => (e.live ? openStory(e.areaId) : openNibiru(e.url))} />
+        ))}
+      </ScrollView>
+
+      <SectionHeader title="Mâncare și băuturi" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+        {food.map((f) => (
+          <FoodCard key={f.id} place={f} onPress={() => openPlace(f.id)} />
+        ))}
+      </ScrollView>
+
+      <SectionHeader title="Recente" style={styles.feedTitle} />
     </View>
   );
 
   return (
     <View style={styles.screen}>
       <FlatList
-        data={feed}
+        data={items}
         keyExtractor={(p) => p.id}
         renderItem={({ item }) => (
           <View style={{ paddingHorizontal: GUTTER }}>
-            <PostCard post={item} />
+            {item.block ? <FestivalCarousel festivals={festivals} /> : <PostCard post={item} />}
           </View>
         )}
         ListHeaderComponent={header}
@@ -104,17 +127,7 @@ const styles = StyleSheet.create({
   },
   badge: { position: 'absolute', top: 11, right: 12, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.pink },
 
-  stories: { paddingHorizontal: GUTTER - 5, paddingTop: space.md, paddingBottom: space.xs },
-
-  sectionTitle: {
-    fontFamily: fonts.extrabold,
-    fontSize: 20,
-    letterSpacing: -0.3,
-    color: colors.text,
-    paddingHorizontal: GUTTER,
-    marginTop: space.xl + space.xs,
-    marginBottom: space.md,
-  },
-  feedTitle: { marginTop: space.xxl },
+  stories: { paddingHorizontal: GUTTER - 7, paddingTop: space.md, paddingBottom: space.xs },
   hScroll: { paddingHorizontal: GUTTER, gap: space.md },
+  feedTitle: { marginTop: space.xxl },
 });
