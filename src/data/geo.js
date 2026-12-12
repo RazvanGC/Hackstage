@@ -63,6 +63,21 @@ export const GEOFENCES = [
 
 export const geofenceById = (id) => GEOFENCES.find((g) => g.id === id);
 
+// Replace the built-in geofences with the venues table from Supabase (real GPS
+// coordinates / radii typed in by the organizers win over the map estimate).
+export function setGeofencesFromVenues(rows) {
+  const fences = rows
+    .filter((v) => v.active !== false && ((v.lat != null && v.lng != null) || (v.map_x != null && v.map_y != null)))
+    .map((v) => ({
+      id: v.id,
+      name: v.name,
+      kind: v.kind === 'area' ? 'area' : 'zone',
+      radiusM: v.radius_m ?? 40,
+      ...(v.lat != null && v.lng != null ? { latitude: v.lat, longitude: v.lng } : toLatLng(v.map_x, v.map_y)),
+    }));
+  if (fences.length) GEOFENCES.splice(0, GEOFENCES.length, ...fences);
+}
+
 export function distanceM(a, b) {
   const R = 6371000;
   const rad = (d) => (d * Math.PI) / 180;

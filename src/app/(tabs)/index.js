@@ -13,6 +13,7 @@ import SectionHeader, { GUTTER } from '../../components/home/SectionHeader';
 import StageBubble from '../../components/home/StageBubble';
 import { useEvents, useFeed, useFestivals, useFood, useStories } from '../../data/hooks';
 import { NIBIRU_URL } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { openNibiru } from '../../lib/links';
 import { colors, fonts, radius, space } from '../../theme';
 
@@ -27,6 +28,7 @@ export default function Home() {
   const food = useFood();
   const festivals = useFestivals();
   const feed = useFeed();
+  const { unreadCount } = useAppState();
 
   const items = useMemo(
     () => [...feed.slice(0, FESTIVALS_AFTER), { id: 'festivals', block: true }, ...feed.slice(FESTIVALS_AFTER)],
@@ -44,9 +46,9 @@ export default function Home() {
           <Pressable style={styles.iconBtn} accessibilityLabel="Caută">
             <Search size={20} color={colors.text} />
           </Pressable>
-          <Pressable style={styles.iconBtn} accessibilityLabel="Notificări">
+          <Pressable style={styles.iconBtn} accessibilityLabel="Notificări" onPress={() => router.push('/notifications')}>
             <Bell size={20} color={colors.text} />
-            <View style={styles.badge} />
+            {unreadCount > 0 && <View style={styles.badge} />}
           </Pressable>
         </View>
       </View>

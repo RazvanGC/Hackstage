@@ -72,6 +72,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="login" options={{ animation: 'fade' }} />
                 <Stack.Screen name="register" options={{ animation: 'fade' }} />
+                <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
                 <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
                 <Stack.Screen name="journey" options={{ presentation: 'fullScreenModal' }} />

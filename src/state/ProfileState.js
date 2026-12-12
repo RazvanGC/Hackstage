@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { initial, insights, toggle } from '../data/profile';
+import { loadAccount, saveAccount } from '../services/db';
 
 const ProfileContext = createContext(null);
 export const useProfile = () => useContext(ProfileContext);
@@ -31,6 +32,9 @@ function Session({ user, children }) {
     async function load() {
       const raw = await AsyncStorage.getItem(key);
       if (raw) return JSON.parse(raw);
+      // A new phone gets the copy saved in Supabase (user_settings.account).
+      const remote = await loadAccount().catch(() => null);
+      if (remote?.active && remote[remote.active]) return remote;
       // Old fictional concert IDs cannot represent attendance at Home concerts.
       const legacy = await AsyncStorage.getItem('nibiru.account.demo.v1:' + user.uid);
       const old = legacy && JSON.parse(legacy).newcomer;
@@ -63,6 +67,8 @@ function Session({ user, children }) {
     setBusy(true);
     try {
       await AsyncStorage.setItem(key, JSON.stringify(next));
+      // Name + genres also go to the Supabase profile (recommendations use them); offline is fine.
+      saveAccount(next).catch((e) => console.warn('[profile] sync failed:', e?.message ?? e));
       setData(next);
       return true;
     } catch {

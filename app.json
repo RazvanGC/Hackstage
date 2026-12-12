@@ -7,9 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hackstage.nibiruheatmap"
     },
     "android": {
+      "package": "com.hackstage.nibiruheatmap",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -43,7 +45,13 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "color": "#FFA0D1"
+        }
+      ]
     ],
     "scheme": "nibiruheatmap",
     "backgroundColor": "#000000"
