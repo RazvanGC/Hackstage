@@ -1,39 +1,62 @@
-// Controalele din dreapta: busolă (se rotește cu harta; tap = nord), zoom ± și
-// centrare pe poziția ta.
-import { StyleSheet, View } from 'react-native';
+// Coloana de controale din dreapta (o singură coloană, ușor de atins cu degetul mare):
+//   busola (tap = nord) · 3D/2D · heatmap pornit/oprit · centrare pe tine
+// Zoom-ul se face cu pinch (și rotița pe web) — butoanele ± doar aglomerau harta.
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { LocateFixed, Minus, Plus } from 'lucide-react-native';
-import { colors } from '../../../theme';
-import { glass, RoundButton } from './kit';
+import { Flame, LocateFixed } from 'lucide-react-native';
+import { colors, fonts } from '../../../theme';
+import { glass } from './kit';
 
-export default function MapControls({ rot, onNorth, onZoomIn, onZoomOut, onLocate, style }) {
+function ControlButton({ onPress, onLongPress, label, active, children }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!active }}
+      hitSlop={6}
+      style={({ pressed }) => [styles.btn, glass, active && styles.btnActive, pressed && styles.pressed]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+export default function MapControls({ rot, viewMode, onToggleView, heatOn, onToggleHeat, onHeatLongPress, onNorth, onLocate, style }) {
   const compass = useAnimatedStyle(() => ({ transform: [{ rotate: `${-rot.value}rad` }] }));
   return (
     <View pointerEvents="box-none" style={[styles.col, style]}>
-      <RoundButton onPress={onNorth} label="Orientează spre nord">
+      <ControlButton onPress={onNorth} label="Orientează spre nord">
         <Animated.View style={[styles.needle, compass]}>
           <View style={styles.north} />
           <View style={styles.south} />
         </Animated.View>
-      </RoundButton>
-      <View style={[styles.zoom, glass]}>
-        <RoundButton onPress={onZoomIn} label="Mărește" style={styles.zoomBtn}>
-          <Plus size={20} color={colors.text} />
-        </RoundButton>
-        <View style={styles.sep} />
-        <RoundButton onPress={onZoomOut} label="Micșorează" style={styles.zoomBtn}>
-          <Minus size={20} color={colors.text} />
-        </RoundButton>
-      </View>
-      <RoundButton onPress={onLocate} label="Centrează pe mine">
+      </ControlButton>
+      <ControlButton onPress={onToggleView} label={viewMode === '3d' ? 'Treci la 2D' : 'Treci la 3D'}>
+        <Text style={styles.viewText}>{viewMode === '3d' ? '2D' : '3D'}</Text>
+      </ControlButton>
+      <ControlButton
+        onPress={onToggleHeat}
+        onLongPress={onHeatLongPress}
+        label={heatOn ? 'Ascunde heatmap-ul' : 'Arată heatmap-ul'}
+        active={heatOn}
+      >
+        <Flame size={19} color={heatOn ? colors.onAccent : colors.text} fill={heatOn ? colors.onAccent : 'transparent'} />
+      </ControlButton>
+      <ControlButton onPress={onLocate} label="Centrează pe mine">
         <LocateFixed size={19} color={colors.blue} />
-      </RoundButton>
+      </ControlButton>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  col: { position: 'absolute', right: 16, gap: 10, alignItems: 'center' },
+  col: { position: 'absolute', right: 14, gap: 10, alignItems: 'center' },
+  btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(17,17,17,0.94)' },
+  btnActive: { backgroundColor: colors.pink, borderColor: colors.pink },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.95 }] },
+  viewText: { fontFamily: fonts.extrabold, fontSize: 13, color: colors.text, letterSpacing: 0.4 },
   needle: { alignItems: 'center' },
   north: {
     width: 0,
@@ -55,7 +78,4 @@ const styles = StyleSheet.create({
     borderRightColor: 'transparent',
     borderTopColor: '#6B6B6B',
   },
-  zoom: { borderRadius: 22, overflow: 'hidden' },
-  zoomBtn: { backgroundColor: 'transparent', borderWidth: 0 },
-  sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: 10 },
 });

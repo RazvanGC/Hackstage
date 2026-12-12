@@ -59,6 +59,24 @@ const night = {
     lidlYellow: '#FFD400',
     canopy: '#E6E0F0',
     awningYellow: '#FFE48A',
+    // --- scenă / festival (modele 2.1) ---
+    stagePink: '#F06CB8', // corpul scenelor (backstage), mai închis decât acoperișul
+    roofGable: '#FFC4E4', // fronton / fețele luminate ale acoperișurilor în două ape
+    trussPink: '#FF7AC8', // grinzi truss vopsite (Central Stage, arcada din față)
+    trussDark: '#3A2D52', // truss negru pe acoperiș
+    ledCyan: '#45E3FF', // ecranul Central Stage, benzi LED reci
+    ledViolet: '#B57BFF', // ecranele laterale (aripile Arenei)
+    ledWhite: '#FFF0FA', // ecranul principal al Arenei (contrast cu acoperișul magenta)
+    ledLime: '#C9FF45', // panoul Hype Play
+    lamp: '#FFF2C2', // capete de proiector, felinare
+    glassLit: '#FFE3A0', // geamuri luminate (cald)
+    timber: '#B5794A', // lemn: Berăria, mese de bere
+    lidlWall: '#E8ECF3',
+    roofGrey: '#9298A8',
+    stationWall: '#EED7A1', // gara: tencuială crem
+    aidRed: '#E5484D', // crucea de prim ajutor
+    beamPink: '#FF6FC2', // fascicule de lumină (BEAMS)
+    beamCyan: '#7FE9FF',
   },
   slab: ['#3B2A55', '#120A20'],
   label: '#FFFFFF',
@@ -94,7 +112,7 @@ const day = {
   palm: '#4FB57A',
   buildingShadow: 'rgba(40,20,60,0.18)',
   outline: 'rgba(60,30,80,0.25)',
-  roofs: { ...night.roofs, dark: '#6B5591', town: '#BDB4C8' },
+  roofs: { ...night.roofs, dark: '#6B5591', town: '#BDB4C8', trussDark: '#5A4A78', beamPink: '#FF9AD5', beamCyan: '#9FEFFF' },
   slab: ['#8C7AA8', '#5A4A73'],
   label: '#1A1226',
   labelHalo: 'rgba(255,255,255,0.9)',

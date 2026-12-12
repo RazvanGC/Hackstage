@@ -246,3 +246,59 @@ aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
 | `integration/locationHistory.js` | Istoricul zilei pentru Daily Recap (doar cu acord, ștergibil). |
 | `engine/OverlayLayer.js` | Discuri de coadă, zonele scenei, traseul istoric, zona evidențiată. |
 | `ui/MeetPanel.js`, `ui/FestivalPanel.js`, `ui/useMapEventFeed.js`, `ui/details/ActivityDetails.js`, `ui/details/TransportDetails.js` | UI-ul pentru Smart Meet, festival, notificări, Live Pulse și transport. |
+
+## Redesign „hartă curată” (după review-ul agenților)
+
+| Fișier | Rol |
+| --- | --- |
+| `logic/declutter.js` | Așează markerele fără suprapuneri, în spațiul ecranului, după ce camera se oprește. Ordinea priorităților: selecție → tu → scene → Live Pulse → prieteni → etichete de zonă → POI-uri. La suprapunere, un marker își pierde întâi eticheta, apoi e ascuns. Scenele și selecția se arată mereu. |
+| `integration/notificationPrefs.js` | Preferințele de notificare pe tipuri. Autobuzele, aglomerația și zonele în creștere sunt **oprite implicit**; harta emite doar ce a activat utilizatorul (Straturi → Notificări). |
+| `ui/NotificationToast.js` | Previzualizarea unei notificări, cu buton de închidere; tap pe ea deschide locul sau traseul. |
+
+**Niveluri de zoom (`logic/scene.js`):**
+- **0 · vedere de ansamblu:** scenele (disc cu gradient; inelul pulsează când e live), Piațeta, poziția ta, prietenii ca puncte mici, cea mai puternică petrecere spontană, câteva etichete de zonă.
+- **1 · mediu:** POI-urile apar ca puncte. Inelul punctului are culoarea cozii. Minutele de așteptare apar doar la cele mai lungi 3 cozi (≥ 10 min).
+- **2 · aproape:** insigne complete, cu timpi de așteptare.
+- **3 · foarte aproape:** apar și etichetele, toate supuse aceluiași declutter.
+
+**Interfață:**
+- bara de sus are 2 rânduri;
+- în dreapta e o singură coloană: busolă, 3D/2D, heatmap pornit/oprit (long-press deschide Straturi), „la mine”;
+- jos e bara compactă „Acum”, care se extinde la tap;
+- bara de tab-uri se ascunde cât timp e deschis un panou.
+
+**Heatmap:**
+- zonele libere sunt aproape transparente; „fără date” rămâne hașurat;
+- noaptea culorile se combină cu `Screen`, ziua cu `Multiply`;
+- contururile punctate au fost scoase.
+
+## Runda QA + modele 3D
+
+**Filtre de categorie** (Toalete, Mâncare, Servicii…):
+- arată toate potrivirile, indiferent de zoom (`categoryFocus` în `logic/scene.js`);
+- potrivirile au prioritate 700 la declutter, deci câștigă în fața etichetelor de zonă și pot sta lângă „Tu”;
+- camera încadrează potrivirile (`changeFilter` în `MapScreen.js`), dar nu se depărtează sub `fit × 1.15` (vezi `fitBounds(rect, pad, minFactor)` în `engine/useCamera.js`);
+- Live Pulse apare doar la filtrele „Toate” și „Muzică”.
+
+**Foi de jos** (`ui/BottomSheet.js`): în poziția peek, conținutul primește spațiu suplimentar jos, ca tot ce e în foaie să poată fi derulat fără să tragi de mâner.
+
+**Smart Meet / navigare** (`sim/meetSession.js`):
+- `toDest` ține drumul real rămas până la destinație. În timpul unei abateri, rândul „Tu” arată distanța reală, nu doar ocolul.
+- `acceptAlternative(s, ctx)`: când un punct fix devine periculos de aglomerat, butonul „Mută la cel mai apropiat punct liniștit” îl mută cu acordul tău la cel mai apropiat nod public, accesibil, dintr-o zonă calmă.
+- `MeetPanel` are o înălțime maximă; lista participanților și tabelul „De ce acest punct?” se derulează.
+
+**Busola** readuce centrul vizibil în interiorul complexului, ca să nu rămână „cer” gol sub hartă.
+
+**Modele 3D** (`data/models.js`, `engine/extrusion.js`, `engine/palette.js`):
+- `top` pe o piesă: acoperișuri în pantă, conuri, domuri;
+- `layer`: sortare în adâncime pe grupuri, ca piesele să nu se mai vadă una prin alta la rotire;
+- `wallColors`: culori diferite pe fiecare latură (umbrele, corturi);
+- `BEAMS`: fascicule de lumină, desenate doar în 3D;
+- culorile sunt transmise ca numere, nu ca text, ceea ce face redesenarea mai rapidă;
+- `ENGINE_LOFT = false` (sus în `models.js`) înlocuiește acoperișurile în pantă cu trepte, dacă e nevoie de performanță.
+
+**Prieteni mai vizibili** (`engine/markers.js` → `FriendMarker`, `logic/declutter.js`, `logic/scene.js`):
+- pin-avatar mare la orice zoom (fără punctele mici din vederea de ansamblu): disc în culoarea prietenului, pe un picior alb, cu aură colorată și inel care pulsează (mai puternic când merge); punct verde = în mișcare;
+- prenumele apare într-o pastilă de la zoom mediu, la selecție sau cu filtrul „Prieteni”; dacă sub pin nu e loc, pastila trece în dreapta capului (`nameSide: 'right'`);
+- la declutter prietenii nu se ascund niciodată (prioritate 850, `must`); ei ascund POI-urile de sub ei, nu invers;
+- se desenează deasupra POI-urilor și petrecerilor; filtrul „Prieteni” încadrează camera pe tine și pe prietenii care partajează.

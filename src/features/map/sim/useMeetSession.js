@@ -3,7 +3,7 @@
 // backend; UI-ul nu trebuie să se schimbe.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  TIME_SCALE, cancelSession, confirmMeet, createSession, stepSession, triggerCrowd, triggerDeviation, triggerSignalLoss,
+  TIME_SCALE, acceptAlternative, cancelSession, confirmMeet, createSession, stepSession, triggerCrowd, triggerDeviation, triggerSignalLoss,
 } from './meetSession';
 
 const TICK_MS = 100;
@@ -42,6 +42,7 @@ export function useMeetSession(ctx) {
     confirm: () => act(confirmMeet),
     deviate: (id) => act((s) => triggerDeviation(s, id)),
     crowd: () => act((s) => triggerCrowd(s, ctxRef.current)),
+    alternative: () => act((s) => acceptAlternative(s, ctxRef.current)),
     signalLoss: (id) => act((s) => triggerSignalLoss(s, id)),
   };
 }

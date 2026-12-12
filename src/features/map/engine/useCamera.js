@@ -107,14 +107,17 @@ export function useCamera() {
         animateTo({ x: c.x, y: c.y, z: zoom.value * factor, duration: 320 });
       },
       resetNorth() {
+        // Centrul vizibil poate fi în afara complexului (rotit + înclinat, privind spre orizont):
+        // îl aducem în interior, ca după rotire să nu rămână "cer" gol sub hartă.
         const c = visibleCenter();
-        animateTo({ x: c.x, y: c.y, r: 0, duration: 500 });
+        animateTo({ x: clamp(c.x, SITE.minX, SITE.maxX), y: clamp(c.y, SITE.minY, SITE.maxY), r: 0, duration: 500 });
       },
       // Încadrează un dreptunghi din lume (ex. un traseu) păstrând rotația/înclinarea.
-      fitBounds(rect, padding = 40) {
+      // minFactor: nu se depărtează sub fit × minFactor (ex. filtrele nu micșorează harta la o miniatură).
+      fitBounds(rect, padding = 40, minFactor = 0) {
         const usableH = h.value - insetTop.value - insetBottom.value;
         const z = fitZoom(rect, w.value, usableH, padding, rot.value, tilt.value);
-        animateTo({ x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2, z: Math.min(z, fit.value * 4) });
+        animateTo({ x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2, z: Math.max(fit.value * minFactor, Math.min(z, fit.value * 4)) });
       },
       // Zoom cu punct fix pe ecran (rotița mouse-ului pe web).
       zoomAt(factor, sx, sy) {
@@ -131,7 +134,7 @@ export function useCamera() {
         const t = mode === '3d' ? CAMERA.tilt3D : 0;
         const r = mode === '3d' ? CAMERA.rotation3D : 0;
         // În 3D ne permitem să tăiem puțin marginile: miniatura arată mai bine "aproape".
-        const z = fitZoom(SITE, w.value, usableH, 8, r, t) * (mode === '3d' ? 1.12 : 1);
+        const z = fitZoom(SITE, w.value, usableH, 8, r, t) * (mode === '3d' ? 1.2 : 1.05);
         animateTo({ x: (SITE.minX + SITE.maxX) / 2, y: (SITE.minY + SITE.maxY) / 2, z, r, t, duration });
       },
     }),
@@ -147,13 +150,16 @@ export function useCamera() {
       insetTop.set(top);
       insetBottom.set(bottom);
       // Referința pentru limitele de zoom și LOD: complexul încadrat în 2D, rotit ca în 3D.
-      fit.set(fitZoom(SITE, width, Math.max(200, height - top - bottom), 12, CAMERA.rotation3D, 0));
+      // Valori locale: pe nativ, `.value` citit imediat după `.set()` din JS e încă cel vechi.
+      const fitZ = fitZoom(SITE, width, Math.max(200, height - top - bottom), 12, CAMERA.rotation3D, 0);
+      fit.set(fitZ);
       if (first) {
         // Pornim de sus (2D), ușor depărtat — intro-ul "zboară" apoi în 3D.
+        const z0 = fitZ * 0.8;
         rot.set(CAMERA.rotation3D);
         goalRot.set(CAMERA.rotation3D);
-        zoom.set(fit.value * 0.8);
-        const c = centerKeepingPoint(rot.value, 0, zoom.value, width, height,
+        zoom.set(z0);
+        const c = centerKeepingPoint(CAMERA.rotation3D, 0, z0, width, height,
           (SITE.minX + SITE.maxX) / 2, (SITE.minY + SITE.maxY) / 2, width / 2, (top + height - bottom) / 2);
         cx.set(c.x);
         cy.set(c.y);

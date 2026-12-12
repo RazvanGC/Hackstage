@@ -72,7 +72,7 @@ export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSel
             accent={wl.color}
           />
         ) : (
-          <Stat label="Aglomerație" value={`${Math.round((zoneState?.occ ?? 0) * 100)}%`} sub={level.label} accent={level.color} />
+          <Stat label="Aglomerație" value={`${Math.round((zoneState?.occ ?? 0) * 100)}%`} sub={level.id === 'extreme' ? 'Extrem' : level.label} accent={level.color} />
         )}
         <Stat label="Distanță" value={formatDistance(distance)} sub={`${formatMinutes(walkMinutes(distance))} pe jos`} />
         {poi.details?.rating ? (

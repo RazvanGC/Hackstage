@@ -73,6 +73,31 @@ export function nearestNode(x, y, filter) {
   return best;
 }
 
+// Nodurile accesibile publicului (fără muchii restricționate, ex. VIP), calculate o dată.
+let PUBLIC = null;
+function publicNodes() {
+  if (!PUBLIC) {
+    PUBLIC = new Set(['prom3']);
+    const stack = ['prom3'];
+    while (stack.length) {
+      const u = stack.pop();
+      ADJ[u].forEach((e) => {
+        if (!e.flags.restricted && !PUBLIC.has(e.to)) {
+          PUBLIC.add(e.to);
+          stack.push(e.to);
+        }
+      });
+    }
+  }
+  return PUBLIC;
+}
+
+// Cel mai apropiat nod la care poate ajunge oricine (destinații, puncte de întâlnire).
+export function publicNearestNode(x, y) {
+  const pub = publicNodes();
+  return nearestNode(x, y, (id) => pub.has(id));
+}
+
 // Ocuparea unui nod/muchii (0.2 dacă lipsește informația).
 const nodeOcc = (id, occ) => occ[NODE_ZONE[id]]?.occ ?? 0.2;
 const edgeOcc = (a, b, occ) => (nodeOcc(a, occ) + nodeOcc(b, occ)) / 2;

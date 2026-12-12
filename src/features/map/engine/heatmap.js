@@ -7,8 +7,6 @@
 // Vizibilitate (cerința "heatmap-ul nu e suficient de vizibil"):
 //   - gradienți mai opaci, cu nucleu puternic, desenați cu "screen" peste solul închis;
 //   - decupați la zona accesibilă MINUS clădiri → fără pete prin clădiri;
-//   - contururi discrete pentru zonele aglomerate, desenate DEASUPRA vegetației
-//     (heatContoursPicture), ca să nu fie mascate de copaci în 3D;
 //   - zonele libere (verde) se diferențiază de cele fără date (gri hașurat).
 // Picturile se regenerează pe UI thread doar când se schimbă ora simulată.
 import { BlendMode, ClipOp, PaintStyle, PathOp, Skia, TileMode } from '@shopify/react-native-skia';
@@ -57,13 +55,14 @@ function radial(x, y, radius, rgb, a) {
 }
 
 // ---------- Crowd ----------
-export function buildHeatPicture(t, mode) {
+export function buildHeatPicture(t, mode, day = false) {
   'worklet';
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording(RECT());
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
-  paint.setBlendMode(BlendMode.Screen);
+  // noaptea "Screen" face culorile să lumineze pe solul închis; ziua "Multiply" le păstrează saturate
+  paint.setBlendMode(day ? BlendMode.Multiply : BlendMode.Screen);
   const hatch = Skia.Paint();
   hatch.setAntiAlias(true);
   hatch.setStyle(PaintStyle.Stroke);
@@ -85,32 +84,14 @@ export function buildHeatPicture(t, mode) {
     }
     const c = heatRGB(occ);
     const rgb = `${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])}`;
-    // zonele libere: verde vizibil, dar mai discret decât cele aglomerate
-    const a = 0.32 + 0.6 * occ;
+    // Doar punctele fierbinți au culoare: o zonă liberă e aproape transparentă (harta rămâne curată),
+    // iar "fără date" are hașură gri, deci cele două nu se confundă.
+    const k = Math.min(1, Math.max(0, (occ - 0.22) / 0.5));
+    const a = (k * k * (3 - 2 * k)) * (day ? 0.85 : 0.9) + 0.04;
+    if (a < 0.06) continue;
     const radius = z.r * (0.95 + 0.45 * occ);
     paint.setShader(radial(z.x, z.y, radius, rgb, a));
     canvas.drawCircle(z.x, z.y, radius, paint);
-  }
-  return recorder.finishRecordingAsPicture();
-}
-
-// Contururi pentru zonele aglomerate — deasupra vegetației, sub clădiri.
-export function buildHeatContoursPicture(t, mode) {
-  'worklet';
-  const recorder = Skia.PictureRecorder();
-  const canvas = recorder.beginRecording(RECT());
-  const stroke = Skia.Paint();
-  stroke.setAntiAlias(true);
-  stroke.setStyle(PaintStyle.Stroke);
-  stroke.setStrokeWidth(3);
-  stroke.setPathEffect(Skia.PathEffect.MakeDash([10, 7], 0));
-  for (let i = 0; i < ZONE_SIM.length; i++) {
-    const z = ZONE_SIM[i];
-    const occ = zoneOccupancy(i, t, mode);
-    if (occ < 0.55) continue;
-    const c = heatRGB(occ);
-    stroke.setColor(Skia.Color(`rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},0.9)`));
-    canvas.drawCircle(z.x, z.y, z.r * (0.5 + 0.2 * occ), stroke);
   }
   return recorder.finishRecordingAsPicture();
 }

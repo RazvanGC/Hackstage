@@ -24,8 +24,6 @@ const AREA_LABELS = [
 const FRIEND_CLUSTER_RADIUS = 80; // unități de lume, doar la zoom mic
 const LABEL_MERGE_RADIUS = 150; // o zonă în creștere aproape de o etichetă de zonă se lipește de ea
 
-// Categorii foarte dense (food court, Fashion Street): rămân compacte mai mult timp.
-const DENSE = new Set(['food', 'bar', 'cafe', 'shop']);
 
 export const SESSION_COLORS = { me: '#2F8CFF', friend: '#FF5FB4' };
 
@@ -73,35 +71,63 @@ export function buildScene({ snapshot, filter, layers, selection, route, lodTier
   const focusMeet = !!session;
   const musicFocus = filter === 'music';
 
-  const markers = POIS.filter((p) => {
+  const servicesFocus = filter === 'services';
+  // un filtru de categorie ("Toalete", "Mâncare"…) arată toate potrivirile, indiferent de zoom
+  const categoryFocus = filter !== 'all' && filter !== 'friends';
+  const candidates = POIS.filter((p) => {
     const s = snapshot.pois[p.id];
     if (!s.visible) return false;
     if (p.id === selectedPoiId || p.id === destinationId) return true;
+    // punctele de întâlnire sugerate apar doar în Smart Meet sau la filtrul Servicii
+    if (p.virtual && !servicesFocus) return false;
     return poiPassesFilter(p, filter, layers);
-  }).map((p) => {
+  });
+
+  // La zoom mediu arătăm minutele doar pentru cele mai lungi 3 cozi (≥ 10 min) — restul e zgomot.
+  const longQueues = new Set(
+    lodTier === 1 && layers.queue
+      ? candidates
+          .filter((p) => p.lod <= 1 && (snapshot.pois[p.id].queue?.wait ?? 0) >= 10)
+          .sort((a, b) => snapshot.pois[b.id].queue.wait - snapshot.pois[a.id].queue.wait)
+          .slice(0, 3)
+          .map((p) => p.id)
+      : []
+  );
+
+  const markers = candidates.map((p) => {
     const s = snapshot.pois[p.id];
-    const wait = layers.queue && s.queue && lodTier >= 1 ? s.queue.wait : null;
     const selected = p.id === selectedPoiId || p.id === destinationId;
     // alternative evidențiate: celelalte toalete când una e selectată
     const alternative = selectedPoi?.category === 'wc' && p.category === 'wc' && !selected;
-    const prioritized = selected || alternative || (musicFocus && CATEGORIES[p.category].filter === 'music');
+    const prioritized = selected || alternative || categoryFocus;
+    const hasQueue = layers.queue && s.queue && s.status === 'open';
+    const wait =
+      hasQueue && (alternative || selected || lodTier >= 2 || longQueues.has(p.id)) ? s.queue.wait : null;
+    // Limbajul vizual pe niveluri: scenele sunt "hero"; restul punct (zoom mediu) sau insignă (aproape).
+    const kind =
+      p.category === 'stage'
+        ? 'hero'
+        : selected || prioritized || lodTier >= 2 || (lodTier === 0 && p.lod === 0)
+          ? 'badge'
+          : 'dot';
     return {
       poi: p,
       category: CATEGORIES[p.category],
       status: s.status,
-      wait: alternative && s.queue ? s.queue.wait : wait,
-      waitColor: (alternative || wait != null) && s.queue ? waitLevel(s.queue.wait).color : null,
-      live: layers.live && !!s.now && p.category !== 'show' ? true : false,
+      wait,
+      waitColor: wait != null ? waitLevel(s.queue.wait).color : null,
+      // "în desfășurare": inel care pulsează în jurul scenei (în loc de pastila LIVE)
+      live: layers.live && !!s.now && p.category === 'stage' && lodTier >= 0,
       selected,
-      // la zoom mediu POI-urile secundare sunt compacte (punct + coadă), ca harta să respire
-      compact:
-        !prioritized &&
-        p.lod >= 1 &&
-        (lodTier < 2 || (DENSE.has(p.category) && lodTier < 3 && filter !== CATEGORIES[p.category].filter)),
+      kind,
       dimmed: (!!route || focusMeet) && !selected,
-      showLabel: prioritized || p.category === 'stage' || lodTier >= 3,
+      showLabel:
+        selected || (p.category === 'stage' && lodTier <= 1) || (prioritized && lodTier >= 1) || lodTier >= 3,
+      // potrivirile filtrului activ câștigă în fața etichetelor de zonă și a prietenilor la declutter
+      priority: selected ? 1000 : p.category === 'stage' ? 800 : prioritized ? 700 + (wait || 0) : 300 + (wait || 0),
       // marker vizibil și "atingibil" la nivelul curent de zoom
       hittable: prioritized || p.lod <= lodTier,
+      prioritized,
     };
   });
 
@@ -112,26 +138,35 @@ export function buildScene({ snapshot, filter, layers, selection, route, lodTier
   // ---- prieteni (în sesiune: doar participanții, cu pozițiile din sesiune) ----
   const sharing = snapshot.friends.filter((f) => f.sharing && f.x != null);
   const showFriends = layers.friends && (filter === 'all' || filter === 'friends') && !focusMeet;
+  // Prietenii sunt pini-avatar la orice zoom (grupați doar în vederea de ansamblu);
+  // prenumele apare de la zoom mediu, la selecție sau când filtrul "Prieteni" e activ.
+  const friendsFocus = filter === 'friends';
   const friends = showFriends
-    ? clusterFriends(sharing, lodTier === 0).map((f) => ({ ...f, selected: f.id === selectedFriendId }))
+    ? clusterFriends(sharing, lodTier === 0 && !friendsFocus).map((f) => {
+        const selected = f.id === selectedFriendId;
+        return { ...f, selected, showName: selected || friendsFocus || lodTier >= 1 };
+      })
     : [];
 
   // ---- Live Pulse ----
+  // La zoom mic doar cea mai puternică activitate (fără eticheta de gen); restul de la zoom mediu.
   const pulses =
-    layers.party && !focusMeet
-      ? snapshot.activities.map((a) => ({ activity: a, selected: a.id === selectedActivityId, dimmed: !!route }))
+    layers.party && !focusMeet && (filter === 'all' || musicFocus)
+      ? snapshot.activities
+          .filter((a, i) => lodTier >= 1 || musicFocus || a.id === selectedActivityId || (i === 0 && a.status === 'live'))
+          .map((a) => ({ activity: a, selected: a.id === selectedActivityId, dimmed: !!route, showGenre: lodTier >= 1 || musicFocus }))
       : [];
 
   // ---- Queue Heatmap ----
   const queueHalos =
-    layers.queue && !focusMeet
+    layers.queue && !focusMeet && lodTier >= 2
       ? POIS.filter((p) => snapshot.pois[p.id].visible && snapshot.pois[p.id].queue)
           .map((p) => queueHalo(p, snapshot.pois[p.id]))
           .filter(Boolean)
       : [];
 
   // ---- etichete de zonă + tendințe ----
-  const trending = layers.live && !focusMeet ? snapshot.trending.slice(0, 3) : [];
+  const trending = layers.live && !focusMeet ? snapshot.trending.slice(0, lodTier === 0 ? 2 : 3) : [];
   const nearestArea = (id) =>
     AREA_LABELS.find((a) => {
       const z = zoneById[a.zoneId];
@@ -143,11 +178,12 @@ export function buildScene({ snapshot, filter, layers, selection, route, lodTier
       zone: zoneById[a.zoneId],
       text: a.text,
       trend: hotAreas.has(a.zoneId) ? 'up' : null,
-      farOnly: !hotAreas.has(a.zoneId),
+      compactTrend: lodTier === 0,
+      farOnly: true,
     })),
     // o singură etichetă independentă (cea mai fierbinte), ca să nu se suprapună
     ...trending
-      .filter((id) => !nearestArea(id))
+      .filter((id) => !nearestArea(id) && lodTier >= 1)
       .slice(0, 1)
       .map((id) => ({
         zone: { ...zoneById[id], id: `trend-${id}`, y: zoneById[id].y - 34 },

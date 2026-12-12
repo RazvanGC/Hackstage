@@ -15,12 +15,12 @@
 // pulsațiile și heatmap-ul animat rulează pe UI thread.
 import { useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { Canvas, Group, Path, Picture, useFont } from '@shopify/react-native-skia';
+import { Canvas, FontEdging, Group, Path, Picture, useFont } from '@shopify/react-native-skia';
 import { Easing, useAnimatedReaction, useDerivedValue, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { buildBasePicture } from './basePicture';
 import { buildExtrusionPicture, buildSlabPicture } from './extrusion';
-import { buildHeatContoursPicture, buildHeatPicture, buildPartyPicture, buildWalkableClip } from './heatmap';
+import { buildHeatPicture, buildPartyPicture, buildWalkableClip } from './heatmap';
 import { buildVegetationPaths, TREE_HEIGHTS } from './vegetation';
 import { billboardMatrix, clamp, heightOffset } from './camera';
 import {
@@ -28,6 +28,7 @@ import {
 } from './markers';
 import OverlayLayer from './OverlayLayer';
 import RouteLayer from './RouteLayer';
+import { PALETTES } from './palette';
 import SkyBackground from './SkyBackground';
 import { LOD } from '../constants';
 
@@ -56,10 +57,14 @@ export default function MapCanvas({ camera, gesture, palette, scene, simT, modeS
   const labelFont = useFont(FONT_SEMI, 11);
   const badgeFont = useFont(FONT_BOLD, 10);
   const avatarFont = useFont(FONT_BOLD, 12);
-  const fonts = useMemo(
-    () => ({ zone: zoneFont, label: labelFont, badge: badgeFont, avatar: avatarFont }),
-    [zoneFont, labelFont, badgeFont, avatarFont]
-  );
+  const fonts = useMemo(() => {
+    // poziționare subpixel: fără ea, literele mici scalate apar cu spațiere neuniformă ("PARC UL")
+    [zoneFont, labelFont, badgeFont, avatarFont].forEach((f) => {
+      f?.setSubpixel?.(true);
+      f?.setEdging?.(FontEdging.SubpixelAntiAlias);
+    });
+    return { zone: zoneFont, label: labelFont, badge: badgeFont, avatar: avatarFont };
+  }, [zoneFont, labelFont, badgeFont, avatarFont]);
 
   // ---- straturi statice ----
   const base = useMemo(() => buildBasePicture(palette, groundFont), [palette, groundFont]);
@@ -79,15 +84,15 @@ export default function MapCanvas({ camera, gesture, palette, scene, simT, modeS
   // ---- heatmap-uri: se regenerează doar când ora simulată trece la alt minut ----
   // (simT e animată cadru cu cadru; densitatea se schimbă lent, deci un pas de
   // 1 minut e imperceptibil, dar reduce de ~7× munca în timpul simulării)
-  const simStep = useSharedValue(Math.round(simT.value));
+  const simStep = useSharedValue(0); // setat de reacția de mai jos (nu citim simT.value în render)
   useAnimatedReaction(
     () => Math.round(simT.value),
     (v, prev) => {
       if (v !== prev) simStep.set(v);
     }
   );
-  const heat = useDerivedValue(() => buildHeatPicture(simStep.value, modeSV.value));
-  const contours = useDerivedValue(() => buildHeatContoursPicture(simStep.value, modeSV.value));
+  const dayTheme = palette.background !== PALETTES.night.background;
+  const heat = useDerivedValue(() => buildHeatPicture(simStep.value, modeSV.value, dayTheme));
   const party = useDerivedValue(() => buildPartyPicture(simStep.value));
 
   // ---- markere: o singură matrice inversă pentru toate ----
@@ -141,7 +146,6 @@ export default function MapCanvas({ camera, gesture, palette, scene, simT, modeS
           <Group transform={liftPalm}>
             <Path path={veg.palms} color={palette.palm} />
           </Group>
-          {layers.crowd && !dimHeat && <Picture picture={contours} />}
           <Picture picture={extrusion} />
 
           {zoneLabels.map((z) => (
@@ -150,6 +154,7 @@ export default function MapCanvas({ camera, gesture, palette, scene, simT, modeS
               zone={z.zone}
               text={z.text}
               trend={z.trend}
+              compactTrend={z.compactTrend}
               matrix={bb}
               opacity={z.farOnly ? farOnly : 1}
               fonts={fonts}
@@ -162,27 +167,29 @@ export default function MapCanvas({ camera, gesture, palette, scene, simT, modeS
               poi={m.poi}
               category={m.category}
               matrix={bb}
-              opacity={m.selected ? 1 : tierOpacity[m.poi.lod]}
+              opacity={m.selected || m.prioritized ? 1 : tierOpacity[m.poi.lod]}
               wait={m.wait}
               waitColor={m.waitColor}
               status={m.status}
               live={m.live}
               selected={m.selected}
               dimmed={m.dimmed}
-              compact={m.compact}
+              kind={m.kind}
+              pulse={clock}
               showLabel={m.showLabel}
               fonts={fonts}
               palette={palette}
             />
           ))}
-          {friends.map((f) => (
-            <FriendMarker key={f.id} friend={f} count={f.count} matrix={bb} pulse={clock} selected={f.selected} fonts={fonts} />
-          ))}
           {pulses.map((p) => (
-            <PulseMarker key={p.activity.id} activity={p.activity} matrix={bb} pulse={clock} selected={p.selected} dimmed={p.dimmed} fonts={fonts} />
+            <PulseMarker key={p.activity.id} activity={p.activity} matrix={bb} pulse={clock} selected={p.selected} dimmed={p.dimmed} showGenre={p.showGenre} fonts={fonts} />
           ))}
           {buses.map((b) => (
             <BusMarker key={b.id} bus={b} matrix={bb} fonts={fonts} />
+          ))}
+          {/* prietenii deasupra POI-urilor și a petrecerilor: sunt oamenii pe care îi cauți */}
+          {friends.map((f) => (
+            <FriendMarker key={f.id} friend={f} count={f.count} showName={f.showName} nameSide={f.nameSide} matrix={bb} pulse={clock} selected={f.selected} fonts={fonts} />
           ))}
           {meetPoint && <MeetPointMarker point={meetPoint} matrix={bb} pulse={clock} fonts={fonts} />}
           {participants.map((p) => (

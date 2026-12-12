@@ -44,9 +44,10 @@ export function createMapActions(controller) {
     find_place: ({ query }) => search(query, snap()).slice(0, 5).map((r) => ({ type: r.type, id: r.id, name: r.poi?.name || r.friend?.name || r.zone?.name })),
 
     center_camera: ({ poiId, zoneId, friendId }) => {
-      if (poiId) controller.select({ type: 'poi', id: poiId });
-      else if (friendId) controller.select({ type: 'friend', id: friendId });
-      else if (zoneId) controller.select({ type: 'zone', id: zoneId });
+      if (poiId && poiById[poiId]) controller.select({ type: 'poi', id: poiId });
+      else if (friendId && snap().friends.some((f) => f.id === friendId && f.sharing)) controller.select({ type: 'friend', id: friendId });
+      else if (zoneId && zoneById[zoneId]) controller.select({ type: 'zone', id: zoneId });
+      else return { error: 'Locație, zonă sau prieten necunoscut' };
       return { ok: true };
     },
 
@@ -99,11 +100,16 @@ export function createMapActions(controller) {
 
     start_navigation: ({ poiId, mode = 'fast' }) => {
       const p = poiById[poiId];
+      if (!p) return { error: `Locație necunoscută: ${poiId}` };
+      if (p.details?.restricted) return { error: `Acces restricționat (${p.details.restricted})` };
       controller.startNavigation(p, p.name, p.id, mode);
       return { ok: true };
     },
 
     invite_smart_meet: ({ friendId, mode = 'optimal' }) => {
+      const f = snap().friends.find((x) => x.id === friendId);
+      if (!f) return { error: 'Prieten necunoscut' };
+      if (!f.sharing) return { error: `${f.name} nu partajează locația` };
       controller.startMeet([friendId], mode);
       return { ok: true };
     },

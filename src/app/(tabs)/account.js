@@ -170,12 +170,12 @@ function Program({ profile, picks, save, busy }) {
 }
 
 export default function AccountScreen() {
-  const { user } = useAuth();
+  const { user, exitDemo } = useAuth();
   if (!user) return null;
-  return <Account key={user.uid} user={user} />;
+  return <Account key={user.uid} user={user} exitDemo={exitDemo} />;
 }
 
-function Account({ user }) {
+function Account({ user, exitDemo }) {
   const storageKey = storagePrefix + ':' + user.uid;
   const insets = useSafeAreaInsets();
   const scroll = useRef(null);
@@ -369,9 +369,14 @@ function Account({ user }) {
         )}
         <Label style={s.muted}>Demo local · Scenele, artiștii și programul sunt ilustrative.</Label>
         <View style={s.line}>
-          <Label style={s.muted}>Cont Firebase · {user.email}</Label>
+          <Label style={s.muted}>{user.isDemo ? 'Mod demo · fără cont Firebase' : `Cont Firebase · ${user.email}`}</Label>
           <View style={s.row}>
-            <Button disabled={busy} onPress={() => signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
+            <Button
+              disabled={busy}
+              onPress={() =>
+                user.isDemo ? exitDemo() : signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))
+              }
+            >
               Deconectează-te
             </Button>
           </View>

@@ -14,6 +14,7 @@ import { Link } from 'expo-router';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth } from '../lib/firebase';
+import { useAuth } from '../context/AuthContext';
 import { colors, fonts, radius, space } from '../theme';
 
 export default function Login() {
@@ -23,6 +24,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
+  const { demoEnabled, enterDemo } = useAuth();
 
   async function handleLogin() {
     if (!email.trim() || !password) {
@@ -101,6 +103,14 @@ export default function Login() {
             )}
           </Pressable>
         </View>
+
+        {/* Mod demo: doar în development (sau cu EXPO_PUBLIC_DEMO_MODE=1) */}
+        {demoEnabled && (
+          <Pressable style={styles.demoBtn} onPress={enterDemo} accessibilityRole="button">
+            <Text style={styles.demoText}>Intră în modul demo</Text>
+            <Text style={styles.demoHint}>fără cont · doar pentru testare</Text>
+          </Pressable>
+        )}
 
         {/* Switch la register */}
         <Link href="/register" asChild>
@@ -195,6 +205,17 @@ const styles = StyleSheet.create({
   },
   btnDisabled: { opacity: 0.6 },
   btnText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onAccent },
+
+  demoBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: space.lg,
+  },
+  demoText: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  demoHint: { fontFamily: fonts.medium, fontSize: 12, color: colors.textFaint, marginTop: 2 },
 
   switchRow: {
     flexDirection: 'row',

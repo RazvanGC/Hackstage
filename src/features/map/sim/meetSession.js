@@ -13,7 +13,7 @@
 //
 // Funcții pure: (session, …) → session nou. Hook-ul useMeetSession le apelează periodic.
 import { evaluateCandidates, halfwayNode, shouldSwitch } from '../logic/meet';
-import { DANGER, crowdSlowdown, nearestNode, neighbors, nodeLabel, nodePosition, nodeZone, routeFromTimes, travelTimesFrom } from '../logic/routing';
+import { DANGER, allNodeIds, crowdSlowdown, nearestNode, publicNearestNode, neighbors, nodeLabel, nodePosition, nodeZone, routeFromTimes, travelTimesFrom } from '../logic/routing';
 import { WALK_SPEED_MPS, METERS_PER_UNIT } from '../constants';
 import { zoneAt } from '../logic/geo';
 
@@ -116,7 +116,7 @@ export function createSession({ kind = 'meet', mode = 'optimal', me, friends = [
     simSec: 0,
     state: kind === 'meet' ? 'inviting' : 'active',
     participants,
-    dest: fixed ? { x: fixed.x, y: fixed.y, nodeId: nearestNode(fixed.x, fixed.y), label: fixed.label, fixed: true, version: 1 } : null,
+    dest: fixed ? { x: fixed.x, y: fixed.y, nodeId: publicNearestNode(fixed.x, fixed.y), label: fixed.label, fixed: true, version: 1 } : null,
     candidates: [],
     eta: null,
     warning: null,
@@ -135,7 +135,7 @@ function evaluate(s, occ, opts) {
   const ps = s.participants.filter((p) => p.status !== 'invited');
   const shown = ps.map((p) => p.shown);
   let dest = s.dest;
-  let next = { ...s, lastEval: s.simSec, dirty: false, warning: null };
+  let next = { ...s, lastEval: s.simSec, dirty: false, warning: null, needsAlternative: false };
   let tables;
 
   if (s.mode === 'optimal' || (s.mode === 'halfway' && !dest)) {
@@ -163,7 +163,7 @@ function evaluate(s, occ, opts) {
       const target = s.mode === 'toFriend' ? ps.find((p) => !p.isMe) : ps.find((p) => p.isMe);
       if (target) {
         const moved = !dest || Math.hypot(dest.x - target.shown.x, dest.y - target.shown.y) > 50;
-        const nodeId = nearestNode(target.shown.x, target.shown.y);
+        const nodeId = publicNearestNode(target.shown.x, target.shown.y);
         dest = {
           x: target.shown.x,
           y: target.shown.y,
@@ -177,9 +177,13 @@ function evaluate(s, occ, opts) {
     }
   }
 
+  // Niciun punct posibil (ex. niciun candidat accesibil): sesiunea continuă, cu avertisment.
+  if (!dest) return { ...next, warning: 'Nu am găsit un punct de întâlnire accesibil acum. Încearcă un punct fix.' };
+
   // Punct devenit inaccesibil (aglomerație periculoasă / închidere)?
   const destOcc = occ[nodeZone(dest.nodeId)]?.occ ?? 0;
   if (destOcc >= DANGER) {
+    next.needsAlternative = !!dest.fixed;
     next.warning = dest.fixed
       ? 'Punctul fix a devenit foarte aglomerat. Propune o alternativă — punctul nu se mută fără acord.'
       : 'Destinația a devenit foarte aglomerată — se caută o alternativă.';
@@ -187,9 +191,12 @@ function evaluate(s, occ, opts) {
 
   // Rutele TUTUROR participanților spre aceeași destinație (aceeași versiune).
   let maxSec = 0;
-  const participants = s.participants.map((p) => {
-    if (p.status === 'invited') return p;
-    const idx = ps.indexOf(p);
+  const moved = dest.version !== s.dest?.version;
+  const participants = s.participants.map((p0) => {
+    if (p0.status === 'invited') return p0;
+    const idx = ps.indexOf(p0);
+    // cine ajunsese la punctul vechi pornește din nou dacă punctul s-a mutat
+    const p = p0.status === 'arrived' && moved && Math.hypot(p0.true.x - dest.x, p0.true.y - dest.y) > 14 ? { ...p0, status: 'moving' } : p0;
     const atDest = Math.hypot(p.true.x - dest.x, p.true.y - dest.y) < 10;
     const target = dest.follows === p.id ? null : dest;
     if (!target) return { ...p, suggested: null };
@@ -202,9 +209,12 @@ function evaluate(s, occ, opts) {
     const sameDest = s.dest && dest.version === s.dest.version && p.walking;
     const remaining = p.walking ? remainingSeconds(p) : Infinity;
     const better = r.seconds < remaining * 0.85 - 8;
-    const follow = !p.deviating && !lost && p.status !== 'arrived' && (!sameDest || better || remaining < 1);
+    const far = Math.hypot(p.true.x - dest.x, p.true.y - dest.y) > 14;
+    const follow = !p.deviating && !lost && p.status !== 'arrived' && (!sameDest || better || (remaining < 1 && far));
     const shownRoute = follow ? r : p.walking ? { ...p.walking } : r;
-    return { ...p, suggested: shownRoute, ...(follow ? { walking: r, along: 0 } : null) };
+    // toDest: drumul real rămas până la destinație (diferit de "walking" cât timp persoana se abate)
+    const toDest = { units: atDest ? 0 : r.units, seconds: atDest ? 0 : r.seconds };
+    return { ...p, suggested: shownRoute, toDest, ...(follow ? { walking: r, along: 0 } : null) };
   });
 
   const prevEta = s.eta;
@@ -263,14 +273,13 @@ export function stepSession(session, dt, ctx) {
       const pt = pointAt(q.walking.points, q.along);
       q.true = { x: pt.x, y: pt.y };
       q.heading = pt.heading;
-      if (q.along >= total - 0.5) {
-        if (q.deviating) {
-          q.deviating = false; // abaterea s-a terminat — reintră în sesiune
-          events.push(`${q.name.split(' ')[0]} a revenit pe o rută cunoscută`);
-        } else if (s.dest && Math.hypot(q.true.x - s.dest.x, q.true.y - s.dest.y) < 14) {
-          q.status = 'arrived';
-          events.push(`${q.isMe ? 'Ai ajuns' : `${q.name.split(' ')[0]} a ajuns`} la punctul comun`);
-        }
+      if (q.along >= total - 0.5 && q.deviating) {
+        q.deviating = false; // abaterea s-a terminat — reintră în sesiune
+        events.push(`${q.name.split(' ')[0]} a revenit pe o rută cunoscută`);
+      } else if (!q.deviating && s.dest && s.dest.follows !== q.id && Math.hypot(q.true.x - s.dest.x, q.true.y - s.dest.y) < 14) {
+        // sosire după distanță, nu după capătul polilinei (evită dus-întorsul la destinație)
+        q.status = 'arrived';
+        events.push(`${q.isMe ? 'Ai ajuns' : `${q.name.split(' ')[0]} a ajuns`} la punctul comun`);
       }
     }
     // poziția raportată: se actualizează doar dacă există semnal
@@ -342,6 +351,28 @@ export function triggerSignalLoss(s, id) {
   return log({ ...s, signalLost: { id, until: s.simSec + 45 } }, `Semnal pierdut pentru ${who?.name.split(' ')[0]} — afișăm ultima poziție cunoscută`);
 }
 
+// Punct fix devenit periculos de aglomerat: cu acordul utilizatorului, mutăm punctul la cel mai
+// apropiat nod public, accesibil și liniștit (rămâne "fix" — nu se mai mută singur).
+export function acceptAlternative(s, ctx) {
+  if (!s.dest?.fixed) return s;
+  const occ = effectiveOcc(ctx.occ, s.boost);
+  const me = s.participants.find((p) => p.isMe) ?? s.participants[0];
+  const reach = travelTimesFrom(me.shown, occ, { closures: ctx.closures, access: ctx.access }).times;
+  const destZone = nodeZone(s.dest.nodeId);
+  let best = null;
+  for (const id of allNodeIds()) {
+    if (id === s.dest.nodeId || reach[id] === undefined) continue;
+    const z = nodeZone(id);
+    if (z === destZone || (occ[z]?.occ ?? 0) >= 0.75) continue;
+    const pos = nodePosition(id);
+    const d = Math.hypot(pos.x - s.dest.x, pos.y - s.dest.y);
+    if (!best || d < best.d) best = { id, d, pos };
+  }
+  if (!best) return log({ ...s, warning: 'Nu există acum o alternativă liniștită în apropiere.' }, 'Nicio alternativă liniștită găsită');
+  const dest = { x: best.pos.x, y: best.pos.y, nodeId: best.id, label: nodeLabel(best.id), fixed: true, version: s.dest.version + 1 };
+  return log({ ...s, dest, warning: null, needsAlternative: false, dirty: true }, `Punct mutat cu acordul tău: ${dest.label} (v${dest.version})`);
+}
+
 export const confirmMeet = (s) => log({ ...s, state: 'met' }, 'Întâlnire confirmată. Sesiunea s-a închis; partajarea pentru întâlnire a încetat.');
 export const cancelSession = (s) => log({ ...s, state: 'cancelled' }, 'Sesiune anulată');
 
@@ -351,8 +382,10 @@ export function sessionSummary(s) {
   return s.participants.map((p) => {
     const route = p.walking;
     const total = route ? polyLength(route.points) : 0;
-    const left = Math.max(0, total - p.along);
-    const sec = route && total ? (route.seconds * left) / total : 0;
+    // în timpul unei abateri "walking" e doar ocolul — afișăm drumul real până la destinație
+    const detour = p.deviating && p.toDest;
+    const left = detour ? p.toDest.units : Math.max(0, total - p.along);
+    const sec = detour ? p.toDest.seconds : route && total ? (route.seconds * left) / total : 0;
     const start = p.walked + left;
     return {
       ...p,

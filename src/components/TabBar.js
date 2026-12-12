@@ -8,8 +8,13 @@ const ICONS = { index: House, map: Map, zones: Activity, account: User };
 
 // Floating pill tab bar: Acasă · Hartă · + · Zone · Cont.
 // "+" isn't a tab: it opens the Live / Preview screen as a modal.
-export default function TabBar({ state, descriptors, navigation }) {
+// Expo Router 58 passes `emitter` + `navigateToTab` to a custom tabBar (no `navigation`);
+// older React Navigation passed `navigation`. Support both.
+export default function TabBar({ state, descriptors, navigation, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
+  // un ecran poate ascunde bara (ex. harta, cât timp e deschis un panou): tabBarStyle.display = 'none'
+  const focusedOptions = descriptors[state.routes[state.index].key]?.options;
+  const hidden = focusedOptions?.tabBarStyle?.display === 'none';
 
   const tabs = state.routes.map((route, index) => {
     const focused = state.index === index;
@@ -17,8 +22,10 @@ export default function TabBar({ state, descriptors, navigation }) {
     const { title } = descriptors[route.key].options;
 
     const onPress = () => {
-      const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-      if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+      const event = (emitter ?? navigation).emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+      if (focused || event.defaultPrevented) return;
+      if (navigateToTab) navigateToTab(route.key);
+      else navigation.navigate(route.name);
     };
 
     return (
@@ -46,6 +53,8 @@ export default function TabBar({ state, descriptors, navigation }) {
       <Plus size={26} color={colors.onAccent} strokeWidth={2.6} />
     </Pressable>
   );
+
+  if (hidden) return null;
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>

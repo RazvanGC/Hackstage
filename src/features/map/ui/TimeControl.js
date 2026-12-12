@@ -4,19 +4,49 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture, useTapGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
-import { Info, Pause, Play, TrendingUp } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Info, Pause, Play, Star, TrendingUp } from 'lucide-react-native';
 import { SIM } from '../constants';
 import { STORY, formatClock } from '../sim/scenario';
 import { colors, fonts, radius } from '../../../theme';
 import { DemoTag, glass } from './kit';
 
-export default function TimeControl({ t, playing, onToggle, onSeek, story, ticker, onLegend, style }) {
+// Bara compactă "Acum" (implicit): play · ora · momentul · următorul concert favorit.
+// Tap pe ea → cronologia completă. Așa harta are cât mai mult spațiu.
+function NowBar({ t, playing, onToggle, story, next, onNext, onExpand, style }) {
+  return (
+    <Pressable onPress={onExpand} style={[styles.now, glass, style]} accessibilityLabel="Deschide cronologia">
+      <Pressable onPress={onToggle} style={styles.playSmall} hitSlop={6} accessibilityLabel={playing ? 'Pauză' : 'Pornește simularea'}>
+        {playing ? <Pause size={16} color={colors.onAccent} fill={colors.onAccent} /> : <Play size={16} color={colors.onAccent} fill={colors.onAccent} />}
+      </Pressable>
+      <View style={styles.nowText}>
+        <Text style={styles.nowClock}>{formatClock(t)}</Text>
+        <Text style={styles.nowStory} numberOfLines={1}>
+          {story.short || story.title}
+        </Text>
+      </View>
+      {next ? (
+        <Pressable onPress={onNext} style={[styles.nextChip, next.urgent && styles.nextChipUrgent]}>
+          <Star size={12} color={next.urgent ? colors.onAccent : colors.pink} fill={next.urgent ? colors.onAccent : 'transparent'} />
+          <Text style={[styles.nextText, next.urgent && { color: colors.onAccent }]} numberOfLines={1}>
+            {next.text}
+          </Text>
+        </Pressable>
+      ) : null}
+      <ChevronUp size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+export default function TimeControl({ t, playing, onToggle, onSeek, story, ticker, onLegend, style, expanded, onExpand, onCollapse, next, onNext }) {
   const [width, setWidth] = useState(1);
   const toT = (x) => Math.max(0, Math.min(1, x / width)) * SIM.endMinute;
 
   const pan = usePanGesture({ runOnJS: true, minDistance: 2, onUpdate: (e) => onSeek(toT(e.x), false) });
   const tap = useTapGesture({ runOnJS: true, onActivate: (e) => onSeek(toT(e.x), true) });
   const gesture = useSimultaneousGestures(pan, tap);
+  if (!expanded) {
+    return <NowBar t={t} playing={playing} onToggle={onToggle} story={story} next={next} onNext={onNext} onExpand={onExpand} style={style} />;
+  }
   const progress = t / SIM.endMinute;
 
   return (
@@ -50,6 +80,9 @@ export default function TimeControl({ t, playing, onToggle, onSeek, story, ticke
         <Pressable onPress={onLegend} style={styles.legendBtn} hitSlop={8} accessibilityLabel="Legendă">
           <View style={styles.legendBar} />
           <Info size={15} color={colors.textMuted} />
+        </Pressable>
+        <Pressable onPress={onCollapse} hitSlop={8} accessibilityLabel="Restrânge">
+          <ChevronDown size={20} color={colors.textMuted} />
         </Pressable>
       </View>
 
@@ -107,6 +140,32 @@ export function Legend({ onClose }) {
 }
 
 const styles = StyleSheet.create({
+  now: {
+    height: 60,
+    borderRadius: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: 10,
+    paddingRight: 14,
+    backgroundColor: 'rgba(17,17,17,0.95)',
+  },
+  playSmall: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center' },
+  nowText: { flex: 1, minWidth: 0 },
+  nowClock: { fontFamily: fonts.extrabold, fontSize: 16, color: colors.text, letterSpacing: -0.2 },
+  nowStory: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
+  nextChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.pinkDim,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    height: 30,
+    maxWidth: 128,
+  },
+  nextChipUrgent: { backgroundColor: colors.pink },
+  nextText: { fontFamily: fonts.bold, fontSize: 11.5, color: colors.pink, flexShrink: 1 },
   card: { borderRadius: 24, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
   ticker: {
     flexDirection: 'row',

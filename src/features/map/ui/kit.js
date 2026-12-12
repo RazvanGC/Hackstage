@@ -17,7 +17,7 @@ const ICONS = {
 };
 
 export const glass = {
-  backgroundColor: 'rgba(17,17,17,0.9)',
+  backgroundColor: 'rgba(17,17,17,0.95)',
   borderWidth: 1,
   borderColor: 'rgba(255,255,255,0.08)',
 };

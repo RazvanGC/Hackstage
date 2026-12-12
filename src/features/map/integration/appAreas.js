@@ -18,10 +18,11 @@ const AREA_TO_MAP = {
   kfc: { type: 'poi', id: 'kfc' },
   tacobell: { type: 'poi', id: 'taco-bell' },
   burgerfactory: { type: 'poi', id: 'burgr' },
-  trevi: { type: 'zone', id: 'z-food-north' },
-  baneasa: { type: 'zone', id: 'z-food' },
-  splendid: { type: 'zone', id: 'z-food-north' },
-  cartofisserie: { type: 'zone', id: 'z-food-north' },
+  // restaurante care nu au (încă) un POI pe hartă → cel mai apropiat de același tip
+  trevi: { type: 'poi', id: 'pizza-mafia' },
+  baneasa: { type: 'poi', id: 'dabo' },
+  splendid: { type: 'poi', id: 'la-mici' },
+  cartofisserie: { type: 'poi', id: 'la-mici' },
 };
 
 export function selectionForArea(areaId) {

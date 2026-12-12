@@ -4,7 +4,7 @@
 // versiunea lui, motivul alegerii (tabelul T(P) = max) și jurnalul recalculărilor.
 // Rândul DEMO declanșează scenariile de test din spec. §8.
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { ChevronDown, Flag, TriangleAlert, WifiOff, X } from 'lucide-react-native';
 import { colors, fonts, radius } from '../../../theme';
@@ -24,8 +24,9 @@ const STATE = {
 const STATUS = { invited: 'Invitat', moving: 'Se deplasează', stopped: 'Oprit', arrived: 'A ajuns' };
 const min = (s) => formatMinutes(s / 60);
 
-export default function MeetPanel({ session, participants, onCancel, onConfirm, onDeviate, onCrowd, onSignal, style }) {
+export default function MeetPanel({ session, participants, onCancel, onConfirm, onDeviate, onCrowd, onSignal, onAlternative, style }) {
   const [why, setWhy] = useState(false);
+  const { height } = useWindowDimensions();
   const st = STATE[session.state];
   const isNav = session.kind === 'nav';
   const friends = participants.filter((p) => !p.isMe);
@@ -65,6 +66,14 @@ export default function MeetPanel({ session, participants, onCancel, onConfirm, 
           <Text style={styles.warnText}>{session.warning}</Text>
         </Row>
       )}
+      {session.needsAlternative && onAlternative && (
+        <Pressable onPress={onAlternative} style={styles.altBtn} accessibilityRole="button">
+          <Text style={styles.altText}>Mută la cel mai apropiat punct liniștit</Text>
+        </Pressable>
+      )}
+
+      {/* lista participanților + tabelul "de ce" se derulează: panoul nu acoperă harta */}
+      <ScrollView style={{ maxHeight: height * 0.34 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
 
       {participants.map((p) => (
         <View key={p.id} style={styles.person}>
@@ -125,6 +134,8 @@ export default function MeetPanel({ session, participants, onCancel, onConfirm, 
         </View>
       )}
 
+      </ScrollView>
+
       {session.log.slice(0, 2).map((l, i) => (
         <Text key={`${l.sec}-${i}`} style={[styles.log, i > 0 && { opacity: 0.6 }]} numberOfLines={1}>
           {l.text}
@@ -149,6 +160,16 @@ export default function MeetPanel({ session, participants, onCancel, onConfirm, 
 }
 
 const styles = StyleSheet.create({
+  altBtn: {
+    marginTop: 8,
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: 'rgba(245,213,71,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,213,71,0.4)',
+  },
+  altText: { fontFamily: fonts.semibold, fontSize: 13, color: '#F5D547' },
   card: { borderRadius: 24, padding: 14, gap: 8 },
   title: { fontFamily: fonts.extrabold, fontSize: 17, color: colors.text },
   mode: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.textMuted, marginTop: 2 },

@@ -10,12 +10,11 @@
 // Nimic din acest fișier nu importă Skia direct (pe web Skia se încarcă asincron
 // prin MapCanvasLoader).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeInUp, FadeOutUp, useAnimatedReaction } from 'react-native-reanimated';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useAnimatedReaction } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
-import { colors, fonts } from '../../../theme';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import MapCanvasLoader from '../engine/MapCanvasLoader';
 import { useCamera } from '../engine/useCamera';
 import { useMapGestures } from '../engine/useMapGestures';
@@ -24,10 +23,12 @@ import { LOD } from '../constants';
 import { useSimulation } from '../sim/useSimulation';
 import { useMeetSession } from '../sim/useMeetSession';
 import { remainingPath, sessionSummary } from '../sim/meetSession';
-import { poiById } from '../data/pois';
+import { POIS, poiById } from '../data/pois';
+import { CATEGORIES } from '../data/categories';
 import { zoneById } from '../data/zones';
 import { EVENTS } from '../data/modes';
 import { buildScene } from '../logic/scene';
+import { declutter } from '../logic/declutter';
 import { hitTest } from '../logic/hitTest';
 import { findRoute } from '../logic/routing';
 import { crowdLevel } from '../logic/levels';
@@ -38,7 +39,7 @@ import { MAP_EVENT_TYPES, mapEvents } from '../integration/mapEvents';
 import { buildDayHistory } from '../integration/locationHistory';
 import { selectionForArea } from '../integration/appAreas';
 import { formatClock } from '../sim/scenario';
-import TopBar from './TopBar';
+import TopBar, { TOP_BAR_HEIGHT } from './TopBar';
 import MapControls from './MapControls';
 import TimeControl, { Legend } from './TimeControl';
 import BottomSheet from './BottomSheet';
@@ -46,15 +47,17 @@ import RouteCard from './RouteCard';
 import SearchPanel from './SearchPanel';
 import LayersSheet from './LayersSheet';
 import MeetPanel from './MeetPanel';
-import { FestivalCard, FestivalSheet } from './FestivalPanel';
+import { FestivalSheet } from './FestivalPanel';
 import { useMapEventFeed } from './useMapEventFeed';
+import NotificationToast from './NotificationToast';
+import { DEFAULT_NOTIFICATION_PREFS } from '../integration/notificationPrefs';
 import { PoiDetails, PoiHeader } from './details/PoiDetails';
 import { FriendDetails, FriendHeader } from './details/FriendDetails';
 import { ActivityDetails, ActivityHeader } from './details/ActivityDetails';
 
-const TOP_UI = 150; // înălțimea barei de sus (căutare + filtre + 3D/2D), fără safe area
+const TOP_UI = TOP_BAR_HEIGHT; // bara de sus (căutare + filtre), fără safe area
 const NAV_H = 68; // bara de tab-uri a aplicației (components/TabBar)
-const BOTTOM_CARD = 210; // cronologie + cardul de festival
+const BOTTOM_CARD = 64; // bara compactă "Acum" (cronologia completă se deschide la tap)
 const SESSION_CARD = 330;
 const SHEET_PEEK = 0.48;
 
@@ -66,9 +69,22 @@ const DEFAULT_LAYERS = {
   toilets: true,
   live: true,
   pois: true,
-  transport: true,
+  transport: false, // stațiile și autobuzele: la cerere (Straturi) sau la filtrul Servicii
   history: false,
 };
+
+// Din deep link-ul unei notificări → selecția de pe hartă (activitate, POI, prieten, zonă).
+function linkTarget(payload = {}, deepLink = '') {
+  if (payload.activityId) return { type: 'activity', id: payload.activityId };
+  const q = Object.fromEntries((deepLink.split('?')[1] || '').split('&').filter(Boolean).map((kv) => kv.split('=').map(decodeURIComponent)));
+  if (q.activity) return { type: 'activity', id: q.activity };
+  if (q.poi) return { type: 'poi', id: q.poi };
+  if (q.friend) return { type: 'friend', id: q.friend };
+  if (q.zone) return { type: 'zone', id: q.zone };
+  return null;
+}
+
+const sheetOpenEarly = (selection, routeReq, session) => !!selection && !routeReq && !session;
 
 const boundsOf = (pts) => ({
   minX: Math.min(...pts.map((p) => p.x)),
@@ -93,6 +109,7 @@ export default function MapScreen() {
   const [selection, setSelection] = useState(null); // { type: 'poi' | 'friend' | 'activity', id }
   const [routeReq, setRouteReq] = useState(null); // { target: {x,y}, title, targetPoiId?, mode }
   const [panel, setPanel] = useState(null); // 'search' | 'layers' | 'legend' | 'festival'
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const [lodTier, setLodTier] = useState(0);
   const [toast, setToast] = useState(null);
   const [pickedZoneId, setPickedZoneId] = useState(null);
@@ -101,6 +118,7 @@ export default function MapScreen() {
   const [consent, setConsent] = useState(true);
   const [historyFrom, setHistoryFrom] = useState(0);
   const [meetings, setMeetings] = useState([]);
+  const [notifPrefs, setNotifPrefs] = useState(DEFAULT_NOTIFICATION_PREFS);
 
   const profile = useMemo(() => getUserProfile(), []);
   const schedule = useMemo(() => getFestivalSchedule(), []);
@@ -193,20 +211,49 @@ export default function MapScreen() {
       }),
     [snapshot, filter, layers, consent, selection, route, lodTier, sessionView, previewScene, history]
   );
+  // ---------- declutter: așezarea markerelor fără suprapuneri, când camera se oprește ----------
+  const [camSnap, setCamSnap] = useState(null);
+  const camTimer = useRef(null);
+  const onCamMoved = useCallback(() => {
+    clearTimeout(camTimer.current);
+    camTimer.current = setTimeout(() => {
+      const sv = camera.sv;
+      setCamSnap({ cx: sv.cx.value, cy: sv.cy.value, zoom: sv.zoom.value, rot: sv.rot.value, tilt: sv.tilt.value, w: sv.w.value, h: sv.h.value, fit: sv.fit.value });
+    }, 140);
+  }, [camera.sv]);
+  useEffect(() => () => clearTimeout(camTimer.current), []);
+  useAnimatedReaction(
+    () => {
+      const sv = camera.sv;
+      return `${Math.round(sv.cx.value / 6)}|${Math.round(sv.cy.value / 6)}|${Math.round(sv.zoom.value * 400)}|${Math.round(sv.rot.value * 40)}|${Math.round(sv.tilt.value * 40)}|${sv.w.value}`;
+    },
+    (key, prev) => {
+      if (key !== prev) scheduleOnRN(onCamMoved);
+    }
+  );
+  const bottomUi = panel === 'festival' ? height * 0.62 : sheetOpenEarly(selection, routeReq, session) ? height * SHEET_PEEK : session ? stackBottom + SESSION_CARD : routeReq ? stackBottom + 230 : bottomInset + (timelineOpen ? 110 : 0);
+  const visibleScene = useMemo(() => {
+    if (!camSnap) return scene;
+    const rel = camSnap.zoom / camSnap.fit;
+    const k = Math.min(1, Math.max(0, (rel - 0.8) / 0.8));
+    const safe = { x0: 6, x1: camSnap.w - 66, y0: topInset + 2, y1: camSnap.h - bottomUi - 4 };
+    return declutter(scene, camSnap, safe, 0.82 + 0.18 * k * k * (3 - 2 * k));
+  }, [scene, camSnap, topInset, bottomUi]);
+
   // hit-test-ul (callback de gest) și asistentul citesc mereu starea curentă
   const sceneRef = useRef(scene);
   const snapRef = useRef(snapshot);
   useEffect(() => {
-    sceneRef.current = scene;
+    sceneRef.current = visibleScene;
     snapRef.current = snapshot;
-  }, [scene, snapshot]);
+  }, [visibleScene, snapshot]);
 
   const showToast = useCallback((text) => {
     setToast(text);
     setTimeout(() => setToast((t) => (t === text ? null : t)), 3200);
   }, []);
 
-  const feed = useMapEventFeed({ snapshot, plan, session });
+  const feed = useMapEventFeed({ snapshot, plan, session, prefs: notifPrefs });
 
   // ---------- cameră: zona liberă de UI ----------
   const sheetOpen = !!selection && !routeReq && !session;
@@ -237,6 +284,7 @@ export default function MapScreen() {
       setPanel(null);
       setRouteReq(null);
       setPreview(null);
+      setHighlight(null);
       setSelection(sel);
       if (!sel) return;
       if (sel.type === 'poi') {
@@ -252,7 +300,10 @@ export default function MapScreen() {
       } else if (sel.type === 'zone') {
         const z = zoneById[sel.id];
         setSelection(null);
-        if (z) focus(z.x, z.y, 1.8);
+        if (z) {
+          setHighlight({ x: z.x, y: z.y, r: z.r }); // zona aleasă rămâne evidențiată
+          focus(z.x, z.y, 1.8);
+        }
       }
     },
     [focus]
@@ -262,7 +313,10 @@ export default function MapScreen() {
     (x, y) => {
       const sv = camera.sv;
       const cam = { cx: sv.cx.value, cy: sv.cy.value, zoom: sv.zoom.value, rot: sv.rot.value, tilt: sv.tilt.value, w: sv.w.value, h: sv.h.value };
-      const hit = hitTest(cam, sceneRef.current, x, y);
+      // aceeași scară ca markerele desenate (MapCanvas: 0.82 → 1 după zoom)
+      const rel = sv.zoom.value / sv.fit.value;
+      const k = Math.min(1, Math.max(0, (rel - 0.8) / 0.8));
+      const hit = hitTest(cam, sceneRef.current, x, y, 0.82 + 0.18 * k * k * (3 - 2 * k));
       if (!hit) {
         setSelection(null);
         setPanel((p) => (p === 'legend' ? null : p));
@@ -282,6 +336,22 @@ export default function MapScreen() {
 
   const frame = useCallback(
     (points, pad = 60) => requestAnimationFrame(() => camera.actions.fitBounds(boundsOf(points), pad)),
+    [camera.actions]
+  );
+
+  // Filtru de categorie: încadrăm toate potrivirile (unele pot fi sub butoane sau în afara ecranului).
+  const changeFilter = useCallback(
+    (f) => {
+      setFilter(f);
+      if (f === 'all') return;
+      const s = snapRef.current;
+      const hits =
+        f === 'friends'
+          ? [s.me, ...s.friends.filter((fr) => fr.sharing && fr.x != null)]
+          : POIS.filter((p) => !p.virtual && CATEGORIES[p.category].filter === f && s.pois[p.id]?.visible);
+      if (hits.length > 1) requestAnimationFrame(() => camera.actions.fitBounds(boundsOf(hits), 90, 1.15));
+      else if (hits.length === 1) camera.actions.flyTo(hits[0].x, hits[0].y, 2.4);
+    },
     [camera.actions]
   );
 
@@ -386,10 +456,14 @@ export default function MapScreen() {
   }, []);
 
   // ---------- deep link-uri: nibiruheatmap://map?poi=… / friend / activity / zone,
-  // plus ?area=<id> trimis de Home (id-urile aplicației, vezi integration/appAreas.js) ----------
-  useEffect(() => {
-    // după primul cadru, ca harta să fie montată
+  // plus ?area=<id> trimis de Home (id-urile aplicației, vezi integration/appAreas.js).
+  // Rulează la fiecare focus al tab-ului: a doua apăsare pe același loc din Home re-centrează. ----------
+  const lastFocusAt = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
     const id = requestAnimationFrame(() => {
+      const any = params.area || params.poi || params.friend || params.activity || params.zone || params.stageZone;
+      if (any) lastFocusAt.current = Date.now(); // intro-ul nu mai suprascrie centrarea
       const area = selectionForArea(params.area ? String(params.area) : null);
       if (area) select(area);
       else if (params.poi) select({ type: 'poi', id: String(params.poi) });
@@ -399,14 +473,35 @@ export default function MapScreen() {
       else if (params.stageZone) setPanel('festival');
     });
     return () => cancelAnimationFrame(id);
-  }, [params.area, params.poi, params.friend, params.activity, params.zone, params.stageZone, select]);
+  }, [params.area, params.poi, params.friend, params.activity, params.zone, params.stageZone, select])
+  );
+
+  // ---------- tab inactiv: simularea se oprește (nu consumă baterie în fundal) ----------
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (!isFocused) sim.setPlaying(false);
+  }, [isFocused, sim]);
+
+  // ---------- bara de tab-uri se ascunde cât timp un panou e deschis (panoul are tot ecranul) ----------
+  const navigation = useNavigation();
+  const sheetVisible = sheetOpen || panel === 'festival' || panel === 'layers' || panel === 'search';
+  useEffect(() => {
+    navigation.setOptions({ tabBarStyle: sheetVisible ? { display: 'none' } : undefined });
+  }, [navigation, sheetVisible]);
 
   // ---------- intro: zbor din 2D în 3D după primul layout ----------
   const onLayout = useCallback(
     (e) => {
       const { width, height: h } = e.nativeEvent.layout;
+      // Tab ascuns (web: display none) → layout 0×0. Fără această gardă camera credea că e
+      // prima afișare și se reseta la intro, peste centrarea cerută din Home ("go to").
+      if (width < 10 || h < 10) return;
       if (camera.setViewport(width, h, topInset, bottomInset)) {
-        setTimeout(() => camera.actions.fitSite('3d', 1600), 450);
+        setTimeout(() => {
+          // dacă am venit din Home pe un loc anume, rămânem pe el (fără zborul de intro)
+          if (Date.now() - lastFocusAt.current < 1500) return;
+          camera.actions.fitSite('3d', 1600);
+        }, 450);
       }
     },
     [camera, topInset, bottomInset]
@@ -425,12 +520,12 @@ export default function MapScreen() {
     node?.addEventListener?.('wheel', onWheel, { passive: false });
     if (__DEV__) {
       window.__nibiru = {
-        camera, sim, meet, select, setFilter, setLayers, setPanel, changeViewMode, startRoute, startMeet,
-        startNavigation, setTheme, setAppMode, getActions, setPreview,
+        camera, sim, meet, select, setFilter: changeFilter, setLayers, setPanel, changeViewMode, startRoute, startMeet,
+        startNavigation, setTheme, setAppMode, getActions, setPreview, sceneRef,
       };
     }
     return () => node?.removeEventListener?.('wheel', onWheel);
-  }, [camera, sim, meet, select, changeViewMode, startRoute, startMeet, startNavigation, getActions]);
+  }, [camera, sim, meet, select, changeFilter, changeViewMode, startRoute, startMeet, startNavigation, getActions]);
 
   // ---------- conținut ----------
   const selectedPoi = selection?.type === 'poi' ? poiById[selection.id] : null;
@@ -446,47 +541,52 @@ export default function MapScreen() {
 
   return (
     <View ref={rootRef} style={[styles.screen, { backgroundColor: palette.background }]} onLayout={onLayout}>
-      <MapCanvasLoader camera={camera} gesture={gesture} palette={palette} scene={scene} simT={sim.simT} modeSV={sim.modeSV} />
+      <MapCanvasLoader camera={camera} gesture={gesture} palette={palette} scene={visibleScene} simT={sim.simT} modeSV={sim.modeSV} />
 
       <TopBar
         top={insets.top}
         filter={filter}
-        onFilter={setFilter}
+        onFilter={changeFilter}
         onSearch={() => setPanel('search')}
         onRecommend={() => setPanel('search')}
         onLayers={() => setPanel('layers')}
-        mode={viewMode}
-        onMode={changeViewMode}
-        badge={appMode === 'festival' ? event?.name : 'Resort Mode'}
+        badge={appMode === 'festival' ? event?.name : 'Resort'}
       />
 
       <MapControls
-        style={{ top: topInset - 44 }}
+        style={{ top: topInset + 8 }}
         rot={camera.sv.rot}
+        viewMode={viewMode}
+        onToggleView={() => changeViewMode(viewMode === '3d' ? '2d' : '3d')}
+        heatOn={layers.crowd}
+        onToggleHeat={() => {
+          setLayers((l) => ({ ...l, crowd: !l.crowd }));
+          showToast(layers.crowd ? 'Heatmap ascuns' : 'Heatmap: aglomerația în timp real');
+        }}
+        onHeatLongPress={() => setPanel('layers')}
         onNorth={camera.actions.resetNorth}
-        onZoomIn={() => camera.actions.zoomBy(1.6)}
-        onZoomOut={() => camera.actions.zoomBy(1 / 1.6)}
         onLocate={() => {
           setSelection(null);
           camera.actions.flyTo(snapshot.me.x, snapshot.me.y, 2.4);
         }}
       />
 
-      {(toast || feed.toast) && (
-        <Animated.View entering={FadeInUp} exiting={FadeOutUp} style={[styles.toast, { top: topInset + 4 }]}>
-          {feed.toast && !toast ? (
-            <View>
-              <Text style={styles.toastKicker}>NOTIFICARE · previzualizare</Text>
-              <Text style={styles.toastText}>{feed.toast.title}</Text>
-              <Text style={styles.toastBody} numberOfLines={2}>
-                {feed.toast.body}
-              </Text>
-            </View>
-          ) : (
-            <Text style={styles.toastText}>{toast}</Text>
-          )}
-        </Animated.View>
-      )}
+      {toast ? (
+        <NotificationToast top={insets.top + 58} title={toast} onClose={() => setToast(null)} />
+      ) : feed.toast ? (
+        <NotificationToast
+          top={insets.top + 58}
+          kicker="NOTIFICARE · previzualizare"
+          title={feed.toast.title}
+          body={feed.toast.body}
+          onClose={feed.dismissToast}
+          onPress={() => {
+            const target = linkTarget(feed.toast.payload, feed.toast.deepLink);
+            feed.dismissToast();
+            if (target) select(target);
+          }}
+        />
+      ) : null}
 
       <View pointerEvents="box-none" style={[styles.bottomStack, { bottom: stackBottom }]}>
         {panel === 'legend' && <Legend onClose={() => setPanel(null)} />}
@@ -498,6 +598,7 @@ export default function MapScreen() {
             onConfirm={confirmMeet}
             onDeviate={meet.deviate}
             onCrowd={meet.crowd}
+            onAlternative={meet.alternative}
             onSignal={meet.signalLoss}
           />
         ) : route ? (
@@ -509,27 +610,31 @@ export default function MapScreen() {
             onStart={() => startNavigation(route.target, route.title)}
           />
         ) : (
-          <>
-            {plan?.slot && (
-              <FestivalCard
-                plan={plan}
-                onPress={() => {
-                  setPanel('festival');
-                  // încadrează zonele din fața scenei, ca densitatea fiecăreia să se vadă
-                  frame(plan.options.flatMap((o) => o.zone.poly.map(([x, y]) => ({ x, y }))), 30);
-                }}
-              />
-            )}
-            <TimeControl
-              t={sim.t}
-              playing={sim.playing}
-              onToggle={sim.togglePlay}
-              onSeek={(v, animate) => sim.jumpTo(v, animate)}
-              story={snapshot.story}
-              ticker={ticker}
-              onLegend={() => setPanel((p) => (p === 'legend' ? null : 'legend'))}
-            />
-          </>
+          <TimeControl
+            t={sim.t}
+            playing={sim.playing}
+            onToggle={sim.togglePlay}
+            onSeek={(v, animate) => sim.jumpTo(v, animate)}
+            story={snapshot.story}
+            ticker={ticker}
+            expanded={timelineOpen}
+            onExpand={() => setTimelineOpen(true)}
+            onCollapse={() => setTimelineOpen(false)}
+            onLegend={() => setPanel((p) => (p === 'legend' ? null : 'legend'))}
+            next={
+              plan?.pick
+                ? {
+                    text: `${plan.slot.artist.replace(' (demo)', '')} · ${plan.minutesUntilLeave <= 0 ? 'pleacă acum' : formatClock(plan.leaveAt)}`,
+                    urgent: plan.minutesUntilLeave <= 10,
+                  }
+                : null
+            }
+            onNext={() => {
+              setPanel('festival');
+              // încadrează zonele din fața scenei, ca densitatea fiecăreia să se vadă
+              frame(plan.options.flatMap((o) => o.zone.poly.map(([x, y]) => ({ x, y }))), 30);
+            }}
+          />
         )}
       </View>
 
@@ -632,6 +737,8 @@ export default function MapScreen() {
           showToast('Istoricul de azi a fost șters');
         }}
         events={feed.events}
+        notifPrefs={notifPrefs}
+        onNotifPref={(type) => setNotifPrefs((p) => ({ ...p, [type]: !p[type] }))}
       />
 
       {panel === 'search' && (
@@ -650,16 +757,4 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
   bottomStack: { position: 'absolute', left: 12, right: 12, gap: 8 },
-  toast: {
-    position: 'absolute',
-    alignSelf: 'center',
-    backgroundColor: colors.pink,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    maxWidth: '90%',
-  },
-  toastKicker: { fontFamily: fonts.extrabold, fontSize: 9.5, letterSpacing: 0.8, color: 'rgba(26,26,26,0.6)' },
-  toastText: { fontFamily: fonts.bold, fontSize: 13.5, color: colors.onAccent },
-  toastBody: { fontFamily: fonts.medium, fontSize: 12, color: 'rgba(26,26,26,0.8)', marginTop: 1 },
 });

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
 import { colors, fonts, radius } from '../../../theme';
 import { EVENTS } from '../data/modes';
+import { NOTIFICATION_PREFS } from '../integration/notificationPrefs';
 import { RoundButton, SectionTitle } from './kit';
 import BottomSheet from './BottomSheet';
 
@@ -38,6 +39,7 @@ function fmtMin(m) {
 
 export default function LayersSheet({
   open, onClose, layers, onToggle, mode, onMode, eventId, onEvent, theme, onTheme, history, consent, onConsent, onClearHistory, events,
+  notifPrefs = {}, onNotifPref,
 }) {
   return (
     <BottomSheet
@@ -120,7 +122,24 @@ export default function LayersSheet({
         </View>
       )}
 
-      <SectionTitle>Evenimente pentru notificări</SectionTitle>
+      <SectionTitle>Notificări</SectionTitle>
+      <Text style={styles.hint}>Alege ce vrei să primești. Autobuzele și aglomerația sunt oprite implicit.</Text>
+      {NOTIFICATION_PREFS.map((p) => (
+        <View key={p.type} style={styles.layer}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.layerLabel}>{p.label}</Text>
+            <Text style={styles.layerHint}>{p.hint}</Text>
+          </View>
+          <Switch
+            value={!!notifPrefs[p.type]}
+            onValueChange={() => onNotifPref?.(p.type)}
+            trackColor={{ true: colors.pink, false: '#333' }}
+            thumbColor="#fff"
+          />
+        </View>
+      ))}
+
+      <SectionTitle>Evenimente emise (pentru integrare)</SectionTitle>
       <Text style={styles.hint}>Harta emite evenimentele; sistemul de notificări al echipei le livrează. Fiecare are un deep link.</Text>
       {events.length === 0 && <Text style={styles.histZone}>Niciun eveniment încă.</Text>}
       {events.slice(0, 8).map((e) => (

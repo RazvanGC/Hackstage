@@ -15,7 +15,8 @@ export const ARRIVAL_BUFFER = { front: 20, center: 10, side: 8, back: 4, vip: 5 
 
 export function nextFavoriteSlot(t, schedule, profile) {
   const wanted = new Set([...profile.mustSee, ...profile.favoriteArtists]);
-  return schedule.filter((s) => wanted.has(s.artist) && s.end > t).sort((a, b) => a.start - b.start)[0] || null;
+  // doar seturile care încă n-au început (unul în desfășurare nu mai are "oră de plecare")
+  return schedule.filter((s) => wanted.has(s.artist) && s.start > t).sort((a, b) => a.start - b.start)[0] || null;
 }
 
 // Ruta către o zonă din fața scenei — DOAR dacă accesul e posibil.
