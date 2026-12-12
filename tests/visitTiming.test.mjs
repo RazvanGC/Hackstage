@@ -55,6 +55,13 @@ test('saved set recommendation allows for start time and handles midnight', () =
     0,
   );
 });
+test('shared forecasts are used instead of an independent trend when supplied', () => {
+  const readings = { beraria: { crowd: [0.6], forecast: { 30: 0.3, 60: 0.2 } } };
+  const advice = visitAdvice(profile, events(40), rows([0.6, 0.5, 0.4]), now, readings);
+  assert.equal(advice.results[0].chosen.offset, 30);
+  assert.equal(advice.results[0].chosen.percent, 30);
+  assert.equal(visitAdvice(profile, events(40), rows([0.6, 0.5, 0.4]), now, {}).status, 'forecast');
+});
 test('never invent a schedule, an unrelated crowd or an ended show', () => {
   const samples = rows([0.6, 0.7, 0.8]);
   assert.equal(

@@ -93,7 +93,7 @@ def export_snapshots(observations: list, locations: list[dict], config: dict) ->
     return snapshots
 
 
-def export_mobile(artifact_dir: Path, input_path: Path, output_dir: Path) -> None:
+def export_mobile(artifact_dir: Path, input_path: Path, output_dir: Path, models_only: bool = False) -> None:
     locations = load_locations()
     metadata, _ = load_saved_models(artifact_dir, locations)
     bundle = {
@@ -102,6 +102,7 @@ def export_mobile(artifact_dir: Path, input_path: Path, output_dir: Path) -> Non
         "locations": locations,
         "config": metadata["config"],
         "training_sources": metadata["training_sources"],
+        "interval_minutes": metadata.get("interval_minutes", 5),
         "horizons": {},
     }
     for horizon in HORIZONS:
@@ -117,14 +118,22 @@ def export_mobile(artifact_dir: Path, input_path: Path, output_dir: Path) -> Non
             with (artifact_dir / details["model_file"]).open(encoding="utf-8") as file:
                 result["coefficients"] = json.load(file)["coefficients"]
         bundle["horizons"][str(horizon)] = result
-    snapshots = export_snapshots(read_observations(input_path), locations, metadata["config"])
     output_dir.mkdir(parents=True, exist_ok=True)
-    for filename, value in (("crowd-models.json", bundle), ("demo-observations.json", snapshots)):
+    if models_only:
+        if bundle["interval_minutes"] != 10:
+            raise ValueError("--models-only requires a ten-minute model")
+        outputs = (("crowd-models-10.json", bundle),)
+    else:
+        if bundle["interval_minutes"] != 5:
+            raise ValueError("Demo snapshots require the original five-minute model")
+        snapshots = export_snapshots(read_observations(input_path), locations, metadata["config"])
+        outputs = (("crowd-models.json", bundle), ("demo-observations.json", snapshots))
+    for filename, value in outputs:
         (output_dir / filename).write_text(
             json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n",
             encoding="utf-8",
         )
-    print(f"Exported models and simulated observations for {len(locations)} locations to {output_dir}")
+    print(f"Exported models{' and simulated observations' if not models_only else ''} for {len(locations)} locations to {output_dir}")
 
 
 def main() -> None:
@@ -132,8 +141,9 @@ def main() -> None:
     parser.add_argument("--artifacts", type=Path, default=ARTIFACT_DIR)
     parser.add_argument("--input", type=Path, default=DATA_DIR / "generated" / "observations.csv")
     parser.add_argument("--output", type=Path, default=MOBILE_DIR)
+    parser.add_argument("--models-only", action="store_true", help="Export the ten-minute model without replacing demo data")
     args = parser.parse_args()
-    export_mobile(args.artifacts, args.input, args.output)
+    export_mobile(args.artifacts, args.input, args.output, args.models_only)
 
 
 if __name__ == "__main__":

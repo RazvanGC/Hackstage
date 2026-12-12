@@ -338,9 +338,9 @@ export const areaById = (id) => (live.areas ?? AREAS).find((a) => a.id === id);
 export const foodById = (id) => (live.food ?? FOOD).find((f) => f.id === id);
 // Any place a post can be tagged with: a venue or a food spot.
 export const placeById = (id) => areaById(id) ?? foodById(id);
-export const crowdNow = (spot) => spot.crowd[spot.crowd.length - 1];
+export const crowdNow = (spot) => spot.crowd?.[spot.crowd.length - 1] ?? null;
 export const crowdAt = (spot, step = spot.crowd.length - 1) => spot.crowd[step];
 export const crowdLabel = (c) =>
-  c > 0.85 ? 'Plin' : c > 0.65 ? 'Aglomerat' : c > 0.4 ? 'Moderat' : 'Liniștit';
-export const pct = (c) => `${Math.round(c * 100)}%`;
+  !Number.isFinite(c) ? 'Aglomerație indisponibilă' : c > 0.85 ? 'Plin' : c > 0.65 ? 'Aglomerat' : c > 0.4 ? 'Moderat' : 'Liniștit';
+export const pct = (c) => Number.isFinite(c) ? `${Math.round(c * 100)}%` : '—';
 export const compact = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.0', '')}k` : String(n));

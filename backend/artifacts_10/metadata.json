@@ -1,0 +1,402 @@
+{
+  "format_version": 1,
+  "training_sources": [
+    "simulated"
+  ],
+  "feature_names": [
+    "current",
+    "lag_10",
+    "lag_20",
+    "lag_30",
+    "lag_60",
+    "change_10",
+    "change_20",
+    "change_60",
+    "mean_30",
+    "hour_sin",
+    "hour_cos",
+    "weekday_sin",
+    "weekday_cos",
+    "log_capacity",
+    "event_now",
+    "event_at_horizon",
+    "is_restaurant",
+    "location:promenada",
+    "location:beraria",
+    "location:arena",
+    "location:parc",
+    "location:planete",
+    "location:thefool",
+    "location:hype",
+    "location:kfc",
+    "location:tacobell",
+    "location:burgerfactory",
+    "location:trevi",
+    "location:baneasa",
+    "location:splendid",
+    "location:cartofisserie"
+  ],
+  "interval_minutes": 10,
+  "locations": [
+    {
+      "id": "promenada",
+      "name": "Promenada Nibiru",
+      "category": "venue",
+      "genre": "Pop",
+      "vibe": "Concert",
+      "now_playing": "Irina Rimes pe Center Stage",
+      "walk_min": 2,
+      "x": 190,
+      "y": 300
+    },
+    {
+      "id": "beraria",
+      "name": "Berăria Nibiru",
+      "category": "venue",
+      "genre": "Petrecere",
+      "vibe": "Live",
+      "now_playing": "Luis Gabriel urcă la 23:30",
+      "walk_min": 3,
+      "x": 280,
+      "y": 220
+    },
+    {
+      "id": "arena",
+      "name": "Nibiru Arena",
+      "category": "venue",
+      "genre": "Electronic",
+      "vibe": "Club",
+      "now_playing": "DJ set",
+      "walk_min": 9,
+      "x": 120,
+      "y": 110
+    },
+    {
+      "id": "parc",
+      "name": "Parcul de distracții",
+      "category": "venue",
+      "genre": "Distracții",
+      "vibe": "Adrenalină",
+      "now_playing": "Roata de 40 m",
+      "walk_min": 5,
+      "x": 300,
+      "y": 420
+    },
+    {
+      "id": "planete",
+      "name": "Muzeul Planetelor",
+      "category": "venue",
+      "genre": "Atracție",
+      "vibe": "Chill",
+      "now_playing": "Planetele sunt iluminate",
+      "walk_min": 6,
+      "x": 90,
+      "y": 440
+    },
+    {
+      "id": "thefool",
+      "name": "The Fool",
+      "category": "venue",
+      "genre": "Stand-up",
+      "vibe": "Comedy",
+      "now_playing": "Open mic",
+      "walk_min": 4,
+      "x": 230,
+      "y": 360
+    },
+    {
+      "id": "hype",
+      "name": "Hype Play",
+      "category": "venue",
+      "genre": "Copii",
+      "vibe": "Joacă",
+      "now_playing": "Loc de joacă de 3500 mp",
+      "walk_min": 7,
+      "x": 60,
+      "y": 300
+    },
+    {
+      "id": "kfc",
+      "name": "KFC",
+      "category": "restaurant",
+      "kind": "Pui",
+      "walk_min": 3,
+      "x": 210,
+      "y": 330
+    },
+    {
+      "id": "tacobell",
+      "name": "Taco Bell",
+      "category": "restaurant",
+      "kind": "Mexican",
+      "walk_min": 3,
+      "x": 220,
+      "y": 345
+    },
+    {
+      "id": "burgerfactory",
+      "name": "Burger Factory",
+      "category": "restaurant",
+      "kind": "Burgeri",
+      "walk_min": 4,
+      "x": 240,
+      "y": 380
+    },
+    {
+      "id": "trevi",
+      "name": "Trevi Pizza",
+      "category": "restaurant",
+      "kind": "Pizza",
+      "walk_min": 2,
+      "x": 180,
+      "y": 360
+    },
+    {
+      "id": "baneasa",
+      "name": "Shaormeria Băneasa",
+      "category": "restaurant",
+      "kind": "Shaorma",
+      "walk_min": 2,
+      "x": 170,
+      "y": 330
+    },
+    {
+      "id": "splendid",
+      "name": "Splendid Chicken",
+      "category": "restaurant",
+      "kind": "Pui",
+      "walk_min": 5,
+      "x": 260,
+      "y": 400
+    },
+    {
+      "id": "cartofisserie",
+      "name": "Cartofisserie",
+      "category": "restaurant",
+      "kind": "Cartofi",
+      "walk_min": 4,
+      "x": 200,
+      "y": 400
+    }
+  ],
+  "config": {
+    "start_date": "2027-07-01",
+    "timezone": "Europe/Bucharest",
+    "days": 14,
+    "seed": 42,
+    "response_rate": 0.18,
+    "noise_fraction": 0.012,
+    "movement_fraction": 0.65,
+    "capacities_estimated": {
+      "promenada": 4000,
+      "beraria": 1200,
+      "arena": 5000,
+      "parc": 1600,
+      "planete": 900,
+      "thefool": 450,
+      "hype": 500,
+      "kfc": 160,
+      "tacobell": 120,
+      "burgerfactory": 150,
+      "trevi": 110,
+      "baneasa": 120,
+      "splendid": 100,
+      "cartofisserie": 100
+    },
+    "events": [
+      {
+        "artist": "Irina Rimes",
+        "location_id": "promenada",
+        "day_offsets": [
+          0
+        ],
+        "start_time": "21:45",
+        "duration_minutes": 105,
+        "popularity": 0.95
+      },
+      {
+        "artist": "Luis Gabriel",
+        "location_id": "beraria",
+        "day_offsets": [
+          0
+        ],
+        "start_time": "23:30",
+        "duration_minutes": 75,
+        "popularity": 0.85
+      },
+      {
+        "artist": "Iuly Neamțu",
+        "location_id": "beraria",
+        "day_offsets": [
+          3
+        ],
+        "start_time": "22:00",
+        "duration_minutes": 90,
+        "popularity": 0.8
+      },
+      {
+        "artist": "Leo de la Roșiori",
+        "location_id": "arena",
+        "day_offsets": [
+          49
+        ],
+        "start_time": "21:30",
+        "duration_minutes": 90,
+        "popularity": 0.9
+      },
+      {
+        "artist": "Pulse Theory",
+        "location_id": "beraria",
+        "start_time": "19:30",
+        "duration_minutes": 60,
+        "popularity": 0.5
+      },
+      {
+        "artist": "Tide Club",
+        "location_id": "arena",
+        "start_time": "20:00",
+        "duration_minutes": 90,
+        "popularity": 0.65
+      },
+      {
+        "artist": "Echo Atlas",
+        "location_id": "promenada",
+        "start_time": "21:00",
+        "duration_minutes": 30,
+        "popularity": 0.6
+      },
+      {
+        "artist": "Iris Nova",
+        "location_id": "promenada",
+        "start_time": "21:30",
+        "duration_minutes": 75,
+        "popularity": 0.75
+      },
+      {
+        "artist": "Flux Mode",
+        "location_id": "beraria",
+        "start_time": "22:30",
+        "duration_minutes": 60,
+        "popularity": 0.7
+      }
+    ]
+  },
+  "splits": {
+    "validation_start": "2027-07-09T06:30:00+00:00",
+    "test_start": "2027-07-12T01:40:00+00:00"
+  },
+  "horizons": {
+    "30": {
+      "selected": "xgboost",
+      "model_file": "model_30_xgboost.json",
+      "xgboost_file": "model_30_xgboost.json",
+      "metrics": {
+        "extrapolation": {
+          "validation": {
+            "mae": 0.04708467311507936,
+            "rmse": 0.05926607418233195,
+            "r2": 0.8602521836812348,
+            "mae_people": 49.64160714285714,
+            "samples": 5600
+          },
+          "test": {
+            "mae": 0.046771877935032555,
+            "rmse": 0.059293339900741905,
+            "r2": 0.882258916358538,
+            "mae_people": 48.38154613466334,
+            "samples": 5614
+          }
+        },
+        "linear": {
+          "validation": {
+            "mae": 0.026838819988442363,
+            "rmse": 0.034137708538198204,
+            "r2": 0.9536338066300076,
+            "mae_people": 26.010059437170774,
+            "samples": 5600
+          },
+          "test": {
+            "mae": 0.02697681536199359,
+            "rmse": 0.034657141113458155,
+            "r2": 0.9597744797597181,
+            "mae_people": 26.138468521964622,
+            "samples": 5614
+          }
+        },
+        "xgboost": {
+          "validation": {
+            "mae": 0.019902473136548027,
+            "rmse": 0.025324546140782046,
+            "r2": 0.9744837968357455,
+            "mae_people": 21.021246891411554,
+            "samples": 5600
+          },
+          "test": {
+            "mae": 0.018604986710419734,
+            "rmse": 0.023679118160074994,
+            "r2": 0.9812220901557244,
+            "mae_people": 19.460913872048337,
+            "samples": 5614
+          }
+        }
+      },
+      "training_samples": 16800
+    },
+    "60": {
+      "selected": "xgboost",
+      "model_file": "model_60_xgboost.json",
+      "xgboost_file": "model_60_xgboost.json",
+      "metrics": {
+        "extrapolation": {
+          "validation": {
+            "mae": 0.08247901223461677,
+            "rmse": 0.10721648847117357,
+            "r2": 0.5438874104675551,
+            "mae_people": 86.77222022310184,
+            "samples": 5558
+          },
+          "test": {
+            "mae": 0.08238076153676029,
+            "rmse": 0.10766112330783369,
+            "r2": 0.6132918240281013,
+            "mae_people": 86.84655419956927,
+            "samples": 5572
+          }
+        },
+        "linear": {
+          "validation": {
+            "mae": 0.04035695161850584,
+            "rmse": 0.05366715988519707,
+            "r2": 0.8857210802198845,
+            "mae_people": 36.71591036149933,
+            "samples": 5558
+          },
+          "test": {
+            "mae": 0.039921637885735994,
+            "rmse": 0.05464237985581407,
+            "r2": 0.9003849969289177,
+            "mae_people": 35.998237837021854,
+            "samples": 5572
+          }
+        },
+        "xgboost": {
+          "validation": {
+            "mae": 0.024269327863011128,
+            "rmse": 0.03210638684834834,
+            "r2": 0.959099203109919,
+            "mae_people": 25.621904575744843,
+            "samples": 5558
+          },
+          "test": {
+            "mae": 0.021785294892818913,
+            "rmse": 0.028499981281447255,
+            "r2": 0.9729009110716663,
+            "mae_people": 22.16800275446923,
+            "samples": 5572
+          }
+        }
+      },
+      "training_samples": 16758
+    }
+  }
+}

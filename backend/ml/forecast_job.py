@@ -14,7 +14,7 @@ import numpy as np
 from backend.ml.crowd_prediction import CrowdInput, predict_crowd
 from backend.ml.csv_io import read_observations, write_forecasts
 from backend.ml.forecast_models import (
-    HISTORY_STEPS, HORIZONS, INTERVAL_MINUTES, feature_names, group_observations, make_features,
+    HORIZONS, INTERVAL_MINUTES, feature_names, group_observations, make_features,
 )
 from backend.ml.locations import DATA_DIR, load_config, load_locations, validate_config
 from backend.ml.observations import Observation
@@ -25,7 +25,8 @@ from backend.ml.train_forecasting import ARTIFACT_DIR
 def load_saved_models(artifact_dir: Path, locations: list[dict]) -> tuple[dict, dict]:
     with (artifact_dir / "metadata.json").open(encoding="utf-8") as file:
         metadata = json.load(file)
-    if metadata["format_version"] != 1 or metadata["feature_names"] != feature_names(locations):
+    interval = metadata.get("interval_minutes", INTERVAL_MINUTES)
+    if metadata["format_version"] != 1 or metadata["feature_names"] != feature_names(locations, interval):
         raise ValueError("Model artifacts do not match the current location catalog or feature schema")
     if metadata["locations"] != locations:
         raise ValueError("Model artifacts do not match the current location metadata")
@@ -67,7 +68,7 @@ def load_saved_models(artifact_dir: Path, locations: list[dict]) -> tuple[dict, 
 
 def predict_location(
     history: list[Observation], location: dict, locations: list[dict],
-    config: dict, schedule: dict, models: dict,
+    config: dict, schedule: dict, models: dict, interval: int = INTERVAL_MINUTES,
 ) -> dict[int, float]:
     current = history[-1]
     forecasts = {}
@@ -76,12 +77,12 @@ def predict_location(
             predicted_people = predict_crowd(CrowdInput(
                 stage_id=location["id"], previous_people=history[-2].people,
                 current_people=current.people, capacity=current.capacity,
-                measurement_interval_minutes=INTERVAL_MINUTES, horizon_minutes=horizon,
+                measurement_interval_minutes=interval, horizon_minutes=horizon,
             )).predicted_people
             forecasts[horizon] = predicted_people / current.capacity
             continue
         features = np.asarray(
-            make_features(history, location, locations, config, schedule, horizon), dtype=np.float32,
+            make_features(history, location, locations, config, schedule, horizon, interval), dtype=np.float32,
         )
         if model_type == "linear":
             prediction = float(np.r_[1.0, features] @ model)
@@ -98,12 +99,13 @@ def predict_location(
 
 def make_forecasts(
     observations: list[Observation], locations: list[dict], config: dict,
-    models: dict, training_sources: list[str],
+    models: dict, training_sources: list[str], interval: int = INTERVAL_MINUTES,
 ) -> list[dict]:
     if set(models) != set(HORIZONS):
         raise ValueError("Models for both 30 and 60 minutes are required")
-    grouped = group_observations(observations, locations)
-    if any(len(history) < HISTORY_STEPS + 1 for history in grouped.values()):
+    grouped = group_observations(observations, locations, interval)
+    history_steps = 60 // interval
+    if any(len(history) < history_steps + 1 for history in grouped.values()):
         raise ValueError("At least 60 minutes of observations are required for each location")
     latest = next(iter(grouped.values()))[-1].timestamp
     local_zone = ZoneInfo(config["timezone"])
@@ -112,9 +114,9 @@ def make_forecasts(
     schedule = expand_schedule(config, first_day, last_day)
     rows = []
     for location in locations:
-        history = grouped[location["id"]][-(HISTORY_STEPS + 1):]
+        history = grouped[location["id"]][-(history_steps + 1):]
         current = history[-1]
-        forecasts = predict_location(history, location, locations, config, schedule, models)
+        forecasts = predict_location(history, location, locations, config, schedule, models, interval)
         sources = {"simulated" if item.simulated else "observed" for item in history}
         rows.append({
             "location_id": location["id"],
@@ -123,7 +125,7 @@ def make_forecasts(
             "observed_at": current.timestamp.isoformat(),
             "capacity": current.capacity,
             "current_people": current.people,
-            "crowd": [item.occupancy for item in history[::2]],
+            "crowd": [item.occupancy for item in history[::10 // interval]],
             "forecast": forecasts,
             "predicted_people_30": round(forecasts[30] * current.capacity),
             "predicted_people_60": round(forecasts[60] * current.capacity),
@@ -160,11 +162,13 @@ def main() -> None:
         config = load_config(args.config, locations) if args.config else load_config(locations=locations)
         models = {horizon: ("extrapolation", None) for horizon in HORIZONS}
         training_sources = []
+        interval = INTERVAL_MINUTES
     else:
         metadata, models = load_saved_models(args.artifacts, locations)
         config = load_config(args.config, locations) if args.config else metadata["config"]
         training_sources = metadata["training_sources"]
-    rows = make_forecasts(read_observations(args.input), locations, config, models, training_sources)
+        interval = metadata.get("interval_minutes", INTERVAL_MINUTES)
+    rows = make_forecasts(read_observations(args.input), locations, config, models, training_sources, interval)
     write_forecasts(args.output, rows)
     print(f"Saved forecasts for {len(rows)} locations: {args.output}")
 

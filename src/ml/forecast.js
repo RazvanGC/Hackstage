@@ -39,6 +39,23 @@ function localToUtc(day, hour, minute, timeZone) {
 }
 
 function eventSignal(config, locationId, timestamp) {
+  if (config.absolute_events) {
+    let total = 0;
+    for (const event of config.absolute_events) {
+      if (event.location_id !== locationId) continue;
+      const start = Date.parse(event.starts_at);
+      const end = Date.parse(event.ends_at);
+      if (!Number.isFinite(start) || !(end > start) || !Number.isFinite(event.popularity)) {
+        throw new Error('Programul evenimentelor este invalid.');
+      }
+      const elapsed = (timestamp - start) / 60000;
+      const duration = (end - start) / 60000;
+      if (elapsed >= -75 && elapsed < 0) total += event.popularity * 0.6 * (elapsed + 75) / 75;
+      else if (elapsed >= 0 && elapsed <= duration) total += event.popularity * (0.6 + 0.4 * Math.sin(Math.PI * elapsed / duration));
+      else if (elapsed > duration && elapsed <= duration + 60) total += event.popularity * 0.6 * (1 - (elapsed - duration) / 60);
+    }
+    return Math.min(1, total);
+  }
   const current = localParts(timestamp, config.timezone);
   const currentDay = Date.UTC(current.year, current.month - 1, current.day);
   const origin = Date.parse(`${config.start_date}T00:00:00Z`);
@@ -65,11 +82,11 @@ function eventSignal(config, locationId, timestamp) {
   return Math.min(1, result);
 }
 
-function validateHistory(history, locationId, minimum) {
+function validateHistory(history, locationId, minimum, interval = 5) {
   if (!Array.isArray(history) || history.length < minimum) {
     throw new Error(`Sunt necesare cel puțin ${minimum} observații consecutive pentru ${locationId}.`);
   }
-  const checked = history.slice(-Math.min(HISTORY, history.length));
+  const checked = history.slice(-Math.min(60 / interval + 1, history.length));
   for (let index = 0; index < checked.length; index += 1) {
     const item = checked[index];
     const timestamp = typeof item?.timestamp === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/i.test(item.timestamp)
@@ -80,8 +97,12 @@ function validateHistory(history, locationId, minimum) {
       || item.people < 0 || item.people > item.capacity
       || typeof item.simulated !== 'boolean'
     ) throw new Error(`Observație invalidă pentru ${locationId}.`);
-    if (index && timestamp - Date.parse(checked[index - 1].timestamp) !== STEP_MS) {
-      throw new Error(`Observațiile pentru ${locationId} trebuie să fie la cinci minute.`);
+    if (item.occupancy !== undefined && (!Number.isFinite(item.occupancy) || item.occupancy < 0 || item.occupancy > 1)) {
+      throw new Error(`Ocupare invalidă pentru ${locationId}.`);
+    }
+    if (index && item.simulated !== checked[0].simulated) throw new Error(`Surse de observații amestecate pentru ${locationId}.`);
+    if (index && timestamp - Date.parse(checked[index - 1].timestamp) !== interval * 60000) {
+      throw new Error(`Observațiile pentru ${locationId} trebuie să fie la ${interval} minute.`);
     }
   }
   return checked;
@@ -91,17 +112,23 @@ export function makeFeatures(bundle, locationId, history, horizon) {
   if (!HORIZONS.includes(horizon)) throw new Error(`Orizont necunoscut: ${horizon}.`);
   const location = bundle.locations.find((item) => item.id === locationId);
   if (!location) throw new Error(`Locație necunoscută: ${locationId}.`);
-  const checked = validateHistory(history, locationId, HISTORY);
+  const interval = bundle.interval_minutes ?? 5;
+  if (![5, 10].includes(interval)) throw new Error('Intervalul modelului local este invalid.');
+  const steps = 60 / interval;
+  const checked = validateHistory(history, locationId, steps + 1, interval);
   const now = checked[checked.length - 1];
   const time = Date.parse(now.timestamp);
   const local = localParts(time, bundle.config.timezone);
   const hour = local.hour + local.minute / 60;
   const weekday = (new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay() + 6) % 7 + hour / 24;
-  const values = checked.map((item) => item.people / item.capacity);
+  const values = checked.map((item) => item.occupancy ?? item.people / item.capacity);
+  const shortLag = interval === 5 ? 3 : 2;
+  const lag30 = 30 / interval;
+  const current = values[steps];
   const features = [
-    values[12], values[11], values[9], values[6], values[0],
-    values[12] - values[11], values[12] - values[9], values[12] - values[0],
-    values.slice(-7).reduce((sum, value) => sum + value, 0) / 7,
+    current, values[steps - 1], values[steps - shortLag], values[steps - lag30], values[0],
+    current - values[steps - 1], current - values[steps - shortLag], current - values[0],
+    values.slice(-(lag30 + 1)).reduce((sum, value) => sum + value, 0) / (lag30 + 1),
     Math.sin(2 * Math.PI * hour / 24), Math.cos(2 * Math.PI * hour / 24),
     Math.sin(2 * Math.PI * weekday / 7), Math.cos(2 * Math.PI * weekday / 7),
     Math.log1p(now.capacity) / 10,
@@ -145,17 +172,22 @@ function roundEven(value) {
   return Math.round(value);
 }
 
-function extrapolate(history, horizon) {
+function extrapolate(history, horizon, interval) {
   const current = history[history.length - 1];
   const previous = history[history.length - 2];
-  const value = roundEven(current.people + (current.people - previous.people) * horizon / 5);
+  const currentPeople = (current.occupancy ?? current.people / current.capacity) * current.capacity;
+  const previousPeople = (previous.occupancy ?? previous.people / previous.capacity) * current.capacity;
+  const value = roundEven(currentPeople + (currentPeople - previousPeople) * horizon / interval);
   return Math.max(0, Math.min(current.capacity, value)) / current.capacity;
 }
 
 export function forecastLocation(bundle, locationId, history) {
   if (bundle?.format_version !== 1) throw new Error('Formatul modelului local nu este compatibil.');
   if (!bundle.locations.some((item) => item.id === locationId)) throw new Error(`Locație necunoscută: ${locationId}.`);
-  const checked = validateHistory(history, locationId, 2);
+  const interval = bundle.interval_minutes ?? 5;
+  if (![5, 10].includes(interval)) throw new Error('Intervalul modelului local este invalid.');
+  const required = 60 / interval + 1;
+  const checked = validateHistory(history, locationId, 2, interval);
   const forecasts = {};
   const models = {};
   for (const horizon of HORIZONS) {
@@ -163,8 +195,8 @@ export function forecastLocation(bundle, locationId, history) {
     if (!model || !['xgboost', 'linear', 'extrapolation'].includes(model.selected)) {
       throw new Error(`Modelul pentru ${horizon} minute lipsește sau este invalid.`);
     }
-    if (checked.length < HISTORY || model.selected === 'extrapolation') {
-      forecasts[horizon] = extrapolate(checked, horizon);
+    if (checked.length < required || model.selected === 'extrapolation') {
+      forecasts[horizon] = extrapolate(checked, horizon, interval);
       models[horizon] = 'extrapolation';
       continue;
     }
@@ -182,10 +214,10 @@ export function forecastLocation(bundle, locationId, history) {
     models[horizon] = model.selected;
   }
   return {
-    crowd: checked.filter((_, index) => (checked.length - 1 - index) % 2 === 0).map((item) => item.people / item.capacity),
+    crowd: checked.filter((_, index) => (checked.length - 1 - index) % (10 / interval) === 0).map((item) => item.occupancy ?? item.people / item.capacity),
     forecast: forecasts,
     models,
-    fallback: checked.length < HISTORY,
+    fallback: checked.length < required,
   };
 }
 

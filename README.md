@@ -11,7 +11,7 @@ npm run check:map   # verifică datele hărții
 
 Documentația hărții: [docs/MAP_ARCHITECTURE.md](docs/MAP_ARCHITECTURE.md).
 
-## Expo local ML demo
+## Expo and crowd forecasting
 
 The mobile app bundles the trained models and simulated observations. With Node
 22.13+ and Expo Go, run:
@@ -21,30 +21,61 @@ npm install
 npx expo start
 ```
 
-Choose **Continuă în modul demo local** on the login screen, or sign in with
-Firebase. The demo guest is not a Firebase user: previews stay on the device
-and location tracking is not started. Zone offers simulated scenarios, 30/60
-minute forecasts, preference profiles and crowd avoidance. Home uses the same
-recommendations and links to the Zone preferences. No Python API, API URL,
-Supabase configuration or server is needed for ML inference. Expo's development
-server is still needed to load the app in Expo Go; remote images and other
-online features may require internet. Physical-device Expo Go operation has not
-been verified. Expo Go does not provide an independently installed app: the
-development server must be reachable to load or reload its JavaScript bundle.
-Working indefinitely after that server is stopped cannot be guaranteed.
+Without Supabase configuration, the app uses clearly labelled simulated
+observations. With the existing Supabase configuration, it reads snapshots and
+the shared 30/60-minute forecasts; it never sends model writes from the phone.
+Home and Zones use the authenticated festival profile for recommendations.
+In Zones open **Pentru tine** to edit interests, open **Filtre** to choose a
+sort order, and tap a location for details. Preference changes use the existing
+profile store. The quieter-spots preference is stored in its interests array.
 
-The observations, capacities, schedule assumptions and inferred tags are
-illustrative, not live data or verified safety information. Popularity defaults
-to the same neutral demo value for all locations when no preferences match.
-Scores are not probabilities. Organizer statuses are currently unavailable;
-if supplied to the recommendation module, `closed` and `unsafe` are excluded.
-The map screen is a separate placeholder and does not yet show a heatmap.
+The map screen is still a placeholder. Missing crowd data is not zero crowd.
+Forecasts are estimates, not safety assessments, and the models were trained
+on simulated data. Expo's development server is needed to load or reload the
+bundle in Expo Go. Physical-device operation has not been verified.
 
-The bundled observations are three fixed snapshots, not a live feed. Changing
-the scenario or supplying a new observation history recomputes predictions.
-The `forecastHistories` adapter accepts histories independently of their source;
-a future Supabase integration can replace the simulated adapter once the data
-contract and access rules are agreed. Preferences reset when the app reloads.
+### Supabase setup (requires project-owner access)
+
+The repository includes an Edge Function, a service-only atomic write function,
+and an optional scheduler SQL script, but they have **not** been deployed or
+tested against the team's project. Confirm that existing migrations and the
+snapshot job are deployed first; inspect pending migrations before applying
+anything to a shared project. With a Supabase CLI session authorized for the
+correct project, from the repository root:
+
+```sh
+supabase link --project-ref <project-ref>
+supabase migration list
+supabase db push
+supabase functions deploy crowd-forecast --use-api
+```
+
+`supabase db push` applies **all** pending migrations, not just this change.
+Review its output with the database owner before proceeding. Alternatively,
+an administrator can execute only `supabase/migrations/20261213000200_forecast_write.sql`
+in the SQL editor after confirming the existing schema. API deployment is
+required to bundle the shared inference code outside the Supabase directory.
+
+In Supabase Vault create `nibiru_forecast_project_url` containing the project
+URL and `nibiru_forecast_secret_key` containing the project's **default secret
+API key**. Do not put that key in the app, source control, or chat. Enable
+`pg_cron`, `pg_net`, and Vault if needed, then run
+`supabase/schedule-crowd-forecast.sql` as an administrator. The job runs at
+minute 2, 12, 22, 32, 42 and 52, after the ten-minute snapshot job. This is
+approximately 4,464 invocations in a 31-day month; verify the project's
+current quotas and all other usage before enabling it. Check Edge Function
+logs, `cron.job_run_details`, and `net._http_response` for failures.
+Supabase documents that `pg_net` temporarily stores decrypted request headers
+in its queue; restrict database-role access accordingly.
+
+The job reads seven consecutive ten-minute snapshots when available and uses
+linear extrapolation with at least two. Stale, invalid, missing, or zero-signal
+histories are unavailable rather than converted to zero. The snapshot `people`
+field counts app users, not total attendance; only its `crowd` fraction enters
+the model. Scheduled events come from `festival_set_times` with a neutral 0.5
+popularity assumption because actual popularity is unavailable. Model capacity,
+app-share, event-popularity assumptions and accuracy require validation against
+real festival data before production use.
 
 ## Standalone crowd forecasting (30 and 60 minutes)
 
@@ -77,6 +108,27 @@ python -m unittest discover -s backend/tests -v
 node --experimental-default-type=module --test
 ```
 
+For the separate ten-minute models (without replacing the five-minute demo):
+
+```sh
+python -m backend.ml.train_forecasting --interval 10 --downsample-five-minute
+python -m backend.ml.export_mobile --artifacts backend/artifacts_10 --models-only
+```
+
+The explicit downsampling option validates a complete five-minute series first.
+For already ten-minute CSV input, use `--interval 10 --input <path>` without
+`--downsample-five-minute`. Ten-minute inference is available with
+`python -m backend.ml.forecast_job --artifacts backend/artifacts_10 --input <path>`.
+Its input must contain consecutive ten-minute samples for all locations.
+The ten-minute models are trained on the same simulated data, not Supabase
+observations; the Supabase job has not been deployed or live-tested.
+The Supabase snapshot `people` field counts app users and is not total
+attendance: do not use it as the model's total crowd count without a verified
+conversion. The available `crowd` fraction uses the database's app-share
+estimate, while the model's capacity and schedule features are based on
+illustrative assumptions. These differences require validation before
+production integration.
+
 For different simulation settings, copy `backend/data/simulation_config.json`,
 edit the copy, and pass the same `--config <path>` to the generator and trainer.
 The forecasting job uses the schedule saved with the model by default; pass
@@ -97,8 +149,8 @@ Missing or incompatible model artifacts otherwise produce an error.
 The observation CSV requires `timestamp` (ISO 8601 with timezone),
 `location_id`, `people`, `capacity`, and `simulated` (`true` or `false`).
 `queue_people` and movement columns are optional; in the simulation, queue
-members are included in `people`. Input must contain all 14 known locations at
-the same consecutive five-minute timestamps, with at least 60 minutes of
+members are included in `people`. input must contain all 14 known locations at
+the same consecutive timestamps matching the model interval, with at least 60 minutes of
 history. Counts must not exceed the supplied capacity. The job reports the
 latest input timestamp and observation/training sources; it does not verify
 whether input observations are actually live or recent.
@@ -137,13 +189,15 @@ For the default 14-day simulation, the held-out test results are:
 Validation selected XGBoost for both horizons. Full validation and test
 metrics, sample counts, configuration and selected models are recorded in
 `backend/artifacts/metadata.json`; results may change with data or versions.
+The separately trained ten-minute models selected XGBoost on validation too.
+Their held-out synthetic test results are 1.86 pp MAE / 2.37 pp RMSE /
+0.981 R² at 30 minutes and 2.18 pp / 2.85 pp / 0.973 at 60 minutes.
+Their full report is in `backend/artifacts_10/metadata.json`. These numbers
+do not establish real-world forecasting accuracy.
 
 `backend/ml/observations.py` holds the source-independent observation type;
-`backend/ml/csv_io.py` contains the temporary file adapters. Once Supabase is
-ready, replace the adapters with reads from `crowd_snapshots` and writes to
-`forecasts`, agreeing on schema, timestamps, location IDs, capacities, access
-control, scheduling and missing/stale-data handling with its owner. No database
-schema or credentials are assumed here.
+`backend/ml/csv_io.py` contains the CSV adapters. The separate Edge job reads
+`crowd_snapshots` and writes `crowd_forecasts`, without a Python runtime.
 
 After retraining, rerun `python -m backend.ml.export_mobile` and include both
 JSON files in `src/ml/generated/` in version control. The parity test compares

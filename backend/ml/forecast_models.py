@@ -24,6 +24,18 @@ FEATURES = (
     "weekday_sin", "weekday_cos", "log_capacity", "event_now",
     "event_at_horizon", "is_restaurant",
 )
+FEATURES_10 = (
+    "current", "lag_10", "lag_20", "lag_30", "lag_60", "change_10",
+    "change_20", "change_60", "mean_30", "hour_sin", "hour_cos",
+    "weekday_sin", "weekday_cos", "log_capacity", "event_now",
+    "event_at_horizon", "is_restaurant",
+)
+
+
+def _interval(value: int) -> int:
+    if value not in (5, 10):
+        raise ValueError("Only five- and ten-minute observations are supported")
+    return value
 
 
 @dataclass(frozen=True)
@@ -39,7 +51,10 @@ class Example:
     capacity: int
 
 
-def group_observations(observations: list[Observation], locations: list[dict]) -> dict[str, list[Observation]]:
+def group_observations(observations: list[Observation], locations: list[dict], interval: int = INTERVAL_MINUTES) -> dict[str, list[Observation]]:
+    _interval(interval)
+    if len({item.simulated for item in observations}) > 1:
+        raise ValueError("Observed and simulated observations must not be mixed")
     grouped = {location["id"]: [] for location in locations}
     for observation in observations:
         if observation.location_id not in grouped:
@@ -51,8 +66,8 @@ def group_observations(observations: list[Observation], locations: list[dict]) -
     for location_id, items in grouped.items():
         items.sort(key=lambda item: item.timestamp)
         times = [item.timestamp.astimezone(timezone.utc) for item in items]
-        if any(b - a != timedelta(minutes=INTERVAL_MINUTES) for a, b in zip(times, times[1:])):
-            raise ValueError(f"Observations for {location_id} must be unique and five minutes apart")
+        if any(b - a != timedelta(minutes=interval) for a, b in zip(times, times[1:])):
+            raise ValueError(f"Observations for {location_id} must be unique and {interval} minutes apart")
         if reference is None:
             reference = times
         elif times != reference:
@@ -60,8 +75,8 @@ def group_observations(observations: list[Observation], locations: list[dict]) -
     return grouped
 
 
-def feature_names(locations: list[dict]) -> list[str]:
-    return [*FEATURES, *(f"location:{item['id']}" for item in locations)]
+def feature_names(locations: list[dict], interval: int = INTERVAL_MINUTES) -> list[str]:
+    return [*(FEATURES if _interval(interval) == 5 else FEATURES_10), *(f"location:{item['id']}" for item in locations)]
 
 
 def make_features(
@@ -71,31 +86,36 @@ def make_features(
     config: dict,
     schedule: dict,
     horizon: int,
+    interval: int = INTERVAL_MINUTES,
 ) -> tuple[float, ...]:
+    _interval(interval)
     if horizon not in HORIZONS:
         raise ValueError(f"Unsupported horizon: {horizon}")
-    if len(history) < HISTORY_STEPS + 1:
-        raise ValueError("At least 60 minutes of five-minute history are required")
-    history = history[-(HISTORY_STEPS + 1):]
+    steps = 60 // interval
+    if len(history) < steps + 1:
+        raise ValueError(f"At least 60 minutes of {interval}-minute history are required")
+    history = history[-(steps + 1):]
     now = history[-1]
     if any(item.location_id != location["id"] for item in history):
         raise ValueError("History contains another location")
     if any(
         b.timestamp.astimezone(timezone.utc) - a.timestamp.astimezone(timezone.utc)
-        != timedelta(minutes=INTERVAL_MINUTES)
+        != timedelta(minutes=interval)
         for a, b in zip(history, history[1:])
     ):
-        raise ValueError("History must contain consecutive five-minute observations")
+        raise ValueError(f"History must contain consecutive {interval}-minute observations")
     local_time = now.timestamp.astimezone(ZoneInfo(config["timezone"]))
     hour = local_time.hour + local_time.minute / 60
     weekday = local_time.weekday() + hour / 24
     values = [item.occupancy for item in history]
     events = schedule.get(location["id"], [])
     target_time = now.timestamp.astimezone(timezone.utc) + timedelta(minutes=horizon)
+    lag_short = 3 if interval == 5 else 2
+    lag_30 = 30 // interval
     return (
-        values[-1], values[-2], values[-4], values[-7], values[-13],
-        values[-1] - values[-2], values[-1] - values[-4], values[-1] - values[-13],
-        sum(values[-7:]) / 7,
+        values[-1], values[-2], values[-1 - lag_short], values[-1 - lag_30], values[-1 - steps],
+        values[-1] - values[-2], values[-1] - values[-1 - lag_short], values[-1] - values[-1 - steps],
+        sum(values[-(lag_30 + 1):]) / (lag_30 + 1),
         math.sin(2 * math.pi * hour / 24), math.cos(2 * math.pi * hour / 24),
         math.sin(2 * math.pi * weekday / 7), math.cos(2 * math.pi * weekday / 7),
         math.log1p(now.capacity) / 10,
@@ -105,8 +125,9 @@ def make_features(
     )
 
 
-def make_examples(observations: list[Observation], locations: list[dict], config: dict) -> tuple[dict[int, list[Example]], list[datetime]]:
-    grouped = group_observations(observations, locations)
+def make_examples(observations: list[Observation], locations: list[dict], config: dict, interval: int = INTERVAL_MINUTES) -> tuple[dict[int, list[Example]], list[datetime]]:
+    grouped = group_observations(observations, locations, interval)
+    history_steps = 60 // interval
     locations_by_id = {location["id"]: location for location in locations}
     reference = next(iter(grouped.values()))
     timestamps = [item.timestamp.astimezone(timezone.utc) for item in reference]
@@ -121,8 +142,8 @@ def make_examples(observations: list[Observation], locations: list[dict], config
     for location_id, series in grouped.items():
         location = locations_by_id[location_id]
         for horizon in HORIZONS:
-            future_steps = horizon // INTERVAL_MINUTES
-            for index in range(HISTORY_STEPS, len(series) - future_steps):
+            future_steps = horizon // interval
+            for index in range(history_steps, len(series) - future_steps):
                 now = series[index]
                 target = series[index + future_steps]
                 examples[horizon].append(Example(
@@ -130,7 +151,7 @@ def make_examples(observations: list[Observation], locations: list[dict], config
                     target_timestamp=target.timestamp.astimezone(timezone.utc),
                     location_id=location_id,
                     features=make_features(
-                        series[index - HISTORY_STEPS:index + 1], location, locations, config, schedule, horizon,
+                        series[index - history_steps:index + 1], location, locations, config, schedule, horizon, interval,
                     ),
                     target=target.occupancy,
                     target_people=target.people,
@@ -155,14 +176,14 @@ def chronological_split(examples: list[Example], timestamps: list[datetime]) -> 
     return training, validation, testing
 
 
-def extrapolate(examples: list[Example], horizon: int) -> np.ndarray:
+def extrapolate(examples: list[Example], horizon: int, interval: int = INTERVAL_MINUTES) -> np.ndarray:
     return np.array([
         predict_crowd(CrowdInput(
             stage_id=item.location_id,
             previous_people=item.previous_people,
             current_people=item.current_people,
             capacity=item.capacity,
-            measurement_interval_minutes=INTERVAL_MINUTES,
+            measurement_interval_minutes=interval,
             horizon_minutes=horizon,
         )).predicted_people / item.capacity
         for item in examples
@@ -189,15 +210,19 @@ def metrics(examples: list[Example], predictions: np.ndarray) -> dict:
 
 def train_and_save(
     observations: list[Observation], locations: list[dict], config: dict, artifact_dir: Path,
+    interval: int = INTERVAL_MINUTES,
 ) -> dict:
     import xgboost as xgb
 
-    all_examples, timestamps = make_examples(observations, locations, config)
+    if len({item.simulated for item in observations}) != 1:
+        raise ValueError("Observed and simulated training data must not be mixed")
+    all_examples, timestamps = make_examples(observations, locations, config, interval)
     artifact_dir.mkdir(parents=True, exist_ok=True)
     report = {
         "format_version": 1,
         "training_sources": sorted({"simulated" if item.simulated else "observed" for item in observations}),
-        "feature_names": feature_names(locations),
+        "feature_names": feature_names(locations, interval),
+        "interval_minutes": interval,
         "locations": locations,
         "config": config,
         "splits": {
@@ -222,7 +247,7 @@ def train_and_save(
             num_boost_round=160,
         )
         validation_predictions = {
-            "extrapolation": extrapolate(validation, horizon),
+            "extrapolation": extrapolate(validation, horizon, interval),
             "linear": np.clip(np.column_stack((np.ones(len(x_validation)), x_validation)) @ coefficients, 0, 1),
             "xgboost": np.clip(booster.predict(xgb.DMatrix(x_validation)), 0, 1),
         }
@@ -231,7 +256,7 @@ def train_and_save(
         }
         selected = min(validation_scores, key=lambda name: validation_scores[name]["mae"])
         test_predictions = {
-            "extrapolation": extrapolate(testing, horizon),
+            "extrapolation": extrapolate(testing, horizon, interval),
             "linear": np.clip(np.column_stack((np.ones(len(x_test)), x_test)) @ coefficients, 0, 1),
             "xgboost": np.clip(booster.predict(xgb.DMatrix(x_test)), 0, 1),
         }
