@@ -8,7 +8,7 @@ Ultima actualizare: 12 decembrie 2026. Pentru sesiunea următoare de Claude Code
 - Repo `RazvanGC/Hackstage`, branch-ul de lucru `Alexis`. La 12.12 `Alexis` era sincronizat cu `origin/Alexis` și conținea tot `main`.
   - Verifică cu `git log origin/main --oneline -3` că fix-ul de TabBar (`27d27a8`) e și pe `main`.
   - Push-ul îl face Alexis din terminalul lui; sesiunea Claude nu se poate autentifica la GitHub.
-- **Toate datele trec prin `src/data/hooks.js`.** Acum vin din `src/data/mock.js`; Marius le va muta pe Supabase păstrând aceeași formă. Ecranele nu citesc niciodată direct din mock.
+- **Toate datele trec prin `src/data/hooks.js`.** Cu Supabase configurat (`.env.local`) vin din `AppState` (Marius); fără el, din `src/data/mock.js` plus ML-ul local al Adrianei (`src/ml`). Ecranele nu citesc niciodată direct din mock.
 - Starea în memorie (like-uri, comentarii, salvări): `src/state/AppState.js`.
 - Linkuri spre Nibiru (bilete etc.): `openNibiru(url)` din `src/lib/links.js`. **Nu vindem bilete în aplicație**, doar trimitem pe nibiru.net.
 - Ceasul demo: datele pretind că e 1 iulie 2027, în jur de 22:15.
@@ -23,7 +23,7 @@ Ultima actualizare: 12 decembrie 2026. Pentru sesiunea următoare de Claude Code
   - valorile `Animated` se țin în `useState(() => new Animated.Value(0))`, nu în `useRef().current`;
   - fără `setState` sincron în efecte;
   - fără `Date.now()` în render.
-- Înainte să declari ceva terminat, rulezi `npx eslint src tests` și `node --test tests/*.mjs` (pe Node 24, `node --test tests/` dă eroare).
+- Înainte să declari ceva terminat, rulezi `npx eslint src tests` și `node --test tests/*.test.mjs`. Nu `tests/*.mjs`: `tests/mobile-parity.mjs` e un script pentru testele Python ale Adrianei și așteaptă date pe stdin, deci rămâne blocat.
 - Pachetele noi se instalează doar cu `npx expo install <pachet>`, după ce verifici documentația SDK 58: https://docs.expo.dev/versions/v58.0.0/ (vezi `AGENTS.md`).
 - npm-ul e foarte lent pe mașina asta (~40KB/s). Instalează doar ce trebuie și urmărește dacă se blochează.
 
@@ -156,6 +156,13 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
   - `BookmarkButton` folosește `useJourney().bookmark`: salvează în profil și, după check-in, replanifică.
   - `journey.fixed` rămâne pentru salvările făcute din journey.
   - Atenție: `ProfileProvider` remontează ce e sub el când se schimbă utilizatorul (`key={user.uid}`). Acum asta include tot Stack-ul, deci la login/logout navigarea pornește de la zero.
+- Merge la 12.12 seara cu `main`, Kaan, Marius, Adriana și Alexia (Razvan nu). Decizii:
+  - Auth: Supabase (Kaan/Marius) + modul demo local al Adrianei (`guest` = utilizatorul demo). Sesiunile anonime nu contează ca un cont.
+  - Profil: v4 al Alexiei (`festival_profiles`). Fără Supabase sau pentru guest, profilul stă pe telefon (`src/services/localAccount.js`), cu orele din `CONCERTS` și ceasul demo.
+  - Concertele (`useEvents`) vin din profil (Alexia): orele din `festival_set_times` cu Supabase, din `CONCERTS` fără. Journey ia orele tot din `CONCERTS`.
+  - Prognoze: Supabase când e configurat, altfel ML-ul local al Adrianei (și în Zone).
+  - De discutat în echipă: două modele paralele în baza de date, `areas` + `crowd_snapshots` (Alexia) și `venues` + `crowd_forecasts` (Marius).
+  - `expo-dev-client` e acum în `package.json` (Marius): pentru Expo Go se pornește cu `npx expo start --go`.
 - Următorul: pasul 5 (replanificare la întârziere / zonă plină, notificări).
 
 1. **Date pentru planificator.**
