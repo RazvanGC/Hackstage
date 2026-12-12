@@ -3,7 +3,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { routeToPlace } from '../components/PostCard';
 import CheckInCard from '../components/journey/CheckInCard';
-import Itineraries from '../components/journey/Itineraries';
 import Progress from '../components/journey/Progress';
 import StepRow from '../components/journey/StepRow';
 import Summary from '../components/journey/Summary';
@@ -15,8 +14,7 @@ import { closeScreen } from '../lib/nav';
 
 const GUTTER = 20;
 
-// „Seara ta”: the whole route of the evening as a timeline (done steps are ticked), then other
-// visitors' itineraries, for ideas before check-in or after the route is done.
+// „Seara ta”: the whole route of the evening as a timeline. Done steps are ticked.
 export default function JourneyScreen() {
   const insets = useSafeAreaInsets();
   const journey = useJourney();
@@ -29,10 +27,6 @@ export default function JourneyScreen() {
     journey.accept(step.id);
     closeScreen();
     routeToPlace(step.venueId);
-  };
-  const route = (placeId) => {
-    closeScreen();
-    routeToPlace(placeId);
   };
 
   return (
@@ -73,7 +67,6 @@ export default function JourneyScreen() {
             {!current && <Summary summary={journey.summary()} style={styles.section} />}
           </>
         )}
-        <Itineraries go={route} />
       </ScrollView>
       {swap.sheet}
     </View>

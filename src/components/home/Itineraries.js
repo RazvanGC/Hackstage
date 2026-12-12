@@ -6,20 +6,22 @@ import { ratingText } from '../../lib/itineraries';
 import { useItineraries, usePlaceRatings, voteItinerary } from '../../state/itineraryVotes';
 import { colors, fonts, radius, space } from '../../theme';
 import { routeToPlace } from '../PostCard';
-import SectionHeader, { GUTTER } from '../home/SectionHeader';
+import SectionHeader, { GUTTER } from './SectionHeader';
 
 const CARD = 304;
 
-// Itinerarii făcute de alți vizitatori, pe pagina „Seara ta” (/journey): te uiți peste ele și
-// le dai like sau dislike. Cele mai apreciate stau primele, iar votul tău urcă (sau coboară)
-// ratingul fiecărui loc din itinerar. Apasă o oprire ca să pornești traseul spre ea.
-// go(placeId): pornește traseul (pagina e un modal, deci îl închide întâi); implicit routeToPlace.
-export default function Itineraries({ go = routeToPlace }) {
+// Itinerarii făcute de alți vizitatori: te uiți peste ele și le dai like sau dislike.
+// Cele mai apreciate stau primele, iar votul tău urcă (sau coboară) ratingul fiecărui loc
+// din itinerar — restaurant, scenă sau atracție. Apasă o oprire ca să pornești traseul spre ea.
+export default function Itineraries() {
   const itineraries = useItineraries();
   const ratings = usePlaceRatings();
   return (
     <View>
       <SectionHeader title="Itinerarii de la alți vizitatori" />
+      <Text style={styles.intro}>
+        Votează-le: cele mai apreciate urcă primele, iar locurile din ele câștigă rating.
+      </Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -28,14 +30,14 @@ export default function Itineraries({ go = routeToPlace }) {
         snapToInterval={CARD + space.md}
       >
         {itineraries.map((itinerary, index) => (
-          <ItineraryCard key={itinerary.id} itinerary={itinerary} rank={index + 1} ratings={ratings} go={go} />
+          <ItineraryCard key={itinerary.id} itinerary={itinerary} rank={index + 1} ratings={ratings} />
         ))}
       </ScrollView>
     </View>
   );
 }
 
-function ItineraryCard({ itinerary, rank, ratings, go }) {
+function ItineraryCard({ itinerary, rank, ratings }) {
   const { id, author, title, note, stops, likes, dislikes, vote } = itinerary;
   const first = stops[0];
   return (
@@ -72,7 +74,7 @@ function ItineraryCard({ itinerary, rank, ratings, go }) {
           return (
             <Pressable
               key={`${stop.placeId}-${stop.at}`}
-              onPress={() => go(stop.placeId)}
+              onPress={() => routeToPlace(stop.placeId)}
               style={({ pressed }) => [styles.stop, pressed && { opacity: 0.6 }]}
               accessibilityRole="button"
               accessibilityLabel={`${stop.at}, ${place?.name}, rating ${rating ? ratingText(rating.rating) : 'necunoscut'}. Arată traseul.`}
@@ -124,7 +126,7 @@ function ItineraryCard({ itinerary, rank, ratings, go }) {
         />
         <View style={{ flex: 1 }} />
         <Pressable
-          onPress={() => go(first.placeId)}
+          onPress={() => routeToPlace(first.placeId)}
           style={({ pressed }) => [styles.start, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel={`Pornește itinerarul de la ${placeById(first.placeId)?.name}`}
@@ -154,6 +156,15 @@ function Vote({ Icon, count, on, tone, label, onPress }) {
 }
 
 const styles = StyleSheet.create({
+  intro: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
+    paddingHorizontal: GUTTER,
+    marginTop: -space.xs,
+    marginBottom: space.md,
+  },
   row: { paddingHorizontal: GUTTER, gap: space.md },
   card: {
     width: CARD,
