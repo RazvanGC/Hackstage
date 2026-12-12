@@ -7,35 +7,35 @@ const SIZE = 68;
 const RING = 2.5;
 const GAP = 3;
 
-// Story-style bubble for a stage. Pink→blue ring while it has posts you haven't seen.
-export default function StageBubble({ stage, onPress }) {
-  const { area, thumb, live, unseen } = stage;
+// Story bubble for a venue or for the official account.
+// Pink→blue ring while it has posts you haven't seen.
+export default function StageBubble({ story, onPress }) {
+  const { name, thumb, live, unseen, official } = story;
+  const photo = (
+    <View style={styles.inner}>
+      <Image
+        source={thumb}
+        style={[styles.img, official && styles.logo]}
+        contentFit={official ? 'contain' : 'cover'}
+        transition={200}
+      />
+    </View>
+  );
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.wrap, pressed && { opacity: 0.7 }]}
       accessibilityRole="button"
-      accessibilityLabel={`${area.name}${live ? ', live' : ''}`}
+      accessibilityLabel={`${name}${live ? ', live' : ''}`}
     >
       <View>
         {unseen ? (
-          <LinearGradient
-            colors={[colors.pink, colors.blue]}
-            start={{ x: 0, y: 1 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.ring}
-          >
-            <View style={styles.inner}>
-              <Image source={thumb} style={styles.img} contentFit="cover" transition={200} />
-            </View>
+          <LinearGradient colors={[colors.pink, colors.blue]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.ring}>
+            {photo}
           </LinearGradient>
         ) : (
-          <View style={[styles.ring, styles.ringSeen]}>
-            <View style={styles.inner}>
-              <Image source={thumb} style={styles.img} contentFit="cover" transition={200} />
-            </View>
-          </View>
+          <View style={[styles.ring, styles.ringSeen]}>{photo}</View>
         )}
         {live && (
           <View style={styles.badge}>
@@ -44,28 +44,19 @@ export default function StageBubble({ stage, onPress }) {
         )}
       </View>
       <Text style={[styles.name, !unseen && styles.nameSeen]} numberOfLines={1}>
-        {area.name}
+        {name}
       </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: SIZE + 10, alignItems: 'center' },
-  ring: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: SIZE / 2,
-    padding: RING,
-  },
+  wrap: { width: SIZE + 14, alignItems: 'center' },
+  ring: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, padding: RING },
   ringSeen: { borderWidth: 1.5, borderColor: colors.border, padding: RING - 1 },
-  inner: {
-    flex: 1,
-    borderRadius: SIZE / 2,
-    backgroundColor: colors.bg,
-    padding: GAP,
-  },
+  inner: { flex: 1, borderRadius: SIZE / 2, backgroundColor: colors.bg, padding: GAP },
   img: { flex: 1, borderRadius: SIZE / 2, backgroundColor: colors.surface },
+  logo: { backgroundColor: colors.bg },
   badge: {
     position: 'absolute',
     bottom: -6,
