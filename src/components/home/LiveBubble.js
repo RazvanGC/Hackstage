@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { timeAgo } from '../../services/previews';
 import { colors, fonts, radius } from '../../theme';
 
 // A running live / preview, shown as a story-style bubble.
@@ -13,7 +14,9 @@ export default function LiveBubble({ live, onPress }) {
         </View>
       </View>
       <Text style={styles.area} numberOfLines={1}>{live.area.name}</Text>
-      <Text style={styles.viewers}>{live.viewers} se uită</Text>
+      <Text style={styles.viewers}>
+        {live.viewers != null ? `${live.viewers} se uită` : timeAgo(live.createdAt)}
+      </Text>
     </Pressable>
   );
 }

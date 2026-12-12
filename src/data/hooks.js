@@ -2,7 +2,8 @@
 // owners replace the bodies (same return shapes) and the screens keep working.
 import { useMemo } from 'react';
 import { useAppState } from '../state/AppState';
-import { AREAS, LIVES, ME, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, ME, RECOMMENDATIONS, areaById } from './mock';
+import { usePreviews } from '../services/previews';
 
 export const useMe = () => ME;
 
@@ -17,9 +18,18 @@ export function useRecommendations() {
   );
 }
 
-// Lives / previews running right now.
+// Lives / previews from the last 30 min (Supabase + realtime; mock lives when
+// Supabase isn't configured). One bubble per area: its newest preview.
 export function useLives() {
-  return useMemo(() => LIVES.map((l) => ({ ...l, area: areaById(l.areaId) })), []);
+  const { items } = usePreviews();
+  return useMemo(() => {
+    const seen = new Set();
+    return items
+      .filter((p) => !seen.has(p.areaId) && seen.add(p.areaId))
+      .map((p) => ({ ...p, area: areaById(p.areaId) }))
+      .filter((p) => p.area)
+      .map((p) => ({ ...p, thumb: p.thumb ?? p.area.cover }));
+  }, [items]);
 }
 
 // Feed posts, newest first.

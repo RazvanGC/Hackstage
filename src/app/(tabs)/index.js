@@ -97,7 +97,11 @@ export default function Home() {
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
         {lives.map((l) => (
-          <LiveBubble key={l.id} live={l} onPress={() => openArea(l.areaId)} />
+          <LiveBubble
+            key={l.id}
+            live={l}
+            onPress={() => router.push({ pathname: '/previews', params: { start: l.id } })}
+          />
         ))}
       </ScrollView>
 
