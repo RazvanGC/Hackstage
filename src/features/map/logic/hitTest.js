@@ -20,8 +20,12 @@ export function hitTest(cam, scene, sx, sy, markerScale = 1) {
     }
   };
 
+  (scene.participants || []).forEach((p) => !p.isMe && consider('friend', p.id, p.x, p.y, 16));
   scene.friends.forEach((f) => consider(f.count > 1 ? 'cluster' : 'friend', f.count > 1 ? f.members[0] : f.id, f.x, f.y, 24));
   if (best) return best; // prietenii au prioritate (stau deasupra)
+  (scene.pulses || []).forEach((p) => consider('activity', p.activity.id, p.activity.x, p.activity.y, 24));
+  (scene.buses || []).forEach((b) => consider('poi', b.stopId, b.x, b.y, 20));
+  if (best) return best;
   scene.hittableMarkers.forEach((m) => consider('poi', m.poi.id, m.poi.x, m.poi.y, m.poi.category === 'stage' ? 28 : 24));
   if (best) return best;
 

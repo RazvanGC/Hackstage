@@ -11,6 +11,7 @@ import { DemoTag, IconBadge, PrimaryButton, RoundButton, Row, Stat, Tag } from '
 import {
   AttractionSection, FeedbackSection, LineupSection, RestroomSection, ReviewsSection, ServiceSection, VenueSection,
 } from './sections';
+import { BusSection, TrainSection } from './TransportDetails';
 
 const STATUS = {
   open: { label: 'Deschis', color: '#3DDC97' },
@@ -44,7 +45,7 @@ export function PoiHeader({ poi, state, onClose }) {
   );
 }
 
-export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSelect }) {
+export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSelect, onRemind }) {
   const state = snapshot.pois[poi.id];
   const zoneState = snapshot.zones[poi.zoneId];
   const distance = dist(snapshot.me, poi);
@@ -100,6 +101,8 @@ export function PoiDetails({ poi, snapshot, onRoute, onCenter, onFeedback, onSel
       {poi.category === 'wc' && <RestroomSection poi={poi} state={state} distance={distance} />}
       {isVenue && <VenueSection poi={poi} state={state} alternative={alternative} onSelect={onSelect} />}
       {isFun && <AttractionSection poi={poi} />}
+      {poi.transport === 'train' && <TrainSection snapshot={snapshot} onRoute={(st) => onRoute({ ...poi, label: st.name })} onRemind={onRemind} />}
+      {poi.transport === 'bus' && <BusSection stopId={poi.id} snapshot={snapshot} onRoute={() => onRoute(poi)} />}
       {!hasLineup && !isVenue && !isFun && poi.category !== 'wc' && <ServiceSection poi={poi} />}
 
       {!poi.virtual && cat.filter !== 'services' && poi.category !== 'quiet' && (

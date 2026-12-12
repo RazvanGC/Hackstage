@@ -88,7 +88,7 @@ Object.keys(NODES).forEach((n) => !seen.has(n) && fail(`Nod izolat în graf: ${n
 
 // Rute către toate POI-urile din complex
 const me = nodePosition(ME.node);
-POIS.filter((p) => p.x > 0).forEach((p) => {
+POIS.filter((p) => p.x > 0 && !p.details?.restricted).forEach((p) => {
   const r = findRoute(me, p, 'fast', {});
   if (!r) fail(`Nu există rută spre ${p.id}`);
   else if (!Number.isFinite(r.minutes)) fail(`Rută spre ${p.id}: timp invalid`);

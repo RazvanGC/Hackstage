@@ -11,8 +11,11 @@ import { MODES } from '../data/modes';
 import { allOccupancies } from './crowd';
 import { EVENTS, storyAt, formatClock } from './scenario';
 import { friendIsMoving, friendPosition } from './friends';
-import { nodePosition } from '../logic/routing';
+import { liveActivitiesAt } from './livePulse';
+import { busPositions } from './transport';
+import { DANGER } from '../logic/routing';
 import { zoneAt } from '../logic/geo';
+import { STAGE_ZONES, STAGE_ZONE_ZONEID } from '../data/stageZones';
 
 const FEEDBACK_TTL = 30; // minute simulate după care un raport temporar expiră
 
@@ -121,6 +124,14 @@ export function buildSnapshot(t, modeId = 'festival', feedback = []) {
 
   const meeting = events.find((e) => e.friends);
 
+  // Zonele din fața scenelor: densitate proprie (fața e mai densă decât spatele).
+  const stageZones = {};
+  STAGE_ZONES.forEach((sz) => {
+    const base = zones[STAGE_ZONE_ZONEID[sz.stageId]]?.occ ?? 0.3;
+    const occZ = Math.min(1, base * sz.share);
+    stageZones[sz.id] = { occ: occZ, closed: occZ >= DANGER, people: Math.round(occZ * 1500) };
+  });
+
   return {
     t,
     clock: formatClock(t),
@@ -130,8 +141,15 @@ export function buildSnapshot(t, modeId = 'festival', feedback = []) {
     pois,
     friends,
     trending,
-    notices: meeting && Math.abs(t - meeting.at) < 20 ? [meeting.note] : [],
-    me: nodePosition(ME.node),
+    notices: [
+      ...(meeting && Math.abs(t - meeting.at) < 20 ? [meeting.note] : []),
+      ...events.filter((e) => e.edgeId).map((e) => e.note),
+    ],
+    me: friendPosition(ME, t),
+    activities: liveActivitiesAt(t),
+    buses: busPositions(t),
+    closures: new Set(events.filter((e) => e.edgeId).map((e) => e.edgeId)),
+    stageZones,
   };
 }
 

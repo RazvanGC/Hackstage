@@ -221,3 +221,27 @@ aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
 - Cozile, aglomerația, prietenii, review-urile sunt simulate determinist; nu există backend.
 - Accesibilitatea aleilor (`sand`) și punctele de întâlnire sunt propuneri, nu informații confirmate.
 - Rating-urile și line-up-urile sunt fictive; prezența operatorilor trebuie validată pe sezon.
+
+---
+
+## Etapa 2.0 (în lucru) — fișiere noi
+
+| Fișier | Rol |
+| --- | --- |
+| `data/shapes.js` | Generatoare de forme (dreptunghiuri, poligoane, arce) refolosite de geometrie și modele. |
+| `data/models.js` | Modele 3D din piese (z0/z1, emisiv, neon): Arena, Central Stage, Berăria, Lidl, Hype, gara, intrări, turnul de cădere liberă, roata panoramică. |
+| `data/stageZones.js` | Zonele din fața scenelor (aproape / central / spate / lateral / VIP) cu densitate și acces proprii. |
+| `data/transport.js` | Stații, linii de autobuz NIBIRU, trenuri DEMO. |
+| `sim/livePulse.js` | Simularea semnalelor AI: petreceri spontane care apar, cresc și dispar (gen probabil + încredere). |
+| `sim/transport.js` | Curse, ETA, întârzieri, ocupare, autobuze în mișcare, tabela gării. |
+| `sim/meetSession.js` + `useMeetSession.js` | Sesiunea Smart Meet / navigare: poziții raportate vs. reale, abateri, semnal pierdut, recalculare cu anti-oscilație. |
+| `logic/meet.js` | Punctul optim T(P) = max(T_i(P)) pe graf; moduri: optim, la jumătate, către prieten, la mine, fix. |
+| `logic/festival.js` | Ora de plecare spre artist (cu aglomerația prognozată), zona accesibilă, activități între concerte. |
+| `integration/contracts.js` | Contractele de date cu modulele echipei (AI, profil, social, transport, notificări, recap). |
+| `integration/mockProviders.js` | Mock-uri pentru profil, program, Live Pulse. |
+| `integration/assistantActions.js` | Acțiuni pentru asistentul AI (JSON Schema, cu confirmare la navigare/invitații). |
+| `integration/demoAssistant.js` | Asistent DEMO pe reguli (ex. „Unde se pune house?"). |
+| `integration/mapEvents.js` | Evenimente pentru notificări + deep link-uri `nibiruheatmap://map?...`. |
+| `integration/locationHistory.js` | Istoricul zilei pentru Daily Recap (doar cu acord, ștergibil). |
+| `engine/OverlayLayer.js` | Discuri de coadă, zonele scenei, traseul istoric, zona evidențiată. |
+| `ui/MeetPanel.js`, `ui/FestivalPanel.js`, `ui/useMapEventFeed.js`, `ui/details/ActivityDetails.js`, `ui/details/TransportDetails.js` | UI-ul pentru Smart Meet, festival, notificări, Live Pulse și transport. |

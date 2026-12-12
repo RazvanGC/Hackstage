@@ -13,89 +13,9 @@
 //   PLANETS    – planetele decorative din Muzeul Planetelor (sfere billboard)
 //   DECOR      – elemente plate (cale ferată, parcare, corturi, logo arenă…)
 
-// ---------- utilitare de generare (rulează o singură dată, la import) ----------
+import { DEG, alongLine, arcBand, cluster, orientedRect, rect, regularPolygon, rng } from './shapes';
 
-function rng(seed) {
-  // mulberry32 — determinist, ca harta să arate identic la fiecare pornire
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
-const rect = (x, y, w, h) => [
-  [x, y],
-  [x + w, y],
-  [x + w, y + h],
-  [x, y + h],
-];
-
-// Dreptunghi rotit în jurul centrului (cx, cy).
-function orientedRect(cx, cy, w, h, angle) {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return [
-    [-w / 2, -h / 2],
-    [w / 2, -h / 2],
-    [w / 2, h / 2],
-    [-w / 2, h / 2],
-  ].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
-}
-
-function regularPolygon(cx, cy, r, sides, start = 0) {
-  return Array.from({ length: sides }, (_, i) => {
-    const a = start + (i / sides) * Math.PI * 2;
-    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
-  });
-}
-
-// Bandă în formă de arc (pentru peluzele curbe din food court).
-function arcBand(cx, cy, r1, r2, a1, a2, steps = 18) {
-  const outer = [];
-  const inner = [];
-  for (let i = 0; i <= steps; i++) {
-    const a = a1 + ((a2 - a1) * i) / steps;
-    outer.push([cx + Math.cos(a) * r2, cy + Math.sin(a) * r2]);
-    inner.push([cx + Math.cos(a) * r1, cy + Math.sin(a) * r1]);
-  }
-  return [...outer, ...inner.reverse()];
-}
-
-// Puncte de-a lungul unei polilinii (pentru garduri vii / rânduri de copaci).
-function alongLine(points, spacing, jitter, seed) {
-  const rand = rng(seed);
-  const out = [];
-  for (let i = 0; i < points.length - 1; i++) {
-    const [x1, y1] = points[i];
-    const [x2, y2] = points[i + 1];
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    const n = Math.max(1, Math.round(len / spacing));
-    for (let k = 0; k < n; k++) {
-      const t = k / n;
-      out.push({
-        x: x1 + (x2 - x1) * t + (rand() - 0.5) * jitter,
-        y: y1 + (y2 - y1) * t + (rand() - 0.5) * jitter,
-        r: 8 + rand() * 6,
-      });
-    }
-  }
-  return out;
-}
-
-function cluster(cx, cy, radius, count, seed) {
-  const rand = rng(seed);
-  return Array.from({ length: count }, () => {
-    const a = rand() * Math.PI * 2;
-    const d = Math.sqrt(rand()) * radius;
-    return { x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, r: 9 + rand() * 7 };
-  });
-}
-
-const DEG = Math.PI / 180;
 
 // ---------- TEREN ----------
 
@@ -200,6 +120,7 @@ const majorBuildings = [
   { id: 'arena-stage', poly: [[690, 1118], [850, 1118], [862, 1186], [678, 1186]], h: 44, color: 'magenta', poiId: 'arena' },
   { id: 'arena-wing-w', poly: rect(598, 1140, 82, 24), h: 26, color: 'dark' },
   { id: 'arena-wing-e', poly: rect(860, 1140, 82, 24), h: 26, color: 'dark' },
+  { id: 'arena-foh', poly: rect(756, 1004, 26, 20), h: 13, color: 'dark' },
   { id: 'arena-vip-w', poly: rect(622, 1016, 44, 54), h: 12, color: 'lilac' },
   { id: 'arena-vip-e', poly: rect(860, 1010, 42, 54), h: 12, color: 'lilac' },
   // B — Central Stage (orientată NV–SE, ca pe harta oficială)
@@ -225,9 +146,10 @@ const majorBuildings = [
   // F — Parc de distracții
   { id: 'fun-coaster', poly: orientedRect(318, 380, 70, 16, -32 * DEG), h: 20, color: 'magenta', poiId: 'amusement-park' },
   { id: 'fun-kiosk', poly: rect(428, 380, 74, 36), h: 10, color: 'pink' },
-  { id: 'fun-ride', poly: regularPolygon(452, 318, 22, 12), h: 12, color: 'lilac' },
+  { id: 'fun-ride', poly: regularPolygon(440, 330, 20, 12), h: 12, color: 'lilac' },
+  { id: 'fun-tower', poly: rect(474, 296, 14, 14), h: 72, color: 'truss' },
   // H — Roata panoramică (bază)
-  { id: 'ferris-base', poly: rect(350, 654, 40, 30), h: 10, color: 'pink', poiId: 'ferris-wheel' },
+  { id: 'ferris-base', poly: rect(352, 660, 36, 18), h: 5, color: 'pink', poiId: 'ferris-wheel' },
   // Acces Rapid NV + Pavilion sud-vest + toalete
   { id: 'gate-nw', poly: rect(190, 300, 36, 70), h: 12, color: 'sand' },
   { id: 'pavilion-sw', poly: regularPolygon(225, 1130, 52, 10), h: 18, color: 'pink' },
@@ -243,11 +165,16 @@ const majorBuildings = [
 ];
 
 // Standuri (food corner, Fashion Street, Promenadă) — generate pe rânduri.
+// Copertinele standurilor alternează câteva culori, ca rândurile să nu pară copiate.
+const AWNINGS = ['pink', 'lilac', 'white', 'awningYellow', 'pink', 'blue'];
+
 function stallRow(prefix, x0, x1, y, step, w, h, color) {
   const out = [];
   let i = 0;
   for (let x = x0; x <= x1; x += step) {
-    out.push({ id: `${prefix}-${i++}`, poly: rect(x, y, w, h), h: 6, color });
+    const c = color === 'mixed' ? AWNINGS[(i + prefix.length) % AWNINGS.length] : color;
+    out.push({ id: `${prefix}-${i}`, poly: rect(x, y, w, h), h: 6 + (i % 3), color: c });
+    i++;
   }
   return out;
 }
@@ -267,12 +194,12 @@ function stallArc(prefix, cx, cy, r, a1, a2, step, color) {
 }
 
 const stalls = [
-  ...stallRow('north-a', 592, 682, 398, 30, 22, 14, 'pink'),
-  ...stallRow('north-b', 728, 952, 398, 32, 24, 14, 'pink'),
-  ...stallRow('food-a', 716, 944, 552, 26, 18, 12, 'lilac'),
-  ...stallRow('food-b', 790, 944, 590, 26, 18, 12, 'pink'),
-  ...stallRow('food-c', 706, 946, 636, 24, 17, 12, 'pink'),
-  ...stallRow('food-d', 726, 918, 664, 24, 17, 12, 'lilac'),
+  ...stallRow('north-a', 592, 682, 398, 30, 22, 14, 'mixed'),
+  ...stallRow('north-b', 728, 952, 398, 32, 24, 14, 'mixed'),
+  ...stallRow('food-a', 716, 944, 552, 26, 18, 12, 'mixed'),
+  ...stallRow('food-b', 790, 944, 590, 26, 18, 12, 'mixed'),
+  ...stallRow('food-c', 706, 946, 636, 24, 17, 12, 'mixed'),
+  ...stallRow('food-d', 726, 918, 664, 24, 17, 12, 'mixed'),
   ...stallRow('shops-a', 360, 520, 498, 22, 16, 12, 'lilac'),
   ...stallArc('arc-out', 930, 700, 180, -68 * DEG, 40 * DEG, 8 * DEG, 'pink'),
   ...stallArc('arc-in', 930, 700, 140, -64 * DEG, 36 * DEG, 10 * DEG, 'lilac'),

@@ -1,13 +1,13 @@
 // Poziția simulată a prietenilor la ora t. Fiecare prieten stă într-un nod,
 // apoi pleacă spre următorul la timp ca să ajungă exact la ora din itinerariu
 // (mers realist, nu teleportare). Fără urmărire reală (spec. §08).
-import { FRIENDS } from '../data/friends';
+import { FRIENDS, ME } from '../data/friends';
 import { pathBetweenNodes, nodePosition } from '../logic/routing';
 import { walkMinutes } from '../logic/geo';
 
 // Pre-calcul o singură dată: drumul dintre opriri.
 const LEGS = Object.fromEntries(
-  FRIENDS.map((f) => [
+  [...FRIENDS, ME].map((f) => [
     f.id,
     f.itinerary.slice(0, -1).map(([t0, n0], i) => {
       const [t1, n1] = f.itinerary[i + 1];

@@ -5,7 +5,15 @@
 //              astfel încât să ajungă exact la ora următoare.
 //   sharing:   false = partajare oprită de prieten (nu i se afișează poziția)
 
-export const ME = { id: 'me', name: 'Tu', node: 'prom3' };
+// Poziția TA, simulată (în producție: GPS, cu acord). Itinerariul urmează scenariul
+// din spec. 2.0 §12: 21:35 ești în spatele Arenei, 21:41 ajungi la petrecerea latino
+// de la Bar Promenadă, apoi pleci spre fața scenei pentru artistul favorit de la 23:00.
+export const ME = {
+  id: 'me',
+  name: 'Tu',
+  node: 'prom3',
+  itinerary: [[0, 'gateNW'], [40, 'ber'], [95, 'prom3'], [170, 'arenaBack'], [214, 'arenaBack'], [221, 'prom5'], [266, 'prom5'], [282, 'arenaFront'], [392, 'arenaFront'], [412, 'piateta'], [470, 'gateSE']],
+};
 
 export const FRIENDS = [
   {

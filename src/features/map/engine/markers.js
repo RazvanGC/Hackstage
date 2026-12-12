@@ -212,3 +212,102 @@ export function SelectionRing({ x, y, color, pulse }) {
     </Group>
   );
 }
+
+// ---------- Live Pulse: activitate spontană (spec. 2.0 §6) ----------
+// Inele roz care pulsează discret, nota muzicală și genul PROBABIL (cu "?").
+// Semnal vechi → estompat; expirat → gri.
+export const PulseMarker = memo(function PulseMarker({ activity, matrix, pulse, selected, dimmed, fonts }) {
+  const k = activity.intensity;
+  const expired = activity.status === 'expired';
+  const stale = activity.status === 'stale';
+  const color = expired ? '#8A8494' : '#FF5FB4';
+  const ring = useDerivedValue(() => 16 + pulse.value * (16 + 18 * k));
+  const ringOpacity = useDerivedValue(() => (expired ? 0 : 0.55 * (1 - pulse.value)));
+  const label = `${activity.genre.split(' /')[0]}?`;
+  const lw = textWidth(fonts.badge, label) + 14;
+  const opacity = dimmed ? 0.35 : expired ? 0.45 : stale ? 0.7 : 1;
+  return (
+    <Billboard x={activity.x} y={activity.y} matrix={matrix} opacity={opacity}>
+      <Oval x={-9} y={-3.5} width={18} height={7} color="rgba(0,0,0,0.35)" />
+      <Circle cx={0} cy={-22} r={ring} color={color} opacity={ringOpacity} style="stroke" strokeWidth={2.5} />
+      <Path path={Skia.Path.MakeFromSVGString('M0 -4 L-5 -12 L5 -12 Z')} color={color} />
+      <Circle cx={0} cy={-22} r={selected ? 15 : 13} color="#1A1226" />
+      <Circle cx={0} cy={-22} r={selected ? 15 : 13} color={color} style="stroke" strokeWidth={2.5} />
+      <Group transform={[{ translateX: -8 }, { translateY: -30 }, { scale: 16 / 24 }]}>
+        <Path path={iconPath('music')} color={color} style="stroke" strokeWidth={2.6} strokeCap="round" strokeJoin="round" />
+      </Group>
+      <RoundedRect x={-lw / 2} y={-55} width={lw} height={16} r={8} color={color} opacity={0.95} />
+      <Text x={-lw / 2 + 7} y={-43.5} text={label} font={fonts.badge} color="#1A1226" />
+      {activity.trend === 'up' && !expired && (
+        <Path path={TRIANGLE_UP} color="#3DDC97" transform={[{ translateX: 17 }, { translateY: -30 }, { scale: 1.3 }]} />
+      )}
+    </Billboard>
+  );
+});
+
+// ---------- Smart Meet: punctul comun ----------
+export function MeetPointMarker({ point, matrix, pulse, fonts }) {
+  const r = useDerivedValue(() => 18 + pulse.value * 14);
+  const op = useDerivedValue(() => 0.6 * (1 - pulse.value));
+  const text = point.kind === 'nav' ? 'DESTINAȚIE' : `PUNCT COMUN · v${point.version}`;
+  const w = textWidth(fonts.badge, text) + 16;
+  return (
+    <Billboard x={point.x} y={point.y} matrix={matrix}>
+      <Circle cx={0} cy={0} r={r} color="#F5D547" opacity={op} />
+      <Circle cx={0} cy={0} r={11} color="#1A1226" />
+      <Circle cx={0} cy={0} r={11} color="#F5D547" style="stroke" strokeWidth={3} />
+      <Circle cx={0} cy={0} r={4.5} color="#F5D547" />
+      <Path path={Skia.Path.MakeFromSVGString('M0 -12 L0 -44')} color="#F5D547" style="stroke" strokeWidth={2.5} />
+      <RoundedRect x={0} y={-58} width={w} height={18} r={4} color="#F5D547" />
+      <Text x={8} y={-45.5} text={text} font={fonts.badge} color="#1A1226" />
+    </Billboard>
+  );
+}
+
+// ---------- Smart Meet: participant (poziție + direcție + "veche") ----------
+const ARROW = Skia.Path.MakeFromSVGString('M24 0 L10 -7 L10 7 Z');
+
+export const ParticipantMarker = memo(function ParticipantMarker({ p, matrix, pulse, rot, fonts }) {
+  const color = p.isMe ? '#2F8CFF' : p.color;
+  const ring = useDerivedValue(() => 15 + pulse.value * 12);
+  const ringOp = useDerivedValue(() => (p.stale ? 0 : 0.45 * (1 - pulse.value)));
+  const tw = textWidth(fonts.avatar, p.initials);
+  // direcția de mers e în coordonate de lume; pe ecran scădem rotația camerei
+  const heading = p.heading || 0;
+  const arrowT = useDerivedValue(() => [{ translateY: -16 }, { rotate: heading - rot.value }]);
+  return (
+    <Billboard x={p.x} y={p.y} matrix={matrix} opacity={p.stale ? 0.55 : 1}>
+      <Oval x={-6} y={-2.5} width={12} height={5} color="rgba(0,0,0,0.35)" />
+      <Circle cx={0} cy={-16} r={ring} color={color} opacity={ringOp} />
+      {p.status === 'moving' && (
+        <Group transform={arrowT}>
+          <Path path={ARROW} color={color} />
+        </Group>
+      )}
+      <Circle cx={0} cy={-16} r={13.5} color="#fff" />
+      <Circle cx={0} cy={-16} r={11.5} color={color} />
+      <Text x={-tw / 2} y={-11.5} text={p.initials} font={fonts.avatar} color={p.isMe ? '#fff' : INK} />
+      {p.stale && (
+        <Group>
+          <RoundedRect x={-24} y={-46} width={48} height={15} r={7} color="#8A8494" />
+          <Text x={-19} y={-35} text="VECHE" font={fonts.badge} color="#fff" />
+        </Group>
+      )}
+    </Billboard>
+  );
+});
+
+// ---------- Autobuz în mișcare ----------
+export const BusMarker = memo(function BusMarker({ bus, matrix, fonts }) {
+  const w = textWidth(fonts.badge, bus.lineId) + 26;
+  return (
+    <Billboard x={bus.x} y={bus.y} matrix={matrix}>
+      <RoundedRect x={-w / 2} y={-30} width={w} height={20} r={6} color={bus.color} />
+      <Group transform={[{ translateX: -w / 2 + 4 }, { translateY: -27 }, { scale: 14 / 24 }]}>
+        <Path path={iconPath('bus')} color={INK} style="stroke" strokeWidth={2.6} strokeCap="round" strokeJoin="round" />
+      </Group>
+      <Text x={-w / 2 + 20} y={-16} text={bus.lineId} font={fonts.badge} color={INK} />
+      <Path path={Skia.Path.MakeFromSVGString('M-4 -10 L0 -3 L4 -10 Z')} color={bus.color} />
+    </Billboard>
+  );
+});

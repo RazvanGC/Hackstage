@@ -3,13 +3,75 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { ChevronRight, MapPin, Search, X } from 'lucide-react-native';
+import { Check, ChevronRight, MapPin, Search, Sparkles, X } from 'lucide-react-native';
 import { colors, fonts, radius } from '../../../theme';
 import { CATEGORIES } from '../data/categories';
 import { search } from '../logic/search';
 import { buildRecommendations } from '../logic/recommendations';
 import { dist, formatDistance } from '../logic/geo';
-import { CategoryIcon, DemoTag, IconBadge, RoundButton } from './kit';
+import { interpret, answer } from '../integration/demoAssistant';
+import { CategoryIcon, DemoTag, IconBadge, PrimaryButton, RoundButton, Row } from './kit';
+
+const EXAMPLES = ['Unde se pune house?', 'Unde se pune latino?', 'Toaletă accesibilă', 'Unde e Ioana?', 'Când vine autobuzul?', 'Mi-e foame'];
+
+// Asistentul DEMO (integration/demoAssistant.js) apelează acțiunile hărții
+// (integration/assistantActions.js), exact cum le-ar apela AI-ul echipei.
+function AssistantCard({ question, getActions, onFocus }) {
+  const [state, setState] = useState(null); // { reply, confirming, done }
+  const ask = () => {
+    const actions = getActions();
+    const { action, args } = interpret(question);
+    const result = actions.requiresConfirmation(action) ? args : actions.invoke(action, args);
+    setState({ reply: answer(action, result), confirming: null, done: null });
+  };
+  const run = (p) => {
+    getActions().invoke(p.action, p.args);
+    setState((s) => ({ ...s, confirming: null, done: p.label }));
+  };
+  if (!state) {
+    return (
+      <Pressable onPress={ask} style={({ pressed }) => [styles.ask, pressed && { opacity: 0.8 }]}>
+        <Sparkles size={17} color={colors.pink} />
+        <Text style={styles.askText} numberOfLines={2}>
+          Întreabă harta: „{question}”
+        </Text>
+        <DemoTag />
+      </Pressable>
+    );
+  }
+  const { reply } = state;
+  return (
+    <View style={styles.answer}>
+      <Row>
+        <Sparkles size={16} color={colors.pink} />
+        <Text style={styles.answerText}>{reply.text}</Text>
+      </Row>
+      <Row style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
+        {reply.focus && <PrimaryButton label="Arată pe hartă" tone="ghost" onPress={() => onFocus(reply.focus)} />}
+        {reply.proposals.map((p) =>
+          state.done === p.label ? (
+            <Row key={p.label}>
+              <Check size={16} color="#3DDC97" />
+              <Text style={styles.doneText}>Pornit</Text>
+            </Row>
+          ) : (
+            <PrimaryButton key={p.label} label={p.label} onPress={() => (p.confirm ? setState((s) => ({ ...s, confirming: p })) : run(p))} />
+          )
+        )}
+      </Row>
+      {state.confirming && (
+        <View style={styles.confirm}>
+          <Text style={styles.confirmText}>Confirmi: {state.confirming.label.toLowerCase()}?</Text>
+          <Row style={{ gap: 8, marginTop: 8 }}>
+            <PrimaryButton label="Da" onPress={() => run(state.confirming)} />
+            <PrimaryButton label="Nu" tone="ghost" onPress={() => setState((s) => ({ ...s, confirming: null }))} />
+          </Row>
+        </View>
+      )}
+      <Text style={styles.assistNote}>Asistent demonstrativ: rulează acțiunile pe care le va folosi AI-ul echipei (inclusiv modele locale).</Text>
+    </View>
+  );
+}
 
 function ResultRow({ item, snapshot, onPress }) {
   let icon = 'info';
@@ -50,7 +112,7 @@ function ResultRow({ item, snapshot, onPress }) {
   );
 }
 
-export default function SearchPanel({ top, snapshot, onClose, onPick }) {
+export default function SearchPanel({ top, snapshot, onClose, onPick, getActions }) {
   const [q, setQ] = useState('');
   const results = useMemo(() => search(q, snapshot), [q, snapshot]);
   const recs = useMemo(() => buildRecommendations(snapshot), [snapshot]);
@@ -81,11 +143,21 @@ export default function SearchPanel({ top, snapshot, onClose, onPick }) {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+        {q && getActions ? <AssistantCard key={q} question={q} getActions={getActions} onFocus={onPick} /> : null}
+        {!q && getActions ? (
+          <View style={styles.examples}>
+            {EXAMPLES.map((e) => (
+              <Pressable key={e} onPress={() => setQ(e)} style={styles.example}>
+                <Text style={styles.exampleText}>{e}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {q ? (
           results.length ? (
             results.map((r) => <ResultRow key={`${r.type}-${r.id}`} item={r} snapshot={snapshot} onPress={() => onPick(r)} />)
           ) : (
-            <Text style={styles.empty}>Niciun rezultat pentru „{q}”.</Text>
+            !getActions && <Text style={styles.empty}>Niciun rezultat pentru „{q}”.</Text>
           )
         ) : (
           <View>
@@ -128,6 +200,17 @@ export default function SearchPanel({ top, snapshot, onClose, onPick }) {
 
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.94)' },
+  ask: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.pinkDim, borderRadius: radius.md, padding: 14, marginBottom: 10 },
+  askText: { flex: 1, fontFamily: fonts.bold, fontSize: 14, color: colors.text },
+  answer: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.pink, borderRadius: radius.md, padding: 14, marginBottom: 12 },
+  answerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.text, lineHeight: 20 },
+  doneText: { fontFamily: fonts.bold, fontSize: 13, color: '#3DDC97', marginLeft: 4 },
+  confirm: { marginTop: 10, backgroundColor: colors.surfaceRaised, borderRadius: radius.sm, padding: 10 },
+  confirmText: { fontFamily: fonts.bold, fontSize: 13.5, color: colors.text },
+  assistNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.textFaint, marginTop: 10 },
+  examples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 },
+  example: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  exampleText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.textMuted },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
   input: {
     flex: 1,
