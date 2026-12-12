@@ -1,6 +1,6 @@
 # NIBIRU Heatmap — ce face aplicația acum
 
-Stare la 12 decembrie 2026, branch `Razvan` (commit `9b7395f`). Branch-ul conține munca întregii echipe: `main`, `kaan`, `Marius`, `adriana`, `Alexis` și `alexia` sunt toate incluse.
+Stare la 12 decembrie 2026, branch `Razvan`. Branch-ul conține munca întregii echipe: `main`, `kaan`, `Marius`, `adriana`, `Alexis` și `alexia` sunt toate incluse, până la ultimul commit al fiecăruia.
 
 ## Pe scurt
 
@@ -44,6 +44,7 @@ Are patru taburi (Acasă, Hartă, Zone, Cont), un buton „+” pentru filmat pr
 - Concertele cu bilet separat arată prețul și starea biletelor; un concert sold out nu se propune.
 - Pe fiecare pas: „Du-mă acolo”, „Schimbă” (2–3 variante) și „Sari”. Ecranul de traseu arată toată seara ca o cronologie, cu pașii făcuți bifați.
 - Planul se reface singur când întârzii, sari un pas sau o zonă se umple. Primești o notificare înainte de fiecare pas.
+- Timpii de mers dintre pași sunt calculați pe aleile reale ale hărții, nu în linie dreaptă.
 - La final apare rezumatul serii.
 
 ## Harta live
@@ -84,9 +85,12 @@ Are patru taburi (Acasă, Hartă, Zone, Cont), un buton „+” pentru filmat pr
 
 ## Zone
 
-- Lista zonelor cu aglomerația de acum și prognoza la 30 și 60 de minute.
+- Lista zonelor și a locurilor de mâncare, cu ocuparea în procente și nivelul (Liniștit, Moderat…), pentru acum, +30 și +60 de minute.
+- Filtre: Toate, Zone, Mâncare, Pentru tine, plus filtre pe gen și interese.
+- „Pentru tine”: locuri recomandate după gusturile tale; preferințele se editează direct aici.
 - „Când să mergi”: ora recomandată de sosire pentru seturile și activitățile tale salvate.
-- Fără Supabase scrie clar „Observații și prognoze simulate”.
+- Un loc de mâncare se deschide pe hartă; o zonă își deschide story-urile.
+- Cu Supabase, prognoza vine din măsurătorile reale (și o funcție programată care o recalculează). Fără el scrie clar „Date simulate · nu reflectă aglomerația reală”.
 
 ## Cont
 
@@ -118,8 +122,8 @@ Are patru taburi (Acasă, Hartă, Zone, Cont), un buton „+” pentru filmat pr
 - **Harta nu e legată de date reale.** Aglomerația, cozile și prietenii de pe hartă sunt simulate, chiar și cu Supabase configurat.
 - **Anticiparea din „go there” numără acum doar intenția ta plus vizitatori simulați.** Migrația `20261214000000_go_intents.sql` trebuie aplicată în Supabase ca să numere oameni reali.
 - **Amplasarea de pe hartă nu e încă cea oficială** (în lucru).
-- **Timpii de mers din „Seara ta”** se calculează în linie dreaptă pe un plan aproximativ, nu pe aleile hărții (în lucru).
 - **Check-in-ul automat din locație** nu există; apeși „Am ajuns”.
+- **Prognoza din Supabase a Adrianei** cere migrația `20261213000200_forecast_write.sql` și funcția `crowd-forecast` instalate în proiectul Supabase.
 - **Push notifications** și locația în fundal cer un development build, nu merg în Expo Go.
 - **Nu există `.env.local` pe acest calculator**, deci tot ce ține de Supabase a fost verificat aici doar în modul demo.
 
@@ -131,6 +135,6 @@ npx expo start --go   # telefon, cu Expo Go
 npx expo start        # apoi „w” pentru browser
 ```
 
-Verificări: `npx eslint src tests`, `node --test tests/*.test.mjs` (75 de teste), `npm run check:map`.
+Verificări: `npx eslint src tests`, `node --test tests/*.test.mjs` (82 de teste), `npm run check:map`.
 
 Documentație detaliată: `docs/MAP_ARCHITECTURE.md` (harta), `docs/HANDOFF.md` (Journey și restul), `supabase/ACCOUNT.md` (activarea backend-ului), `README.md` (ML).
