@@ -38,6 +38,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="post" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         </Stack>
       </AppStateProvider>
     </SafeAreaProvider>

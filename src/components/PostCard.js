@@ -49,7 +49,14 @@ export default function PostCard({ post }) {
           </View>
           <View>
             <Text style={styles.locationStage}>{area?.name}</Text>
-            <Text style={styles.locationFestival}>{post.festival}</Text>
+            {area && (
+              <View style={styles.locationMeta}>
+                <View style={[styles.heatDot, { backgroundColor: heatColor(crowdNow(area)) }]} />
+                <Text style={styles.locationMetaText}>
+                  {area.genre} · {crowdLabel(crowdNow(area))} {pct(crowdNow(area))}
+                </Text>
+              </View>
+            )}
           </View>
         </Pressable>
       </View>
@@ -76,21 +83,6 @@ export default function PostCard({ post }) {
           <Bookmark size={22} color={colors.text} />
         </Pressable>
       </View>
-
-      {area && (
-        <View style={styles.tags}>
-          <Text style={styles.tag}>🎧 {area.genre}</Text>
-          <Text style={styles.tag}>
-            {area.vibeEmoji} {area.vibe}
-          </Text>
-          <View style={styles.tagCrowd}>
-            <View style={[styles.tagDot, { backgroundColor: heatColor(crowdNow(area)) }]} />
-            <Text style={styles.tagText}>
-              {crowdLabel(crowdNow(area))} · {pct(crowdNow(area))}
-            </Text>
-          </View>
-        </View>
-      )}
 
       <Text style={styles.caption}>
         <Text style={styles.captionHandle}>{post.user.handle} </Text>
@@ -170,14 +162,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   locationStage: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
-  locationFestival: { fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted },
+  locationMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
+  heatDot: { width: 6, height: 6, borderRadius: 3 },
+  locationMetaText: { fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted },
 
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.lg,
     paddingHorizontal: space.xs,
-    paddingTop: space.lg,
+    paddingTop: space.md,
   },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   actionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
@@ -187,31 +181,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: colors.textMuted,
     paddingHorizontal: space.xs,
-    paddingTop: space.md,
+    paddingTop: space.sm,
   },
   captionHandle: { fontFamily: fonts.bold, color: colors.text },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: space.xs, paddingTop: space.md },
-  tag: {
-    fontFamily: fonts.semibold,
-    fontSize: 12,
-    color: colors.textMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    overflow: 'hidden',
-  },
-  tagCrowd: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  tagDot: { width: 7, height: 7, borderRadius: 4 },
-  tagText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textMuted },
 });

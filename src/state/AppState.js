@@ -26,7 +26,16 @@ export function AppStateProvider({ children }) {
     ]);
   }, []);
 
-  const value = useMemo(() => ({ posts, addPost }), [posts, addPost]);
+  // Last post seen per stage (story rings turn grey once you're up to date).
+  const [seen, setSeen] = useState({});
+  const markStageSeen = useCallback((areaId, postId) => {
+    setSeen((prev) => (prev[areaId] === postId ? prev : { ...prev, [areaId]: postId }));
+  }, []);
+
+  const value = useMemo(
+    () => ({ posts, addPost, seen, markStageSeen }),
+    [posts, addPost, seen, markStageSeen]
+  );
   return <AppState.Provider value={value}>{children}</AppState.Provider>;
 }
 
