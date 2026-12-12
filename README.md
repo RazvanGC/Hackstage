@@ -1,5 +1,15 @@
 # Hackstage — NIBIRU Heatmap
 
+<p align="center">
+  <a href="promo-video/out/nibiru-promo.mp4">
+    <img src="promo-video/preview.gif" alt="NIBIRU Heatmap — video de prezentare (apasă pentru varianta completă)" width="100%">
+  </a>
+</p>
+
+<h3 align="center">▶ <a href="promo-video/out/nibiru-promo.mp4">Vezi videoul de prezentare complet — 64 de secunde, cu sunet</a></h3>
+
+<p align="center"><sub>Ecranele din video sunt capturi din aplicația reală, în modul demo.</sub></p>
+
 Aplicația de buzunar pentru o seară la **NIBIRU** (Costinești): vezi **live** cum e atmosfera la
 fiecare scenă, bar și restaurant, afli **cât de aglomerat** e acum și cum va fi peste 30–60 de
 minute, îți faci **planul serii** și ajungi acolo pe **harta 3D** a locului, cu traseu pe alei.
