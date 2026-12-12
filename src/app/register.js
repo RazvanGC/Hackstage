@@ -143,6 +143,11 @@ function friendlyError(code) {
       return 'Parola trebuie să aibă cel puțin 6 caractere.';
     case 'auth/network-request-failed':
       return 'Problemă de rețea. Verifică conexiunea.';
+    // Firebase project setup, not the user's fault: Authentication isn't enabled
+    // or Email/Password is off (Firebase Console → Authentication → Sign-in method).
+    case 'auth/configuration-not-found':
+    case 'auth/operation-not-allowed':
+      return 'Înregistrarea nu e activă încă. Revino puțin mai târziu.';
     default:
       return 'A apărut o eroare. Încearcă din nou.';
   }
