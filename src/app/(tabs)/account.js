@@ -283,7 +283,8 @@ function Account({ user, guest, exitGuest }) {
   const [message, setMessage] = useState('');
   const close = () => open('');
   async function logout() {
-    // Local demo (guest, Adriana): back to the login screen, nothing to sign out of.
+    close();
+    // Local demo: back to the login screen, there is no session to sign out of.
     if (guest) return exitGuest();
     try {
       await signOut();
@@ -370,6 +371,7 @@ function Account({ user, guest, exitGuest }) {
           </LinearGradient>
           <View style={{ flex: 1, gap: 4 }}>
             <Label style={styles.name}>{profile.name}</Label>
+            <Label style={styles.small} numberOfLines={1} adjustsFontSizeToFit>{guest ? 'Mod demo local' : user.email}</Label>
             {!!preference && (
               <Label style={styles.small} numberOfLines={2}>
                 {preference}
@@ -462,6 +464,9 @@ function Account({ user, guest, exitGuest }) {
             onPress={() => open('history')}
           />
         </View>
+        <Pressable accessibilityRole="button" style={[styles.edit, { minHeight: 44 }]} onPress={logout}>
+          <Label style={{ color: '#ff949c' }}>Deconectează-te</Label>
+        </Pressable>
       </ScrollView>
 
       <Modal

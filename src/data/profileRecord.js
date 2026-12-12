@@ -20,6 +20,8 @@ export function fromRow(row, user) {
     name:
       row?.display_name ||
       user.user_metadata?.display_name ||
+      user.user_metadata?.full_name ||
+      user.user_metadata?.name ||
       user.email?.split('@')[0] ||
       'Fan nou',
     ready: row?.ready ?? false,

@@ -22,7 +22,8 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(null);
-  const { enterGuest } = useAuth();
+  const { demoAvailable, enterGuest } = useAuth();
+
 
   async function handleLogin() {
     if (!email.trim() || !password) {
@@ -99,10 +100,12 @@ export default function Login() {
             )}
           </Pressable>
         </View>
-        <Pressable style={styles.switchRow} onPress={enterGuest} accessibilityRole="button">
-          <Text style={styles.switchLink}>Continuă în modul demo local</Text>
-        </Pressable>
-
+        {/* Local demo: development / no Supabase config only (see AuthContext DEMO_AVAILABLE). */}
+        {demoAvailable && (
+          <Pressable style={styles.switchRow} onPress={enterGuest} accessibilityRole="button">
+            <Text style={styles.switchLink}>Continuă în modul demo local</Text>
+          </Pressable>
+        )}
         <Link href="/register" asChild>
           <Pressable style={styles.switchRow}>
             <Text style={styles.switchText}>Nu ai cont?</Text>
