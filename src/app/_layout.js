@@ -23,10 +23,8 @@ function AuthGuard({ children }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (user === undefined) return; // se mai încarcă
-
+    if (user === undefined) return;
     const onAuthScreen = segments[0] === 'login' || segments[0] === 'register';
-
     if (!user && !onAuthScreen) {
       router.replace('/login');
     } else if (user && onAuthScreen) {
@@ -57,14 +55,15 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <StatusBar style="light" />
       <AuthProvider>
         <AuthGuard>
           <AppStateProvider>
-            <StatusBar style="light" />
             <Stack
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.bg },
+                animation: 'fade',
               }}
             >
               <Stack.Screen name="(tabs)" />

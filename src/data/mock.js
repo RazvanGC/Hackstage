@@ -7,6 +7,10 @@
 // Images in assets/nibiru are cropped from app screenshots — swap in originals.
 // Made up: people, posts, comments, crowd numbers, queue times, map x/y.
 // The draft pretends it's 1 iulie 2027, ~22:15.
+import { FESTIVAL, venueName } from './venues';
+
+export { FESTIVAL };
+
 const img = (id) => `https://images.unsplash.com/photo-${id}?w=900&q=75&auto=format&fit=crop`;
 const avatar = (n) => `https://i.pravatar.cc/150?img=${n}`;
 
@@ -48,7 +52,7 @@ const U = {
 export const AREAS = [
   {
     id: 'promenada',
-    name: 'Promenada Nibiru',
+    name: venueName('promenada'),
     genre: 'Pop',
     vibe: 'Concert',
     nowPlaying: 'Irina Rimes pe Center Stage',
@@ -61,7 +65,7 @@ export const AREAS = [
   },
   {
     id: 'beraria',
-    name: 'Berăria Nibiru',
+    name: venueName('beraria'),
     genre: 'Petrecere',
     vibe: 'Live',
     nowPlaying: 'Luis Gabriel urcă la 23:30',
@@ -74,7 +78,7 @@ export const AREAS = [
   },
   {
     id: 'arena',
-    name: 'Nibiru Arena',
+    name: venueName('arena'),
     genre: 'Electronic',
     vibe: 'Club',
     nowPlaying: 'DJ set',
@@ -87,7 +91,7 @@ export const AREAS = [
   },
   {
     id: 'parc',
-    name: 'Parcul de distracții',
+    name: venueName('parc'),
     genre: 'Distracții',
     vibe: 'Adrenalină',
     nowPlaying: 'Roata de 40 m',
@@ -100,7 +104,7 @@ export const AREAS = [
   },
   {
     id: 'planete',
-    name: 'Muzeul Planetelor',
+    name: venueName('planete'),
     genre: 'Atracție',
     vibe: 'Chill',
     nowPlaying: 'Planetele sunt iluminate',
@@ -113,7 +117,7 @@ export const AREAS = [
   },
   {
     id: 'thefool',
-    name: 'The Fool',
+    name: venueName('thefool'),
     genre: 'Stand-up',
     vibe: 'Comedy',
     nowPlaying: 'Open mic',
@@ -126,7 +130,7 @@ export const AREAS = [
   },
   {
     id: 'hype',
-    name: 'Hype Play',
+    name: venueName('hype'),
     genre: 'Copii',
     vibe: 'Joacă',
     nowPlaying: 'Loc de joacă de 3500 mp',
