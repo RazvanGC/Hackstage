@@ -8,6 +8,8 @@ const ICONS = { index: House, map: Map, zones: Activity, account: User };
 
 // Floating pill tab bar: Acasă · Hartă · + · Zone · Cont.
 // "+" isn't a tab: it opens the Live / Preview screen as a modal.
+// expo-router 58 passes { state, descriptors, emitter, navigateToTab, insets } to a
+// custom tab bar (no `navigation`), same as its own BottomTabBar.
 export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
 
@@ -17,8 +19,15 @@ export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
     const { title } = descriptors[route.key].options;
 
     const onPress = () => {
-      const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+      const event = emitter.emit({
+        type: 'tabPress',
+        target: route.key,
+        canPreventDefault: true,
+      });
+
+      if (!focused && !event.defaultPrevented) {
+        navigateToTab(route.key);
+      }
     };
 
     return (
@@ -30,8 +39,14 @@ export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
         accessibilityState={{ selected: focused }}
         accessibilityLabel={title}
       >
-        <Icon size={22} color={focused ? colors.pink : colors.textMuted} strokeWidth={focused ? 2.4 : 2} />
-        <Text style={[styles.label, focused && styles.labelActive]}>{title}</Text>
+        <Icon
+          size={22}
+          color={focused ? colors.pink : colors.textMuted}
+          strokeWidth={focused ? 2.4 : 2}
+        />
+        <Text style={[styles.label, focused && styles.labelActive]}>
+          {title}
+        </Text>
       </Pressable>
     );
   });
@@ -40,7 +55,10 @@ export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
     <Pressable
       key="post"
       onPress={() => router.push('/post')}
-      style={({ pressed }) => [styles.primary, pressed && { transform: [{ scale: 0.94 }] }]}
+      style={({ pressed }) => [
+        styles.primary,
+        pressed && { transform: [{ scale: 0.94 }] },
+      ]}
       accessibilityLabel="Live sau preview"
     >
       <Plus size={26} color={colors.onAccent} strokeWidth={2.6} />
@@ -48,7 +66,10 @@ export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
   );
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}
+    >
       <View style={styles.bar}>
         {tabs.slice(0, 2)}
         {plus}
@@ -59,7 +80,11 @@ export default function TabBar({ state, descriptors, emitter, navigateToTab }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 16, right: 16 },
+  wrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+  },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -71,9 +96,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
-  item: { flex: 1, height: 50, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  label: { fontFamily: fonts.semibold, fontSize: 10.5, color: colors.textMuted },
-  labelActive: { color: colors.pink },
+  item: {
+    flex: 1,
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  label: {
+    fontFamily: fonts.semibold,
+    fontSize: 10.5,
+    color: colors.textMuted,
+  },
+  labelActive: {
+    color: colors.pink,
+  },
   primary: {
     width: 54,
     height: 54,
