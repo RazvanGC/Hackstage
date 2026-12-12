@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
 import PostCard from '../../components/PostCard';
+import DemoInsights from '../../components/home/DemoInsights';
 import RecommendationCard from '../../components/home/RecommendationCard';
 import LiveBubble from '../../components/home/LiveBubble';
 import ForecastList, { SeeAll } from '../../components/home/ForecastList';
@@ -28,12 +29,14 @@ export default function Home() {
       { id: 'all', label: 'Toate' },
       { id: 'forYou', label: 'Pentru tine' },
       ...[...new Set(areas.map((a) => a.genre))].map((g) => ({ id: g, label: g })),
+      ...areas.filter((a) => filter === `area:${a.id}`).map((a) => ({ id: `area:${a.id}`, label: a.name })),
     ],
-    [areas]
+    [areas, filter]
   );
 
   const posts = useMemo(() => {
     if (filter === 'all') return feed;
+    if (filter.startsWith('area:')) return feed.filter((p) => p.areaId === filter.slice(5));
     const match = (p) => {
       const genre = areaById(p.areaId)?.genre;
       return filter === 'forYou' ? me.tastes.includes(genre) : genre === filter;
@@ -74,10 +77,10 @@ export default function Home() {
         <Text style={styles.title}>Unde e party-ul{'\n'}acum?</Text>
       </View>
 
-      {/* Personal recommendations (ML) */}
+      {/* Example recommendations */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Recomandat pentru tine</Text>
-        <Text style={styles.sectionSub}>Pe baza gusturilor tale: {me.tastes.join(', ')}</Text>
+        <Text style={styles.sectionTitle}>Exemple de recomandări</Text>
+        <Text style={styles.sectionSub}>Exemple simulate pentru gusturile tale: {me.tastes.join(', ')}</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
         {recs.map((r, i) => (
@@ -105,13 +108,15 @@ export default function Home() {
       <View style={[styles.section, styles.sectionGap, styles.sectionRow]}>
         <View style={{ flex: 1 }}>
           <Text style={styles.sectionTitle}>Prognoză aglomerare</Text>
-          <Text style={styles.sectionSub}>Cât de plin va fi în fiecare zonă</Text>
+          <Text style={styles.sectionSub}>Exemplu simulat în 30 de minute, separat de demo-ul ML</Text>
         </View>
         <SeeAll label="Toate" onPress={() => router.push('/zones')} />
       </View>
       <View style={{ paddingHorizontal: GUTTER }}>
         <ForecastList areas={forecast} onPressArea={(a) => openArea(a.id)} />
       </View>
+
+      <DemoInsights areas={areas} onSelectArea={(areaId) => setFilter(`area:${areaId}`)} />
 
       {/* Feed */}
       <View style={[styles.section, styles.sectionGap]}>
