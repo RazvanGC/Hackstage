@@ -12,6 +12,7 @@ import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, ZONES, areaById } fr
 import { AGE_RULES, DEMO, FOOD_IDS, PLACE_INFO, SCHEDULE } from './schedule';
 import { CAPACITY, geofenceById } from './geo';
 import { makeCrowdAt, makeWaitAt, makeWalkMin } from './timing';
+import { makeMapWalkMin } from '../features/map/integration/journeyBridge';
 import { modelLocations } from '../ml/localData';
 import { recommend } from '../ml/recommendations';
 import { buildIndex, search } from '../lib/search';
@@ -106,7 +107,9 @@ export const useDemoShift = () =>
 
 // The gate is a place too: the evening starts there.
 const WALK_PLACES = [...PLACES, ...ZONES];
-const walkMin = makeWalkMin(WALK_PLACES);
+// Walking times on the map's real path network (Razvan, features/map/integration/journeyBridge.js);
+// the straight-line estimate stays as the fallback for a place the map doesn't have.
+const walkMin = makeMapWalkMin(makeWalkMin(WALK_PLACES));
 const live = (p) =>
   p ? Object.fromEntries(['crowd', 'forecast', 'wait'].filter((k) => p[k] != null).map((k) => [k, p[k]])) : {};
 

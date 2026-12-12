@@ -2,8 +2,10 @@
 // Pure functions over a list of places ({ id, x, y, crowd[], forecast, wait }),
 // so Node tests can pass their own places.
 //
-// TODO: walkMin from the real coordinates (Razvan), crowdAt from the
-// `forecasts` table (Adriana). Keep the signatures.
+// In the app, walkMin comes from the map's real path network (hooks.js →
+// features/map/integration/journeyBridge.js); makeWalkMin below is the fallback and
+// what the Node tests use.
+// TODO: crowdAt from the `forecasts` table (Adriana). Keep the signatures.
 
 const SPEED_M_PER_MIN = 70; // walking through a crowd
 const DETOUR = 1.3; // paths aren't straight lines

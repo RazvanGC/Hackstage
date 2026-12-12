@@ -2,10 +2,14 @@
 // venues, ~metres). Venues are circles as big as their geofence, food spots
 // and the gate are dots. Colour = occupancy band. Tap a place to select it.
 // TODO: Razvan's map with the real venue outline once it's ready.
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
 import { colors, fonts } from '../../theme';
 import { levelColor, pct } from './ui';
+
+// react-native-svg pe web traduce onPress în proprietăți "responder" pe care React 19 nu le
+// recunoaște pe elemente SVG (erori în consolă, tap-ul nu ajunge). Pe web folosim onClick.
+const press = (fn) => (Platform.OS === 'web' ? { onClick: fn, style: { cursor: 'pointer' } } : { onPress: fn });
 
 const VIEW = { x: 0, y: 0, width: 390, height: 500 };
 const SCALE = 0.65; // venue circles smaller than the geofence, so they don't hide each other
@@ -33,7 +37,7 @@ export default function CrowdMap({ places, crowdOf, selected, onSelect }) {
           const r = p.radius * SCALE;
           const label = labelAt(p, r);
           return (
-            <G key={p.id} onPress={() => onSelect(p.id)}>
+            <G key={p.id} {...press(() => onSelect(p.id))}>
               <Circle cx={p.x} cy={p.y} r={r} fill={color} fillOpacity={0.22} stroke={on ? colors.pink : color} strokeWidth={on ? 3 : 1.5} />
               <SvgText x={label.x} y={label.y} textAnchor={label.anchor} fontFamily={fonts.bold} fontSize={11} fill={on ? colors.pink : colors.text}>
                 {p.name}
@@ -48,7 +52,7 @@ export default function CrowdMap({ places, crowdOf, selected, onSelect }) {
           const on = p.id === selected;
           const label = labelAt(p, 8);
           return (
-            <G key={p.id} onPress={() => onSelect(p.id)}>
+            <G key={p.id} {...press(() => onSelect(p.id))}>
               <Circle cx={p.x} cy={p.y} r={on ? 8 : 6} fill={levelColor(crowdOf(p.id))} stroke={on ? colors.pink : colors.bg} strokeWidth={on ? 3 : 1.5} />
               {p.type === 'zone' && (
                 <SvgText x={label.x} y={label.y} textAnchor={label.anchor} fontFamily={fonts.bold} fontSize={11} fill={on ? colors.pink : colors.text}>
