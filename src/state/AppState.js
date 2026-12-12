@@ -244,6 +244,11 @@ function useRemoteState() {
     [loadFeed, loadPlaces, loadMe, loadNotifications]
   );
 
+  // Local-only notification (e.g. a crowd alert computed on the phone).
+  const addNotification = useCallback((notif) => {
+    setNotifications((prev) => [{ time: 'acum', ...notif, id: `local-${Date.now()}`, read: false }, ...prev]);
+  }, []);
+
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   return useMemo(
@@ -268,6 +273,8 @@ function useRemoteState() {
       notifications,
       unreadCount,
       markNotificationsRead,
+      markAllNotificationsRead: markNotificationsRead,
+      addNotification,
       following,
       follow,
       unfollow,
@@ -278,7 +285,7 @@ function useRemoteState() {
     [
       posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments,
       toggleCommentLike, seen, markStageSeen, me, places, recommendations, notifications, unreadCount,
-      markNotificationsRead, following, follow, unfollow, updateProfile, refresh, error,
+      markNotificationsRead, addNotification, following, follow, unfollow, updateProfile, refresh, error,
     ]
   );
 }
@@ -286,7 +293,37 @@ function useRemoteState() {
 // ---- mock (no Supabase) ----------------------------------------------------------
 const mockMe = { id: ME.id, name: ME.name, handle: ME.handle, avatar: ME.avatar };
 const toggleKey = (setter) => (key) => setter((prev) => ({ ...prev, [key]: !prev[key] }));
-const noop = () => {};
+
+// Demo notifications for the mock mode (shape used by src/app/notifications.js).
+const DEMO_NOTIFICATIONS = [
+  {
+    id: 'n1',
+    type: 'concert_reminder',
+    title: 'Concert în 15 minute! 🎵',
+    body: 'Pulse Theory începe la 19:30 la Beraria.',
+    read: false,
+    time: 'acum 2 min',
+    data: { areaId: 'beraria' },
+  },
+  {
+    id: 'n2',
+    type: 'crowd_alert',
+    title: 'Promenada se aglomerează! ⚠️',
+    body: 'Crowd-ul a depășit 80%. Mergi acum sau mai târziu.',
+    read: false,
+    time: 'acum 7 min',
+    data: { areaId: 'promenada' },
+  },
+  {
+    id: 'n3',
+    type: 'comment_reply',
+    title: 'Andreea M. a comentat',
+    body: '"Super fain, și eu am văzut!"',
+    read: true,
+    time: 'acum 23 min',
+    data: { postId: 'p2' },
+  },
+];
 
 function useLocalState() {
   const [posts, setPosts] = useState(INITIAL_POSTS);
@@ -313,6 +350,12 @@ function useLocalState() {
   }, []);
   const follow = useCallback((id) => flip(setFollowing, id, true), []);
   const unfollow = useCallback((id) => flip(setFollowing, id, false), []);
+  const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS);
+  const markNotificationsRead = useCallback(() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true }))), []);
+  const addNotification = useCallback((notif) => {
+    setNotifications((prev) => [{ time: 'acum', ...notif, id: String(Date.now()), read: false }, ...prev]);
+  }, []);
+  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   return useMemo(
     () => ({
@@ -333,9 +376,11 @@ function useLocalState() {
       areas: null,
       food: null,
       recommendations: null,
-      notifications: [],
-      unreadCount: 0,
-      markNotificationsRead: noop,
+      notifications,
+      unreadCount,
+      markNotificationsRead,
+      markAllNotificationsRead: markNotificationsRead,
+      addNotification,
       following,
       follow,
       unfollow,
@@ -343,7 +388,8 @@ function useLocalState() {
       refresh: async () => {},
       error: null,
     }),
-    [posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments, toggleCommentLike, seen, markStageSeen, following, follow, unfollow]
+    [posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments, toggleCommentLike,
+     seen, markStageSeen, notifications, unreadCount, markNotificationsRead, addNotification, following, follow, unfollow]
   );
 }
 

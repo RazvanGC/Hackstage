@@ -13,7 +13,7 @@ const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreCl
 
 // Loaded lazily so Expo Go never touches the native push module.
 let N = null;
-function notifications() {
+export function notifications() {
   if (inExpoGo || Platform.OS === 'web') return null;
   if (!N) {
     N = require('expo-notifications');
@@ -73,7 +73,8 @@ export function listenForNotificationTaps() {
   const open = (response) => {
     const data = response?.notification?.request?.content?.data ?? {};
     if (data.postId) router.push({ pathname: '/comments/[id]', params: { id: data.postId } });
-    else if (data.venueId) router.push({ pathname: '/stage/[id]', params: { id: data.venueId } });
+    else if (data.venueId || data.areaId)
+      router.push({ pathname: '/stage/[id]', params: { id: data.venueId ?? data.areaId } });
   };
   const sub = Notifications.addNotificationResponseReceivedListener(open);
   // App opened by tapping a notification while it was closed.

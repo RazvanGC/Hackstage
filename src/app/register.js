@@ -17,6 +17,7 @@ import { colors, fonts, radius, space } from '../theme';
 
 export default function Register() {
   const insets = useSafeAreaInsets();
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -25,7 +26,7 @@ export default function Register() {
   const [focused, setFocused] = useState(null);
 
   async function handleRegister() {
-    if (!email.trim() || !password || !confirm) {
+    if (!displayName.trim() || !email.trim() || !password || !confirm) {
       setError('Completează toate câmpurile.');
       return;
     }
@@ -40,7 +41,7 @@ export default function Register() {
     setError('');
     setLoading(true);
     try {
-      const { needsConfirmation } = await signUp(email.trim(), password);
+      const { needsConfirmation } = await signUp(email.trim(), password, displayName.trim());
       // With a session, AuthGuard din _layout.js redirecționează automat spre /
       if (needsConfirmation) setError('Cont creat! Confirmă-ți emailul (verifică inbox-ul), apoi intră în cont.');
     } catch (e) {
@@ -60,7 +61,6 @@ export default function Register() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand */}
         <View style={styles.brand}>
           <Text style={styles.logo}>NIBIRU</Text>
           <View style={styles.brandTag}>
@@ -71,8 +71,18 @@ export default function Register() {
         <Text style={styles.heading}>Creează-ți contul.</Text>
         <Text style={styles.sub}>Fii prima persoană care postează de la scena ta preferată.</Text>
 
-        {/* Formular */}
         <View style={styles.form}>
+          <TextInput
+            style={[styles.input, focused === 'name' && styles.inputFocused]}
+            placeholder="Nume afișat"
+            placeholderTextColor={colors.textFaint}
+            value={displayName}
+            onChangeText={setDisplayName}
+            onFocus={() => setFocused('name')}
+            onBlur={() => setFocused(null)}
+            autoCapitalize="words"
+            autoCorrect={false}
+          />
           <TextInput
             style={[styles.input, focused === 'email' && styles.inputFocused]}
             placeholder="Email"
@@ -121,7 +131,6 @@ export default function Register() {
           </Pressable>
         </View>
 
-        {/* Switch la login */}
         <Link href="/login" asChild>
           <Pressable style={styles.switchRow}>
             <Text style={styles.switchText}>Ai deja cont?</Text>
@@ -139,65 +148,32 @@ const styles = StyleSheet.create({
 
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xxl },
   logo: { fontFamily: fonts.extrabold, fontSize: 22, letterSpacing: 1.5, color: colors.text },
-  brandTag: {
-    backgroundColor: colors.pinkDim,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
+  brandTag: { backgroundColor: colors.pinkDim, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   brandTagText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.pink },
 
-  heading: {
-    fontFamily: fonts.extrabold,
-    fontSize: 34,
-    letterSpacing: -0.8,
-    color: colors.text,
-  },
+  heading: { fontFamily: fonts.extrabold, fontSize: 34, letterSpacing: -0.8, color: colors.text },
   sub: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.textMuted,
-    marginTop: space.sm,
-    marginBottom: space.xxl,
-    maxWidth: 300,
+    fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.textMuted,
+    marginTop: space.sm, marginBottom: space.xxl, maxWidth: 300,
   },
 
   form: { gap: space.md },
   input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.lg,
-    paddingVertical: 16,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.text,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.sm, paddingHorizontal: space.lg, paddingVertical: 16,
+    fontFamily: fonts.medium, fontSize: 16, color: colors.text,
   },
   inputFocused: { borderColor: colors.pink },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: 13,
-    color: '#FF6B6B',
-    marginTop: -space.xs,
-  },
+  error: { fontFamily: fonts.medium, fontSize: 13, color: '#FF6B6B', marginTop: -space.xs },
 
   btn: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.sm,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: space.sm,
+    backgroundColor: colors.pink, borderRadius: radius.sm, paddingVertical: 18,
+    alignItems: 'center', marginTop: space.sm,
   },
   btnDisabled: { opacity: 0.6 },
   btnText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onAccent },
 
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: space.xxl,
-  },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: space.xxl },
   switchText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },
   switchLink: { color: colors.pink, fontFamily: fonts.semibold },
 });

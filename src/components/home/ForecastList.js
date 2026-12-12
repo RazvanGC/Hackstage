@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react-native';
+import { ArrowRight, Minus, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { crowdNow, pct } from '../../data/mock';
 import { colors, fonts, heatColor, radius, space } from '../../theme';
 
@@ -44,6 +44,15 @@ export default function ForecastList({ areas, onPressArea }) {
   );
 }
 
+export function SeeAll({ label, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={styles.seeAll} hitSlop={8}>
+      <Text style={styles.seeAllText}>{label}</Text>
+      <ArrowRight size={16} color={colors.pink} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
@@ -72,4 +81,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   nextText: { fontFamily: fonts.bold, fontSize: 13.5, color: colors.onAccent },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  seeAllText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.pink },
 });

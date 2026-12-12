@@ -2,13 +2,26 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 // Auth through Supabase. `user` keeps the shape the screens already use:
-//   undefined = still loading · null = signed out · { uid, id, email } = signed in
+//   undefined = still loading · null = signed out
+//   { uid, id, email, displayName, user_metadata } = signed in
 // Without Supabase configured (.env.local), a local demo user is signed in so
 // the app still opens on mock data.
+// Push tokens are registered by AppState (src/services/push.js) once signed in.
 const AuthContext = createContext(null);
 
-const DEMO_USER = { uid: 'demo', id: 'demo', email: 'demo@local', demo: true };
-const toUser = (session) => (session?.user ? { uid: session.user.id, id: session.user.id, email: session.user.email } : null);
+const DEMO_USER = { uid: 'demo', id: 'demo', email: 'demo@local', displayName: 'Demo', user_metadata: {}, demo: true };
+const toUser = (session) => {
+  const u = session?.user;
+  if (!u) return null;
+  const meta = u.user_metadata ?? {};
+  return {
+    uid: u.id,
+    id: u.id,
+    email: u.email,
+    displayName: meta.name || meta.display_name || null,
+    user_metadata: meta,
+  };
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(supabase ? undefined : DEMO_USER);
@@ -43,7 +56,7 @@ export async function signIn(email, password) {
 // Returns { needsConfirmation } when the project requires email confirmation.
 export async function signUp(email, password, name) {
   if (!supabase) return { needsConfirmation: false };
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: name ? { name } : {} } });
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: name ? { name, display_name: name } : {} } });
   if (error) fail(error);
   return { needsConfirmation: !data.session };
 }

@@ -6,12 +6,14 @@ import { Bell, Search } from 'lucide-react-native';
 import PostCard, { openPlace } from '../../components/PostCard';
 import EventCard from '../../components/home/EventCard';
 import FestivalCarousel from '../../components/home/FestivalCarousel';
+import { ActivityIdeas } from '../../components/Activities';
 import FoodCard from '../../components/home/FoodCard';
 import RecommendationCard from '../../components/home/RecommendationCard';
 import SectionHeader, { GUTTER } from '../../components/home/SectionHeader';
 import StageBubble from '../../components/home/StageBubble';
 import { useEvents, useFeed, useFestivals, useFood, useRecommendations, useStories } from '../../data/hooks';
 import { NIBIRU_URL } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { openNibiru } from '../../lib/links';
 import { colors, fonts, radius, space } from '../../theme';
 
@@ -27,6 +29,7 @@ export default function Home() {
   const food = useFood();
   const festivals = useFestivals();
   const feed = useFeed();
+  const { unreadCount } = useAppState();
 
   const items = useMemo(
     () => [...feed.slice(0, FESTIVALS_AFTER), { id: 'festivals', block: true }, ...feed.slice(FESTIVALS_AFTER)],
@@ -44,9 +47,9 @@ export default function Home() {
           <Pressable style={styles.iconBtn} accessibilityLabel="Caută">
             <Search size={20} color={colors.text} />
           </Pressable>
-          <Pressable style={styles.iconBtn} accessibilityLabel="Notificări">
+          <Pressable style={styles.iconBtn} accessibilityLabel="Notificări" onPress={() => router.push('/notifications')}>
             <Bell size={20} color={colors.text} />
-            <View style={styles.badge} />
+            {unreadCount > 0 && <View style={styles.badge} />}
           </Pressable>
         </View>
       </View>
@@ -70,6 +73,8 @@ export default function Home() {
           <EventCard key={e.id} event={e} onPress={() => (e.live ? openStory(e.areaId) : openNibiru(e.url))} />
         ))}
       </ScrollView>
+
+      <ActivityIdeas home />
 
       <SectionHeader title="Mâncare și băuturi" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>

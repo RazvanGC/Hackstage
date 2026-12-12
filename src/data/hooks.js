@@ -2,15 +2,31 @@
 // Supabase when configured (.env.local) and by mock.js otherwise. Return
 // shapes are the same either way, so screens never need to know.
 import { useMemo } from 'react';
+import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
+import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, LIVES, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
 
 // { id, name, firstName, handle, avatar, tastes } (+ followers / following from Supabase).
+// Supabase profile first; until it loads, built from the signed-in account; else the demo ME.
 export function useMe() {
   const { me } = useAppState();
-  return me ?? ME;
+  const { user } = useAuth();
+  return useMemo(() => {
+    if (me) return me;
+    if (!user || user.demo) return ME;
+    const displayName = user.displayName || user.email.split('@')[0];
+    return {
+      ...ME,
+      id: user.id,
+      name: displayName,
+      firstName: displayName.split(' ')[0],
+      handle: `@${displayName.toLowerCase().replace(/\s+/g, '')}`,
+      avatar: user.user_metadata?.avatar_url || `https://i.pravatar.cc/150?u=${user.id}`,
+    };
+  }, [me, user]);
 }
 
 // All venues with live crowd + forecast: crowd[] (last value = now), forecast { 30, 60 }.
@@ -34,6 +50,12 @@ export function useEvents() {
 
 export const useFestivals = () => FESTIVALS;
 
+export function useLives() {
+  const areas = useAreas();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => LIVES.map((l) => ({ ...l, area: areaById(l.areaId) })), [areas]);
+}
+
 // Without ML output yet: taste match + room to move, so two people still get
 // different picks. Replaced by public.recommendations rows once the ML job writes them.
 function baselineRecommendations(areas, tastes) {
@@ -47,20 +69,33 @@ function baselineRecommendations(areas, tastes) {
     .slice(0, 5);
 }
 
-// Personal recommendations, joined with their venue: { areaId, match, reason?, area }.
+// Personal recommendations, joined with their venue: { areaId, match, reason?, area, pick? }.
+// Picks from the account profile (concerts the user follows, ProfileState) come first.
 export function useRecommendations() {
   const { recommendations } = useAppState();
+  const profile = useProfile();
   const areas = useAreas();
   const me = useMe();
+  const picks = profile?.stats?.picks;
   return useMemo(() => {
     const list = recommendations?.length
       ? recommendations
       : isSupabaseConfigured
         ? baselineRecommendations(areas, me.tastes ?? [])
         : RECOMMENDATIONS;
+    const personal = new Map();
+    for (const pick of picks ?? []) {
+      if (!personal.has(pick.areaId)) personal.set(pick.areaId, pick);
+    }
+    const ids = new Set([...personal.keys(), ...list.map((r) => r.areaId)]);
     // areaById reads the live list, which changes together with `areas`.
-    return list.map((r) => ({ ...r, area: areaById(r.areaId) })).filter((r) => r.area);
-  }, [recommendations, areas, me.tastes]);
+    return Array.from(ids, (areaId) => ({
+      ...list.find((r) => r.areaId === areaId),
+      areaId,
+      area: areaById(areaId),
+      pick: personal.get(areaId),
+    })).filter((r) => r.area);
+  }, [recommendations, areas, me.tastes, picks]);
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -92,14 +127,11 @@ function useAllPosts() {
   }, [items, posts]);
 }
 
-// Feed posts, newest first (official camera clips that are story-only are left out).
 export function useFeed() {
   const all = useAllPosts();
   return useMemo(() => all.filter((p) => p.inFeed !== false), [all]);
 }
 
-// Posts behind one story bubble: the official account, or one venue.
-// Live camera first, then the rest newest first.
 export function useStoryPosts(storyId) {
   const all = useAllPosts();
   return useMemo(() => {
@@ -108,8 +140,6 @@ export function useStoryPosts(storyId) {
   }, [all, storyId]);
 }
 
-// Story bubbles on Home: the official account first, then every venue with posts.
-// Unseen before seen, like Instagram; `live` when a camera or a user streams there.
 export function useStories() {
   const all = useAllPosts();
   const areas = useAreas();

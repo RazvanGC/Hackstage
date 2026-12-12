@@ -76,9 +76,12 @@ function toComment(c, likedComments) {
   };
 }
 
+// Shape used by src/app/notifications.js: { id, type, title, body, time, read }.
 const toNotification = (n) => ({
-  id: n.id,
+  id: String(n.id),
   type: n.type,
+  title: n.actor?.name || 'Nibiru Heatmap',
+  body: n.body,
   text: n.body,
   time: timeAgo(n.created_at),
   createdAt: n.created_at,

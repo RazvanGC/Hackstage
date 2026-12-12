@@ -1,5 +1,9 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
+# Environment variables (conțin chei private — nu se commitează niciodată)
+.env.local
+.env.*.local
+
 # dependencies
 node_modules/
 

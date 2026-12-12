@@ -50,7 +50,6 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand */}
         <View style={styles.brand}>
           <Text style={styles.logo}>NIBIRU</Text>
           <View style={styles.brandTag}>
@@ -61,7 +60,6 @@ export default function Login() {
         <Text style={styles.heading}>Bine ai revenit.</Text>
         <Text style={styles.sub}>Intră în cont să vezi ce se întâmplă live pe scene.</Text>
 
-        {/* Formular */}
         <View style={styles.form}>
           <TextInput
             style={[styles.input, focused === 'email' && styles.inputFocused]}
@@ -101,7 +99,6 @@ export default function Login() {
           </Pressable>
         </View>
 
-        {/* Switch la register */}
         <Link href="/register" asChild>
           <Pressable style={styles.switchRow}>
             <Text style={styles.switchText}>Nu ai cont?</Text>
@@ -119,65 +116,32 @@ const styles = StyleSheet.create({
 
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xxl },
   logo: { fontFamily: fonts.extrabold, fontSize: 22, letterSpacing: 1.5, color: colors.text },
-  brandTag: {
-    backgroundColor: colors.pinkDim,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
+  brandTag: { backgroundColor: colors.pinkDim, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   brandTagText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.pink },
 
-  heading: {
-    fontFamily: fonts.extrabold,
-    fontSize: 34,
-    letterSpacing: -0.8,
-    color: colors.text,
-  },
+  heading: { fontFamily: fonts.extrabold, fontSize: 34, letterSpacing: -0.8, color: colors.text },
   sub: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.textMuted,
-    marginTop: space.sm,
-    marginBottom: space.xxl,
-    maxWidth: 300,
+    fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.textMuted,
+    marginTop: space.sm, marginBottom: space.xxl, maxWidth: 300,
   },
 
   form: { gap: space.md },
   input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.lg,
-    paddingVertical: 16,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    color: colors.text,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.sm, paddingHorizontal: space.lg, paddingVertical: 16,
+    fontFamily: fonts.medium, fontSize: 16, color: colors.text,
   },
   inputFocused: { borderColor: colors.pink },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: 13,
-    color: '#FF6B6B',
-    marginTop: -space.xs,
-  },
+  error: { fontFamily: fonts.medium, fontSize: 13, color: '#FF6B6B', marginTop: -space.xs },
 
   btn: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.sm,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: space.sm,
+    backgroundColor: colors.pink, borderRadius: radius.sm, paddingVertical: 18,
+    alignItems: 'center', marginTop: space.sm,
   },
   btnDisabled: { opacity: 0.6 },
   btnText: { fontFamily: fonts.bold, fontSize: 16, color: colors.onAccent },
 
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: space.xxl,
-  },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: space.xxl },
   switchText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },
   switchLink: { color: colors.pink, fontFamily: fonts.semibold },
 });
