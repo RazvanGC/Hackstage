@@ -3,8 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, House, Map, Plus, User } from 'lucide-react-native';
 import { colors, radius } from '../theme';
 
-// Visual-only for this draft; tabs get wired to routes later.
-export default function BottomNav({ active = 'home' }) {
+export default function BottomNav({ active = 'home', onProfilePress }) {
   const insets = useSafeAreaInsets();
   const items = [
     { key: 'home', Icon: House },
@@ -23,7 +22,12 @@ export default function BottomNav({ active = 'home' }) {
               <Plus size={24} color={colors.onAccent} strokeWidth={2.5} />
             </Pressable>
           ) : (
-            <Pressable key={key} style={styles.item} hitSlop={6}>
+            <Pressable
+              key={key}
+              style={styles.item}
+              hitSlop={6}
+              onPress={key === 'profile' ? onProfilePress : undefined}
+            >
               <Icon size={22} color={active === key ? colors.pink : colors.textMuted} />
               {active === key && <View style={styles.dot} />}
             </Pressable>

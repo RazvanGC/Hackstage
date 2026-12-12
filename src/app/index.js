@@ -2,17 +2,23 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
+import { signOut } from 'firebase/auth';
 import PostCard from '../components/PostCard';
 import StageCard from '../components/StageCard';
 import BottomNav from '../components/BottomNav';
 import { FESTIVAL, POSTS, STAGES } from '../data/mock';
 import { colors, fonts, radius, space } from '../theme';
+import { auth } from '../lib/firebase';
 
 const GUTTER = 20;
 
 export default function Home() {
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState('all');
+
+  async function handleSignOut() {
+    await signOut(auth);
+  }
 
   const posts = useMemo(
     () => (filter === 'all' ? POSTS : POSTS.filter((p) => p.stageId === filter)),
@@ -112,7 +118,7 @@ export default function Home() {
         contentContainerStyle={{ paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + 120 }}
         showsVerticalScrollIndicator={false}
       />
-      <BottomNav active="home" />
+      <BottomNav active="home" onProfilePress={handleSignOut} />
     </View>
   );
 }
