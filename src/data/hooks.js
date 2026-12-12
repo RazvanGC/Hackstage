@@ -1,6 +1,7 @@
 // Data access for screens. Today these read mock data; the Supabase and ML
 // owners replace the bodies (same return shapes) and the screens keep working.
 import { useMemo } from 'react';
+import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
 import { timeAgo, usePreviews } from '../services/previews';
 import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
@@ -20,10 +21,16 @@ export const useFestivals = () => FESTIVALS;
 
 // Personal recommendations, joined with their venue.
 export function useRecommendations() {
-  return useMemo(
-    () => RECOMMENDATIONS.map((r) => ({ ...r, area: areaById(r.areaId) })).filter((r) => r.area),
-    []
-  );
+  const { stats } = useProfile();
+  const personal = new Map();
+  for (const pick of stats.picks) {
+    if (!personal.has(pick.areaId)) personal.set(pick.areaId, pick);
+  }
+  const ids = new Set([...personal.keys(), ...RECOMMENDATIONS.map(item => item.areaId)]);
+  return Array.from(ids, areaId => ({
+    ...RECOMMENDATIONS.find(item => item.areaId === areaId),
+    areaId, area:areaById(areaId), pick:personal.get(areaId)
+  })).filter(item => item.area);
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;

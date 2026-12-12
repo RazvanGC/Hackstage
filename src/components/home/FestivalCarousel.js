@@ -1,3 +1,4 @@
+import BookmarkButton from '../BookmarkButton';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { ArrowUpRight } from 'lucide-react-native';
@@ -11,7 +12,12 @@ import SectionHeader, { GUTTER } from './SectionHeader';
 export default function FestivalCarousel({ festivals }) {
   return (
     <View style={styles.wrap}>
-      <SectionHeader title="Festivaluri" action="Vezi tot" onAction={() => openNibiru(NIBIRU_URL)} style={styles.header} />
+      <SectionHeader
+        title="Festivaluri"
+        action="Vezi tot"
+        onAction={() => openNibiru(NIBIRU_URL)}
+        style={styles.header}
+      />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -20,25 +26,29 @@ export default function FestivalCarousel({ festivals }) {
         snapToInterval={CARD + space.md}
       >
         {festivals.map((f) => (
-          <Pressable
-            key={f.id}
-            onPress={() => openNibiru(f.url)}
-            style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
-            accessibilityLabel={`${f.name}, ${f.dates}, bilete pe Nibiru`}
-          >
-            <Image source={f.poster} style={styles.poster} contentFit="cover" transition={200} />
-            <View style={styles.body}>
-              <Text style={styles.name} numberOfLines={2}>
-                {f.name}
-              </Text>
-              <Text style={styles.dates}>{f.dates}</Text>
-              <View style={{ flex: 1 }} />
-              <View style={styles.cta}>
-                <Text style={styles.ctaText}>de la {f.from} RON</Text>
-                <ArrowUpRight size={15} color={colors.pink} strokeWidth={2.5} />
+          <View key={f.id}>
+            <Pressable
+              onPress={() => openNibiru(f.url)}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+              accessibilityLabel={`${f.name}, ${f.dates}, bilete pe Nibiru`}
+            >
+              <Image source={f.poster} style={styles.poster} contentFit="cover" transition={200} />
+              <View style={styles.body}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {f.name}
+                </Text>
+                <Text style={styles.dates}>{f.dates}</Text>
+                <View style={{ flex: 1 }} />
+                <View style={styles.cta}>
+                  <Text style={styles.ctaText}>de la {f.from} RON</Text>
+                  <ArrowUpRight size={15} color={colors.pink} strokeWidth={2.5} />
+                </View>
               </View>
+            </Pressable>
+            <View style={{ position: 'absolute', left: 8, top: 8 }}>
+              <BookmarkButton item={f} />
             </View>
-          </Pressable>
+          </View>
         ))}
       </ScrollView>
     </View>

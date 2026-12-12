@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Pencil } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useProfile } from '../../state/ProfileState';
+import { useEvents, useFestivals } from '../../data/hooks';
+import { openNibiru } from '../../lib/links';
+import BookmarkButton from '../../components/BookmarkButton';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Label, StageSummary, s } from '../../components/ProfileUI';
-import { FESTIVAL, areaById } from '../../data/mock';
-import { confirm, editions, initial, insights, past, toggle, upcoming } from '../../data/profile';
+import { FESTIVAL, areaById, EVENTS } from '../../data/mock';
+import { confirm, editions, genres, past, toggle } from '../../data/profile';
 import { colors as c, fonts } from '../../theme';
-
-const storagePrefix = 'nibiru.account.demo.v1';
-const genres = [...new Set([...upcoming, ...past].map((set) => set.genre))];
 
 function Choices({ options, values, change, label = (value) => value }) {
   return (
@@ -30,6 +33,8 @@ function Choices({ options, values, change, label = (value) => value }) {
 }
 
 function Editor({ mode, profile, save, cancel, busy }) {
+  const { active } = useProfile();
+  const available = active === 'demo' ? past : past.filter((set) => set.live);
   const [draft, setDraft] = useState(profile);
   const update = (field) => (value) => setDraft((current) => ({ ...current, [field]: value }));
   const intro = mode === 'intro';
@@ -58,17 +63,21 @@ function Editor({ mode, profile, save, cancel, busy }) {
       {(edit || intro) && (
         <>
           <Label style={s.heading}>Ce muzică asculți?</Label>
-          <Choices options={genres} values={draft.genres} change={update('genres')} />
+          <Choices
+            options={[...new Set([...genres, ...profile.genres])]}
+            values={draft.genres}
+            change={update('genres')}
+          />
         </>
       )}
       {edit && (
         <>
           <Label style={s.heading}>Artiști favoriți</Label>
           <Choices
-            options={upcoming.map((item) => item.id)}
+            options={EVENTS.map((item) => item.id)}
             values={draft.favorites}
             change={update('favorites')}
-            label={(id) => upcoming.find((item) => item.id === id).artist}
+            label={(id) => EVENTS.find((item) => item.id === id).artist}
           />
         </>
       )}
@@ -100,18 +109,22 @@ function Editor({ mode, profile, save, cancel, busy }) {
             Alege seturile văzute. Se confirmă și participarea la festival.
           </Label>
           <Choices
-            options={past.map((item) => item.id)}
+            options={available.map((item) => item.id)}
             values={draft.seen}
             change={update('seen')}
             label={(id) => {
-              const set = past.find((item) => item.id === id);
-              return set.artist + ' · ' + areaById(set.stageId).name;
+              const set = available.find((item) => item.id === id);
+              return set.artist + ' · ' + areaById(set.areaId).name;
             }}
           />
         </>
       )}
       <View style={s.row}>
-        <Button primary disabled={busy || !draft.name.trim()} onPress={() => save(confirm(draft))}>
+        <Button
+          primary
+          disabled={busy || !draft.name.trim()}
+          onPress={() => save(confirm({ ...draft, saved: profile.saved }))}
+        >
           Salvează
         </Button>
         <Button disabled={busy} onPress={intro ? () => save(confirm(profile)) : cancel}>
@@ -122,49 +135,113 @@ function Editor({ mode, profile, save, cancel, busy }) {
   );
 }
 
-function Program({ profile, picks, save, busy }) {
-  const [all, setAll] = useState(false);
+function Program() {
+  const events = useEvents();
+  const festivals = useFestivals();
+  const { profile, stats } = useProfile();
+  const [tab, setTab] = useState(
+    stats.picks.length ? 'Pentru tine' : profile.saved.length ? 'Salvate' : 'Program',
+  );
+  const catalog = [...events, ...festivals];
+  const saved = catalog.filter((item) => profile.saved.includes(item.id));
+  const picks = stats.picks.map((pick) => ({
+    ...events.find((item) => item.id === pick.id),
+    reason: pick.reason,
+  }));
+  const items = tab === 'Salvate' ? saved : tab === 'Program' ? catalog : picks;
   return (
     <View style={s.section}>
-      <Label style={s.heading}>{all ? 'Program demo · în seara asta' : 'Pentru tine'}</Label>
-      {!all && !picks.length && (
-        <Label style={s.muted}>Explorează programul și salvează ce vrei să vezi.</Label>
-      )}
-      {(all ? upcoming : picks).map((set) => {
-        const saved = profile.saved.includes(set.id);
-        return (
-          <View key={set.id} style={s.line}>
-            <Label style={{ color: c.blue }}>
-              {set.time} / {areaById(set.stageId).name} · {set.genre}
-            </Label>
-            <Label style={s.heading}>{set.artist}</Label>
-            {!!set.reason && <Label>{set.reason}</Label>}
-            <View style={s.row}>
-              <Button
-                selected={saved}
-                disabled={busy}
-                onPress={() => save({ ...profile, saved: toggle(profile.saved, set.id) }, false)}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: c.surfaceRaised,
+          borderRadius: 18,
+          padding: 4,
+        }}
+      >
+        {['Pentru tine', 'Program', 'Salvate'].map((label) => {
+          const selected = tab === label;
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => setTab(label)}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 15,
+                backgroundColor: selected ? c.blue : 'transparent',
+              }}
+            >
+              <Label
+                style={{
+                  fontSize: 13,
+                  fontFamily: fonts.extrabold,
+                  color: selected ? c.bg : c.text,
+                }}
               >
-                {saved ? 'Salvat · elimină' : 'Salvează setul'}
-              </Button>
-            </View>
-          </View>
-        );
-      })}
-      <View style={s.row}>
-        <Button onPress={() => setAll(!all)}>
-          {all ? 'Înapoi la sugestii' : 'Explorează programul'}
-        </Button>
+                {label}
+              </Label>
+            </Pressable>
+          );
+        })}
       </View>
-      {!!profile.saved.length && (
-        <Label style={{ color: c.blue }}>
-          De văzut · {FESTIVAL} ·{' '}
-          {upcoming
-            .filter((set) => profile.saved.includes(set.id))
-            .map((set) => set.artist)
-            .join(', ')}
+      {!items.length && (
+        <Label style={s.muted}>
+          {tab === 'Salvate'
+            ? 'Salvează concerte și festivaluri din Acasă sau din Program.'
+            : 'Explorează programul și salvează ce vrei să vezi.'}
         </Label>
       )}
+      {items.map((item) => (
+        <View
+          key={item.id}
+          style={{
+            padding: 12,
+            borderRadius: 20,
+            backgroundColor: c.surface,
+            borderWidth: 1,
+            borderColor: c.border,
+            gap: 12,
+          }}
+        >
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Image
+              source={item.poster}
+              contentFit="cover"
+              style={{ width: 84, height: 108, borderRadius: 12 }}
+            />
+            <View style={{ flex: 1, gap: 5, justifyContent: 'center' }}>
+              <Label style={{ color: item.live ? c.pink : c.blue, fontFamily: fonts.bold }}>
+                {item.live ? '● LIVE' : item.when || item.dates}
+              </Label>
+              <Label style={s.heading}>{item.artist || item.name}</Label>
+              <Label style={s.muted}>{item.area?.name || areaById('arena').name}</Label>
+              {!!item.reason && <Label style={{color:c.blue,fontSize:14}}>{item.reason}</Label>}
+            </View>
+          </View>
+          <View style={[s.row, { justifyContent: 'space-between' }]}>
+            <Button
+              primary
+              onPress={() =>
+                item.live
+                  ? router.push({ pathname: '/stage/[id]', params: { id: item.areaId } })
+                  : openNibiru(item.url)
+              }
+            >
+              {item.live
+                ? 'Vezi live'
+                : item.price
+                  ? 'Bilete · ' + item.price + ' RON ↗'
+                  : 'Vezi festivalul ↗'}
+            </Button>
+            <BookmarkButton item={item} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -176,83 +253,50 @@ export default function AccountScreen() {
 }
 
 function Account({ user }) {
-  const storageKey = storagePrefix + ':' + user.uid;
   const insets = useSafeAreaInsets();
   const scroll = useRef(null);
-  const [data, setData] = useState(null);
+  const {
+    active: id,
+    profile,
+    stats,
+    busy,
+    failed,
+    retry,
+    save: commit,
+    switchProfile,
+  } = useProfile();
   const [mode, setMode] = useState('');
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let live = true;
-    AsyncStorage.getItem(storageKey)
-      .then((raw) => {
-        if (live) setData(raw ? JSON.parse(raw) : initial);
-      })
-      .catch(() => {
-        if (live) setMessage('Nu am putut încărca profilul.');
-      });
-    return () => {
-      live = false;
-    };
-  }, [retry, storageKey]);
-
-  useEffect(() => {
-    if (message !== 'Salvat pe acest dispozitiv') return;
+    if (!message) return;
     const timeout = setTimeout(() => setMessage(''), 1800);
     return () => clearTimeout(timeout);
   }, [message]);
 
-  if (!data)
+  if (!id)
     return (
       <View style={{ padding: 32, marginTop: insets.top }}>
-        <Label>{message || 'Se încarcă profilul…'}</Label>
-        {!!message && (
-          <Button
-            onPress={() => {
-              setMessage('');
-              setRetry(retry + 1);
-            }}
-          >
-            Reîncearcă
-          </Button>
-        )}
+        <Label>{failed ? 'Nu am putut încărca profilul.' : 'Se încarcă profilul…'}</Label>
+        {failed && <Button onPress={retry}>Reîncearcă</Button>}
       </View>
     );
-
-  const id = data.active;
-  const profile = data[id];
-  const stats = insights(profile);
   const editor = profile.ready ? mode : 'intro';
-  const other = id === 'demo' ? 'newcomer' : 'demo';
+
   function open(next) {
     setMode(next);
     setMessage('');
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
-  async function persist(next, top = true) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await AsyncStorage.setItem(storageKey, JSON.stringify(next));
-      setData(next);
-      if (top) open('');
-      if (next.active !== id) setExpanded(false);
-      else setMessage('Salvat pe acest dispozitiv');
-    } catch {
-      setMessage('Salvarea a eșuat. Încearcă din nou.');
-    } finally {
-      setBusy(false);
+  async function save(next) {
+    if (await commit(next)) {
+      open('');
+      setMessage('Salvat pe acest dispozitiv');
     }
   }
-  const save = (next, top) => persist({ ...data, [id]: next }, top);
-  const names = upcoming
-    .filter((set) => profile.favorites.includes(set.id))
-    .map((set) => set.artist);
+  const names = EVENTS.filter((set) => profile.favorites.includes(set.id)).map((set) => set.artist);
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps="handled"
@@ -264,14 +308,24 @@ function Account({ user }) {
           width: '100%',
           maxWidth: 680,
           alignSelf: 'center',
-          gap: 22,
+          gap: 16,
         }}
       >
         <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Label style={{ color: c.pink, fontFamily: fonts.extrabold }}>NIBIRU / PROFIL</Label>
+          <Label style={{ color: c.pink, fontFamily: fonts.extrabold }}>
+            {id === 'demo' ? 'NIBIRU / DEMO' : 'NIBIRU / CONT'}
+          </Label>
           {!mode && (
-            <Button disabled={busy} onPress={() => persist({ ...data, active: other })}>
-              {id === 'demo' ? 'Profil nou' : 'Profil demo'}
+            <Button
+              disabled={busy}
+              onPress={async () => {
+                if (await switchProfile()) {
+                  setExpanded(false);
+                  open('');
+                }
+              }}
+            >
+              {id === 'demo' ? 'Contul meu' : 'Profil demo'}
             </Button>
           )}
         </View>
@@ -295,9 +349,29 @@ function Account({ user }) {
                 .toUpperCase()}
             </Label>
           </View>
-          <Label style={[s.title, { flex: 1 }]}>{profile.name}</Label>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Label style={s.title}>{profile.name}</Label>
+            <Label style={s.muted}>{id === 'demo' ? 'Istoric demonstrativ' : user.email}</Label>
+          </View>
+          {!editor && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Editează profilul"
+              onPress={() => open('edit')}
+              style={({ pressed }) => ({
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? c.blue : c.pink,
+              })}
+            >
+              <Pencil size={19} color={c.onAccent} />
+            </Pressable>
+          )}
         </View>
-        {!stats.total && !mode && (
+        {!stats.total && !mode && !stats.picks.length && (
           <Label>
             {profile.genres.length
               ? 'Ai ales ' + profile.genres.join(', ') + '.'
@@ -316,12 +390,7 @@ function Account({ user }) {
         ) : (
           <>
             {!!stats.total && <StageSummary stats={stats} edit={() => open('seen')} />}
-            <View style={s.row}>
-              <Button primary onPress={() => open('edit')}>
-                Editează profilul
-              </Button>
-            </View>
-            <Program key={id} profile={profile} picks={stats.picks} save={save} busy={busy} />
+            <Program key={id} />
             {!stats.total && <StageSummary stats={stats} edit={() => open('seen')} />}
             <View style={s.section}>
               <Label style={s.heading}>Gusturile mele</Label>
@@ -367,11 +436,19 @@ function Account({ user }) {
             </View>
           </>
         )}
-        <Label style={s.muted}>Demo local · Scenele, artiștii și programul sunt ilustrative.</Label>
+        <Label style={s.muted}>
+          Programul din Acasă · simulare 1 iulie 2027. Preferințele se păstrează pe acest
+          dispozitiv.
+        </Label>
         <View style={s.line}>
-          <Label style={s.muted}>Cont Firebase · {user.email}</Label>
+          <Label style={s.muted}>Cont conectat · {user.email}</Label>
           <View style={s.row}>
-            <Button disabled={busy} onPress={() => signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))}>
+            <Button
+              disabled={busy}
+              onPress={() =>
+                signOut(auth).catch(() => setMessage('Deconectarea a eșuat. Încearcă din nou.'))
+              }
+            >
               Deconectează-te
             </Button>
           </View>

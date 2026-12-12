@@ -7,6 +7,7 @@
 // Images in assets/nibiru are cropped from app screenshots — swap in originals.
 // Made up: people, posts, comments, crowd numbers, queue times, map x/y.
 // The draft pretends it's 1 iulie 2027, ~22:15.
+import { CONCERTS, NIBIRU_URL } from './concerts';
 import { FESTIVAL, venueName } from './venues';
 
 export { FESTIVAL };
@@ -14,7 +15,7 @@ export { FESTIVAL };
 const img = (id) => `https://images.unsplash.com/photo-${id}?w=900&q=75&auto=format&fit=crop`;
 const avatar = (n) => `https://i.pravatar.cc/150?img=${n}`;
 
-export const NIBIRU_URL = 'https://nibiru.net';
+export { NIBIRU_URL };
 
 export const ME = {
   id: 'me',
@@ -172,44 +173,13 @@ export const RECOMMENDATIONS = [
 
 // Concerts, from Nibiru's events page. `live` = on stage right now.
 // Tickets are sold by Nibiru: we only link out.
-export const EVENTS = [
-  {
-    id: 'irina-rimes',
-    artist: 'Irina Rimes',
-    areaId: 'promenada',
-    when: 'Acum',
-    live: true,
-    poster: require('../../assets/nibiru/irina-rimes.jpg'),
-    url: NIBIRU_URL,
-  },
-  {
-    id: 'luis-gabriel',
-    artist: 'Luis Gabriel',
-    areaId: 'beraria',
-    when: 'Azi · 23:30',
-    price: 79,
-    poster: require('../../assets/nibiru/luis-gabriel.jpg'),
-    url: `${NIBIRU_URL}/berarie`,
-  },
-  {
-    id: 'iuly-neamtu',
-    artist: 'Iuly Neamțu',
-    areaId: 'beraria',
-    when: '4 iulie',
-    price: 79,
-    poster: require('../../assets/nibiru/iuly-neamtu.jpg'),
-    url: `${NIBIRU_URL}/berarie`,
-  },
-  {
-    id: 'leo-balkan-fire',
-    artist: 'Leo de la Roșiori',
-    areaId: 'arena',
-    when: '19 august',
-    price: 99,
-    poster: require('../../assets/nibiru/leo-de-la-rosiori.jpg'),
-    url: NIBIRU_URL,
-  },
-];
+const posters = {
+  'irina-rimes': require('../../assets/nibiru/irina-rimes.jpg'),
+  'luis-gabriel': require('../../assets/nibiru/luis-gabriel.jpg'),
+  'iuly-neamtu': require('../../assets/nibiru/iuly-neamtu.jpg'),
+  'leo-balkan-fire': require('../../assets/nibiru/leo-de-la-rosiori.jpg'),
+};
+export const EVENTS = CONCERTS.map(event => ({ ...event, poster: posters[event.id] }));
 
 // All at Nibiru Arena (nibiru.net). Only the ones we have posters for.
 export const FESTIVALS = [
