@@ -3,7 +3,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, House, Map, Plus, User } from 'lucide-react-native';
 import { colors, radius } from '../theme';
 
-// Visual-only for this draft; tabs get wired to routes later.
+import { router } from 'expo-router';
+
+const destinations = { home: '/', profile: '/account' };
 export default function BottomNav({ active = 'home' }) {
   const insets = useSafeAreaInsets();
   const items = [
@@ -19,15 +21,25 @@ export default function BottomNav({ active = 'home' }) {
       <View style={styles.bar}>
         {items.map(({ key, Icon, primary }) =>
           primary ? (
-            <Pressable key={key} style={styles.primary}>
+            <View key={key} style={styles.primary}>
               <Plus size={24} color={colors.onAccent} strokeWidth={2.5} />
-            </Pressable>
+            </View>
           ) : (
-            <Pressable key={key} style={styles.item} hitSlop={6}>
+            <Pressable
+              key={key}
+              accessibilityLabel={
+                key === 'home' ? 'Acasă' : key === 'profile' ? 'Profilul meu' : key
+              }
+              accessibilityRole="button"
+              disabled={!destinations[key] || active === key}
+              onPress={() => router.navigate(destinations[key])}
+              style={styles.item}
+              hitSlop={6}
+            >
               <Icon size={22} color={active === key ? colors.pink : colors.textMuted} />
               {active === key && <View style={styles.dot} />}
             </Pressable>
-          )
+          ),
         )}
       </View>
     </View>
@@ -47,7 +59,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 8,
   },
-  item: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  item: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dot: {
     position: 'absolute',
     bottom: 4,
