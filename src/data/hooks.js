@@ -13,6 +13,9 @@ import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from './schedule';
 import { makeCrowdAt, makeWaitAt, makeWalkMin } from './timing';
 import { modelLocations } from '../ml/localData';
 import { recommend } from '../ml/recommendations';
+import { buildIndex, search } from '../lib/search';
+import { useBirthYear } from '../journey/useBirthYear';
+import { ageOf } from '../journey/score';
 
 // { id, name, firstName, handle, avatar, tastes } (+ followers / following from Supabase).
 // Supabase profile first; until it loads, built from the signed-in account; else the demo ME.
@@ -125,6 +128,24 @@ export function useTiming() {
     const crowdAt = makeCrowdAt(places, DEMO.now);
     return { now: DEMO.now, year: DEMO.year, minuteNow, walkMin, crowdAt, waitAt: makeWaitAt(places, crowdAt, DEMO.now) };
   }, [areas, food]);
+}
+
+// Search on Home: artists, venues, tonight's events and festivals, food.
+// [{ type: 'artist' | 'venue' | 'event' | 'food', items: [{ key, id, title, ref }] }]
+// Age limits as in the planner: alcohol only from 18, unknown age sees only
+// what has no limit.
+export function useSearch(query) {
+  const events = useEvents();
+  const areas = useAreas();
+  const food = useFood();
+  const me = useMe();
+  const { birthYear } = useBirthYear(me.birthYear);
+  const index = useMemo(
+    () => buildIndex({ events, areas, food, schedule: SCHEDULE, festivals: FESTIVALS, places: PLACES, ageRules: AGE_RULES }),
+    [events, areas, food]
+  );
+  const age = ageOf({ birthYear }, DEMO.year);
+  return useMemo(() => search(index, query, { age }), [index, query, age]);
 }
 
 export function useLives() {

@@ -43,7 +43,7 @@ export default function Home() {
           <Text style={styles.logoTag}>Heatmap</Text>
         </View>
         <View style={styles.topActions}>
-          <Pressable style={styles.iconBtn} accessibilityLabel="Caută">
+          <Pressable style={styles.iconBtn} accessibilityLabel="Caută" onPress={() => router.push('/search')}>
             <Search size={20} color={colors.text} />
           </Pressable>
           <Pressable style={styles.iconBtn} accessibilityLabel="Notificări" onPress={() => router.push('/notifications')}>

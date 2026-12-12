@@ -96,6 +96,7 @@ export default function RootLayout() {
                 <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
                 <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
                 <Stack.Screen name="journey" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="search" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
                 <Stack.Screen name="stage/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
                 <Stack.Screen
                   name="comments/[id]"

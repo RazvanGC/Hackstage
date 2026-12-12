@@ -136,7 +136,7 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
 
 ## Ce e de făcut, în ordine (Alexis)
 
-**Stare la 13.12:** pașii 1–6 sunt făcuți.
+**Stare la 13.12:** pașii 1–7 sunt făcuți.
 - Date: `src/data/schedule.js` (`SCHEDULE`, `PLACE_INFO` cu `hours`/`minAge`, `AGE_RULES`, `DEMO`), `src/data/timing.js` (`walkMin`, `crowdAt`, `waitAt`), `src/lib/clock.js` (ore ca minute; după miezul nopții continuă: 01:30 = 1530), `birthYear` în `ME`, `NIBIRU_URL` mutat în `venues.js`. Hook-uri noi: `useSchedule`, `usePlaces`, `useAgeRules`, `useTiming`.
 - Planificator: `src/journey/score.js`, `src/journey/planner.js` (`planEvening`, `replan`, `alternatives`), 19 teste în `tests/journey.test.mjs`.
 - Decizii: un concert salvat rămâne în plan chiar dacă e sold out (poate omul are bilet): pasul are motivul „Ai bilet? Mergi acolo” și `ticket.status: 'soldout'`, iar cardul arată „Sold out” în loc de butonul spre nibiru.net; concertele nesalvate durează cel mult 90 min în plan; bonusul de masă crește cât omul n-a mâncat; vârsta necunoscută primește doar activitățile fără limită; pașii săriți rămân în listă cu `status: 'skipped'`.
@@ -198,7 +198,17 @@ score = potrivire(me, activitate) × (1 − penalizareAglomerație(crowdAt la or
   - Și utilizatorul demo e întrebat. Pentru a vedea iar întrebarea: șterge datele aplicației (sau cheia din AsyncStorage).
   - Schimbat în codul lui Marius/Kaan, cu acord: o linie în `useMe()` (`birthYear: null` pentru conturile reale).
   - Lipsește: schimbarea anului din Cont (ecranul Alexiei).
-- Următorul: pasul 7 (căutarea pe Home).
+- Pasul 7 făcut (13.12):
+  - Butonul de căutare din header-ul Home deschide `src/app/search.js` (`fullScreenModal`, fade): câmp cu focus imediat, „Anulează”, rezultate pe secțiuni: Artiști, Locații, Evenimente, Mâncare și băuturi.
+  - `src/lib/search.js` (pur, testat în `tests/search.test.mjs`): `buildIndex(...)` și `search(index, query, { age })`.
+    - Fără diacritice și fără majuscule („neamtu” găsește „Iuly Neamțu”); fiecare cuvânt din căutare trebuie să se potrivească.
+    - Ordinea: titlul începe cu textul, apoi un cuvânt din titlu, apoi în titlu, apoi în cuvinte-cheie (gen, locație, tip de mâncare).
+    - Concertele cu artist apar o singură dată (la Artiști); concertele terminate și pașii de mâncare din program nu apar.
+    - Vârsta ca în planificator: alcoolul (URSUS) doar de la 18 ani; vârsta necunoscută vede doar ce n-are limită.
+  - Hook-ul `useSearch(query)` în `hooks.js`, din `useEvents`, `useAreas`, `useFood`, `SCHEDULE`, `FESTIVALS` și vârsta din `useBirthYear`.
+  - Unde duce un rezultat (`open` în `search.js`): artist live → story-ul locației, altfel nibiru.net; locație și mâncare → Harta (`router.dismissTo`, ca în story); eveniment cu bilet separat sau festival → nibiru.net; restul → Harta.
+  - Fără căutare goală cu sugestii sau istoric (text minim); se poate adăuga mai târziu.
+- Următorul: pasul 8 (depinde de piesele colegilor).
 
 1. **Date pentru planificator.**
    - `src/data/schedule.js`: programul serii demo, `hours`, `minAge`, `ticket`.
