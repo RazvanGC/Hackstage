@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { INITIAL_COMMENTS, INITIAL_POSTS, ME } from '../data/mock';
+import { initialJourney } from '../journey/journey';
 
 // In-memory app state for the draft (resets on reload). Replaced by Supabase later:
 // every setter below maps to one insert/delete (likes, saves, comments tables).
@@ -15,6 +16,8 @@ export function AppStateProvider({ children }) {
   const [saved, setSaved] = useState({}); // postId → bool
   const [likedComments, setLikedComments] = useState({}); // commentId → bool
   const [seen, setSeen] = useState({}); // story id → last post id seen
+  // „Seara ta”: changed only through src/journey/useJourney.js (journeys tables later).
+  const [journey, setJourney] = useState(() => initialJourney({ birthYear: ME.birthYear }));
 
   const addPost = useCallback(({ media, type, duration, areaId, caption }) => {
     setPosts((prev) => [
@@ -53,8 +56,10 @@ export function AppStateProvider({ children }) {
       toggleCommentLike,
       seen,
       markStageSeen,
+      journey,
+      setJourney,
     }),
-    [posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments, toggleCommentLike, seen, markStageSeen]
+    [posts, addPost, comments, addComment, liked, like, toggleLike, saved, toggleSave, likedComments, toggleCommentLike, seen, markStageSeen, journey]
   );
   return <AppState.Provider value={value}>{children}</AppState.Provider>;
 }

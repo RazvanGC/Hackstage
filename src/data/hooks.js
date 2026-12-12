@@ -4,7 +4,9 @@ import { useMemo } from 'react';
 import { useProfile } from '../state/ProfileState';
 import { useAppState } from '../state/AppState';
 import { timeAgo, usePreviews } from '../services/previews';
-import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, areaById } from './mock';
+import { AREAS, EVENTS, FESTIVALS, FOOD, ME, NIBIRU, RECOMMENDATIONS, ZONES, areaById } from './mock';
+import { AGE_RULES, DEMO, PLACE_INFO, SCHEDULE } from './schedule';
+import { makeTiming } from './timing';
 
 export const useMe = () => ME;
 
@@ -18,6 +20,38 @@ export const useFood = () => useMemo(() => [...FOOD].sort((a, b) => a.wait - b.w
 export const useEvents = () => useMemo(() => EVENTS.map((e) => ({ ...e, area: areaById(e.areaId) })), []);
 
 export const useFestivals = () => FESTIVALS;
+
+// ---- Journey („Seara ta”) ----------------------------------------------------
+// Static for the demo, so built once. Supabase / ML replace these with the
+// same shapes (see src/data/schedule.js and src/data/timing.js).
+
+// Every place the planner can send you: venues + food spots, with hours and
+// minAge. type: 'venue' | 'food' (FOOD already uses `kind` for the cuisine).
+const PLACES = [
+  ...AREAS.map((a) => ({ ...a, type: 'venue' })),
+  ...FOOD.map((f) => ({ ...f, type: 'food' })),
+].map((p) => ({ ...p, ...PLACE_INFO[p.id] }));
+
+// Demo clock: starts at 22:15 when the app opens and runs in real time.
+// TODO: the real clock (minutes from midnight of the festival day) in production.
+const APP_START = Date.now();
+const minuteNow = () => DEMO.now + Math.floor((Date.now() - APP_START) / 60000);
+
+// The gate is a place too: the evening starts there.
+const TIMING = { ...makeTiming([...PLACES, ...ZONES], DEMO.now), year: DEMO.year, minuteNow };
+
+// Tonight's activities: concerts, shows, rides, museum, food.
+export const useSchedule = () => SCHEDULE;
+
+export const usePlaces = () => PLACES;
+
+// Age groups, alcohol age, per-group end of evening and preference weights.
+export const useAgeRules = () => AGE_RULES;
+
+// { now, year, minuteNow(), walkMin(a, b), crowdAt(placeId, minute), waitAt(placeId, minute) }
+// `now` is when the forecasts were made (22:15), in minutes from midnight.
+// minuteNow() is the clock: call it in event handlers, not while rendering.
+export const useTiming = () => TIMING;
 
 // Personal recommendations, joined with their venue.
 export function useRecommendations() {
