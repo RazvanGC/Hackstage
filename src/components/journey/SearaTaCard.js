@@ -110,7 +110,7 @@ export default function SearaTaCard() {
     <View>
       <SectionHeader
         title="Seara ta"
-        action={journey.checkedIn ? 'Traseul' : undefined}
+        action={journey.checkedIn ? 'Traseul' : 'Idei de traseu'}
         onAction={openRoute}
         onTitleLongPress={journey.checkedIn ? moveClock : undefined}
       />
