@@ -264,7 +264,7 @@ const CURATED = [
     details: { description: 'Parcarea principală, la nord-vest, dincolo de calea ferată (intrarea dinspre complex).' } },
   { id: 'bus', official: 'nib-401', x: -150, y: -120, name: 'Stație autobuz NIBIRU', category: 'transport', lod: 1, transport: 'bus',
     details: { description: 'Autobuze NIBIRU spre Tuzla – Constanța și shuttle-ul de la parcare.' } },
-  { id: 'train', name: 'Spre Gara Costinești', category: 'transport', x: -70, y: 1080, lod: 1, transport: 'train', confirmed: false,
+  { id: 'train', name: 'Spre Gara Costinești', category: 'transport', x: -47, y: 700, lod: 1, transport: 'train', confirmed: false,
     details: { description: 'Gara Costinești (linia Constanța – Mangalia) e la ~1 km sud de complex, de-a lungul căii ferate. Programul real se confirmă cu operatorul.' } },
   { id: 'bus-se', name: 'Stație NIBIRU Sud-Est', category: 'transport', x: 985, y: 815, lod: 1, transport: 'bus', confirmed: false,
     details: { description: 'Autobuze NIBIRU spre Costinești Centru, la ieșirea din Poarta Acces 2.' } },

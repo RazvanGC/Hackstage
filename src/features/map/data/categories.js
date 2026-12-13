@@ -37,6 +37,7 @@ export const FILTERS = [
   { id: 'all', label: 'Toate' },
   { id: 'music', label: 'Muzică' },
   { id: 'food', label: 'Mâncare' },
+  { id: 'transport', label: 'Transport' }, // gara și stațiile de autobuz: doar ele, încadrate pe ecran
   { id: 'bars', label: 'Baruri' },
   { id: 'coffee', label: 'Cafea' },
   { id: 'toilets', label: 'Toalete' },

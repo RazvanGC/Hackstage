@@ -224,7 +224,8 @@ aceeași formă (vezi mai jos). UI-ul și harta nu trebuie modificate.
 ## Limitări cunoscute
 
 - Geometria vine din harta oficială (GPS); țărmul, plaja și calea ferată din OpenStreetMap. Gara reală e la ~1 km
-  sud, în afara hărții (nodul `stationN` e punctul de plecare spre ea).
+  sud, în afara hărții: pinul „Spre Gara Costinești” stă pe nodul `stationS`, lângă calea ferată, la marginea
+  complexului (ca să se vadă în vederea implicită), iar `stationN` e capătul aleii spre gară.
 - Cozile, aglomerația, prietenii, review-urile sunt simulate determinist; nu există backend.
 - Accesibilitatea aleilor (`sand`) și punctele de întâlnire sunt propuneri, nu informații confirmate.
 - Rating-urile și line-up-urile sunt fictive; prezența operatorilor trebuie validată pe sezon.

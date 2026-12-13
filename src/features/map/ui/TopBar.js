@@ -1,4 +1,4 @@
-// Bara de sus, compactă (2 rânduri): căutare (cu evenimentul activ ca etichetă în câmp),
+// Bara de sus, compactă (2 rânduri): căutare (cu evenimentul activ ca buton în câmp),
 // asistent, straturi și filtrele rapide. 3D/2D stă în coloana de controale din dreapta.
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Layers, Search, Sparkles } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { Chip, glass, RoundButton } from './kit';
 
 export const TOP_BAR_HEIGHT = 104; // fără safe area: căutare 46 + spațiu + filtre 36 + margini
 
-export default function TopBar({ top, filter, onFilter, onSearch, onLayers, onRecommend, badge }) {
+export default function TopBar({ top, filter, onFilter, onSearch, onLayers, onRecommend, badge, onBadge }) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingTop: top + 6 }]}>
       <View style={styles.row}>
@@ -18,12 +18,18 @@ export default function TopBar({ top, filter, onFilter, onSearch, onLayers, onRe
             Caută pe hartă
           </Text>
           {badge ? (
-            <View style={styles.badge}>
+            <Pressable
+              onPress={onBadge}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Eveniment: ${badge}`}
+              style={({ pressed }) => [styles.badge, pressed && { opacity: 0.7 }]}
+            >
               <View style={styles.liveDot} />
               <Text style={styles.badgeText} numberOfLines={1}>
                 {badge}
               </Text>
-            </View>
+            </Pressable>
           ) : null}
         </Pressable>
         <RoundButton onPress={onRecommend} label="Întreabă harta">

@@ -30,8 +30,10 @@ export const SESSION_COLORS = { me: '#2F8CFF', friend: '#FF5FB4' };
 
 function poiPassesFilter(poi, filter, layers) {
   const cat = CATEGORIES[poi.category];
+  // filtrul „Transport” arată gara și stațiile indiferent de strat; altfel le decide stratul
+  if (filter === 'transport') return poi.category === 'transport';
   if (poi.category === 'wc' && !layers.toilets) return false;
-  if (poi.category === 'transport' && layers.transport) return filter === 'all' || filter === 'services';
+  if (poi.category === 'transport') return layers.transport && (filter === 'all' || filter === 'services');
   if (poi.category !== 'wc' && !layers.pois) return false;
   if (filter === 'all') return true;
   if (filter === 'friends') return false;
@@ -100,7 +102,9 @@ export function buildScene({ snapshot, filter, layers, selection, route, lodTier
     const selected = p.id === selectedPoiId || p.id === destinationId;
     // alternative evidențiate: celelalte toalete când una e selectată
     const alternative = selectedPoi?.category === 'wc' && p.category === 'wc' && !selected;
-    const prioritized = selected || alternative || categoryFocus;
+    // gara și stațiile sunt puține și în afara complexului: se văd (cu nume) la orice zoom
+    const transit = p.category === 'transport';
+    const prioritized = selected || alternative || categoryFocus || transit;
     const hasQueue = layers.queue && s.queue && s.status === 'open';
     const wait =
       hasQueue && (alternative || selected || lodTier >= 2 || longQueues.has(p.id)) ? s.queue.wait : null;
@@ -123,7 +127,7 @@ export function buildScene({ snapshot, filter, layers, selection, route, lodTier
       kind,
       dimmed: (!!route || focusMeet) && !selected,
       showLabel:
-        selected || (p.category === 'stage' && lodTier <= 1) || (prioritized && lodTier >= 1) || lodTier >= 3,
+        selected || transit || (p.category === 'stage' && lodTier <= 1) || (prioritized && lodTier >= 1) || lodTier >= 3,
       // potrivirile filtrului activ câștigă în fața etichetelor de zonă și a prietenilor la declutter
       priority: selected ? 1000 : p.category === 'stage' ? 800 : prioritized ? 700 + (wait || 0) : 300 + (wait || 0),
       // marker vizibil și "atingibil" la nivelul curent de zoom
@@ -222,7 +226,7 @@ export function buildScene({ snapshot, filter, layers, selection, route, lodTier
     friends,
     pulses,
     queueHalos,
-    buses: layers.transport ? snapshot.buses || [] : [],
+    buses: layers.transport || filter === 'transport' ? snapshot.buses || [] : [],
     me: session ? null : snapshot.me,
     participants: session ? session.participants.filter((p) => p.active) : [],
     meetPoint: session?.dest ? { ...session.dest, kind: session.kind } : null,

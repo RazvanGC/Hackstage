@@ -83,6 +83,9 @@ export const NODES = {
   busW: [-150, -120],
   railW: [-15, 150],
   stationN: [-70, 1080],
+  // pe aleea de lângă calea ferată, la marginea complexului: aici stă pinul „Spre Gara Costinești”,
+  // ca să se vadă în vederea implicită (gara reală e la ~1 km sud, în afara hărții)
+  stationS: [-47, 700],
   'arenaC-south1-1': [765, 690],
   // Puncte intermediare pe alei: muchiile vechi care treceau prin clădiri sunt
   // ocolite pe suprafețele oficiale (alee/piațetă/terasă), id = <a>-<b>-<k>.
@@ -190,5 +193,5 @@ export const EDGES = [
   ['arenaRight-arenaVip-1', 'arenaVip', { restricted: 'VIP' }], ['bFront', 'cFront'], ['bFront', 'cBack'],
   ['bFront', 'cSide'], ['cBack', 'arcN'], ['cSide', 'cSide-east1-1'], ['cSide-east1-1', 'east1'],
   ['gateSE', 'busSE'], ['gateNW', 'exitW'], ['exitW', 'exitW-busW-1'], ['exitW-busW-1', 'exitW-busW-2'],
-  ['exitW-busW-2', 'busW'], ['exitW', 'railW'], ['railW', 'stationN'],
+  ['exitW-busW-2', 'busW'], ['exitW', 'railW'], ['railW', 'stationS'], ['stationS', 'stationN'],
 ];

@@ -72,9 +72,12 @@ const DEFAULT_LAYERS = {
   toilets: true,
   live: true,
   pois: true,
-  transport: false, // stațiile și autobuzele: la cerere (Straturi) sau la filtrul Servicii
+  transport: true, // gara, stațiile și autobuzele (cu orele de plecare în fișa fiecăreia)
   history: false,
 };
+
+// Gara și stațiile de autobuz (în afara complexului): le încadrăm la filtrul sau la stratul „Transport”.
+const TRANSIT = POIS.filter((p) => p.category === 'transport');
 
 // Din deep link-ul unei notificări → selecția de pe hartă (activitate, POI, prieten, zonă).
 function linkTarget(payload = {}, deepLink = '') {
@@ -356,8 +359,11 @@ export default function MapScreen() {
       const hits =
         f === 'friends'
           ? [s.me, ...s.friends.filter((fr) => fr.sharing && fr.x != null)]
-          : POIS.filter((p) => !p.virtual && CATEGORIES[p.category].filter === f && s.pois[p.id]?.visible);
-      if (hits.length > 1) requestAnimationFrame(() => camera.actions.fitBounds(boundsOf(hits), 90, 1.15));
+          : f === 'transport'
+            ? TRANSIT
+            : POIS.filter((p) => !p.virtual && CATEGORIES[p.category].filter === f && s.pois[p.id]?.visible);
+      // gara și stațiile sunt în afara complexului: pentru ele camera are voie să se îndepărteze de tot
+      if (hits.length > 1) requestAnimationFrame(() => camera.actions.fitBounds(boundsOf(hits), 90, f === 'transport' ? 0 : 1.15));
       else if (hits.length === 1) camera.actions.flyTo(hits[0].x, hits[0].y, 2.4);
     },
     [camera.actions]
@@ -573,6 +579,13 @@ export default function MapScreen() {
         onRecommend={() => setPanel('search')}
         onLayers={() => setPanel('layers')}
         badge={appMode === 'festival' ? event?.name : 'Resort'}
+        onBadge={() => {
+          // evenimentul activ: planul spre următorul artist favorit; fără plan, alegerea evenimentului (Straturi)
+          if (appMode === 'festival' && plan?.slot) {
+            setPanel('festival');
+            frame(plan.options.flatMap((o) => o.zone.poly.map(([x, y]) => ({ x, y }))), 30);
+          } else setPanel('layers');
+        }}
       />
 
       <MapControls
@@ -741,7 +754,11 @@ export default function MapScreen() {
         open={panel === 'layers'}
         onClose={() => setPanel(null)}
         layers={layers}
-        onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id] }))}
+        onToggle={(id) => {
+          // la pornirea stratului „Transport” arătăm unde sunt gara și stațiile (altfel rămân în afara ecranului)
+          if (id === 'transport' && !layers.transport) frame(TRANSIT, 90);
+          setLayers((l) => ({ ...l, [id]: !l[id] }));
+        }}
         mode={appMode}
         onMode={setAppMode}
         eventId={eventId}

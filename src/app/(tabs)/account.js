@@ -4,11 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Bookmark,
   CalendarDays,
+  Camera,
   ChevronRight,
   Compass,
+  Images,
   Music2,
   Pencil,
   Settings,
+  Sparkles,
   Ticket,
   X,
 } from 'lucide-react-native';
@@ -17,6 +20,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { VisitAdvice } from '../../components/VisitAdvice';
 import { useProfile } from '../../state/ProfileState';
+import { useUploads } from '../../state/moments';
 import { useEvents, useFestivals } from '../../data/hooks';
 import { openNibiru } from '../../lib/links';
 import { ActivityList } from '../../components/Activities';
@@ -266,6 +270,9 @@ export default function AccountScreen() {
 
 function Account({ user, guest, exitGuest }) {
   const insets = useSafeAreaInsets();
+  const uploads = useUploads();
+  // Albumele publicului sunt ale organizatorilor; în demo rămân vizibile, ca să poată fi arătate.
+  const organizer = user.role === 'organizer' || !!user.demo || !!guest || __DEV__;
   const events = useEvents();
   const festivals = useFestivals();
   const {
@@ -421,6 +428,25 @@ function Account({ user, guest, exitGuest }) {
             detail={planned.length ? planned.length + ' în plan' : ''}
             onPress={() => open('activities')}
           />
+        </View>
+        <View style={styles.group}>
+          <Row
+            icon={Camera}
+            title="Momentele tale"
+            detail={uploads.length ? uploads.length + (uploads.length === 1 ? ' poză' : ' poze') : 'Încarcă poze'}
+            onPress={() => router.push('/moments')}
+          />
+          {!!uploads.length && (
+            <Row icon={Sparkles} title="Seara ta, Wrapped" detail="Nou" onPress={() => router.push('/moments')} />
+          )}
+          {organizer && (
+            <Row
+              icon={Images}
+              title="Poze de la public"
+              detail="Organizatori"
+              onPress={() => router.push('/moments?view=organizer')}
+            />
+          )}
         </View>
         {!!picks.length && (
           <View>

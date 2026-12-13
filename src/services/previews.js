@@ -136,8 +136,8 @@ const uploadFile = (path, uri, mimeType, _session, onProgress) =>
 export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, areaSource, caption, coords, onProgress, localOnly = false }) {
   const text = (caption ?? '').trim().slice(0, MAX_CAPTION);
 
-  if (!supabase || localOnly) {
-    // Demo mode: keep it local so the flow can be shown without a backend.
+  // Keeps the preview on this phone only, so the flow still works without a backend.
+  const keepLocal = () => {
     const p = {
       id: `local-${Date.now()}`,
       areaId,
@@ -152,8 +152,20 @@ export async function uploadPreview({ videoUri, thumbUri, durationS, areaId, are
     upsert(p);
     onProgress?.(1);
     return p;
-  }
+  };
+  if (!supabase || localOnly) return keepLocal();
 
+  try {
+    return await uploadRemote({ videoUri, thumbUri, durationS, areaId, areaSource, coords, onProgress, text });
+  } catch (e) {
+    // Demo first: a backend problem (missing bucket, no network) must not block posting.
+    // The preview stays on this phone and shows up in the feed like any other.
+    console.warn('[previews] upload failed, kept on this phone:', e?.message ?? e);
+    return keepLocal();
+  }
+}
+
+async function uploadRemote({ videoUri, thumbUri, durationS, areaId, areaSource, coords, onProgress, text }) {
   const session = await ensureSession();
   if (!session) throw new Error('Trebuie să fii logat ca să postezi.');
 

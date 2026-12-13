@@ -102,6 +102,7 @@ export default function RootLayout() {
                   <Stack.Screen name="post" options={{ presentation: 'fullScreenModal' }} />
                   <Stack.Screen name="previews" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
                   <Stack.Screen name="journey" options={{ presentation: 'fullScreenModal' }} />
+                  <Stack.Screen name="moments" options={{ presentation: 'fullScreenModal' }} />
                   <Stack.Screen name="search" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
                   {/* Organizer panel: web only (npx expo start --web, then /organizer). */}
                   <Stack.Screen name="organizer" options={{ title: 'Nibiru · Organizator' }} />
