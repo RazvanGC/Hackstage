@@ -2,27 +2,30 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { VisitAdvice } from '../../components/VisitAdvice';
+import { ArrowDownWideNarrow, ChevronRight } from 'lucide-react-native';
+import BestTime from '../../components/zones/BestTime';
 import { useAreas, useRemote } from '../../data/hooks';
 import { useProfile } from '../../state/ProfileState';
 import { useAppState } from '../../state/AppState';
 import { colors, fonts, heatColor, radius, space } from '../../theme';
 
-// Zone: how full the big zones (stages and attractions) are now and in 30 / 60 min.
+// Zone: how full the big zones (stages and attractions) are now and in 30 / 60 min, at a glance.
 // Only what Home doesn't show: Home has the picks („Pentru tine”) and the smaller places with
 // their crowd right now („Ce se întâmplă acum”); preferences are edited in Cont.
-const horizons = [{ value: 0, label: 'Acum' }, { value: 30, label: '+30 min' }, { value: 60, label: '+60 min' }];
-const valueAt = (place, horizon) => horizon === 0 ? place.crowd?.at(-1) : place.forecast?.[horizon];
-const percent = (value) => Number.isFinite(value) ? `${Math.round(value * 100)}%` : '—';
-const status = (value) => !Number.isFinite(value) ? 'Indisponibil' : value < 0.4 ? 'Liniștit' : value < 0.65 ? 'Moderat' : value < 0.85 ? 'Aglomerat' : 'Foarte aglomerat';
-
-function Chip({ selected, label, onPress }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress}
-    style={[styles.chip, selected && styles.chipSelected]}>
-    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-  </Pressable>;
-}
+const HORIZONS = [
+  { value: 0, label: 'Acum' },
+  { value: 30, label: '+30 min' },
+  { value: 60, label: '+60 min' },
+];
+const SCENARIOS = [
+  ['quiet', 'Lejer'],
+  ['balanced', 'Mixt'],
+  ['crowded', 'Aglomerat'],
+];
+const valueAt = (place, horizon) => (horizon === 0 ? place.crowd?.at(-1) : place.forecast?.[horizon]);
+const status = (v) =>
+  !Number.isFinite(v) ? '—' : v < 0.4 ? 'Liniștit' : v < 0.65 ? 'Moderat' : v < 0.85 ? 'Aglomerat' : 'Foarte aglomerat';
+const openZone = (id) => router.push({ pathname: '/stage/[id]', params: { id } });
 
 export default function ZonesScreen() {
   const insets = useSafeAreaInsets();
@@ -31,85 +34,203 @@ export default function ZonesScreen() {
   const { advice, active } = useProfile();
   const { scenario, setScenario } = useAppState();
   const [horizon, setHorizon] = useState(0);
-  const [sort, setSort] = useState('default');
-  const [filters, setFilters] = useState(false);
-  const [expanded, setExpanded] = useState(null);
+  const [quietFirst, setQuietFirst] = useState(false);
   const places = useMemo(
-    () => sort === 'quiet'
-      ? [...areas].sort((a, b) => (valueAt(a, horizon) ?? Infinity) - (valueAt(b, horizon) ?? Infinity))
-      : areas,
-    [areas, sort, horizon]);
-  const open = (place) => router.push({ pathname: '/stage/[id]', params: { id: place.id } });
+    () =>
+      quietFirst
+        ? [...areas].sort((a, b) => (valueAt(a, horizon) ?? Infinity) - (valueAt(b, horizon) ?? Infinity))
+        : areas,
+    [areas, quietFirst, horizon]
+  );
 
-  return <ScrollView style={styles.screen} contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: insets.bottom + 120, paddingHorizontal: 20 }}>
-    <Text style={styles.title}>Zone</Text>
-    {active && <VisitAdvice advice={advice} />}
-    {!remote && <Text style={[styles.note, { marginBottom: space.md }]}>Date simulate · nu reflectă aglomerația reală</Text>}
-    <View style={styles.row}>
-      <View style={[styles.chips, styles.flex]}>{horizons.map((item) => <Chip key={item.value} label={item.label} selected={horizon === item.value} onPress={() => setHorizon(item.value)} />)}</View>
-      <Pressable onPress={() => setFilters(!filters)} accessibilityRole="button" accessibilityState={{ expanded: filters }}><Text style={styles.link}>Filtre</Text></Pressable>
-    </View>
-    {filters && <View style={styles.panel}>
-      <Text style={styles.subheading}>Ordonează după</Text>
-      <View style={styles.chips}>
-        {[['default', 'Implicit'], ['quiet', 'Mai liniștite']].map(([id, label]) =>
-          <Chip key={id} label={label} selected={sort === id} onPress={() => setSort(id)} />)}
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: insets.bottom + 120, paddingHorizontal: 20 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.header}>
+        <Text style={styles.title}>Zone</Text>
+        {!remote && (
+          <View style={styles.simulated}>
+            <Text style={styles.simulatedText}>Date simulate</Text>
+          </View>
+        )}
       </View>
-      {!remote && <><Text style={styles.subheading}>Scenariu demonstrativ</Text><View style={styles.chips}>
-        {[['quiet', 'Lejer'], ['balanced', 'Mixt'], ['crowded', 'Aglomerat']].map(([id, label]) =>
-          <Chip key={id} label={label} selected={scenario === id} onPress={() => setScenario(id)} />)}
-      </View></>}
-    </View>}
-    {places.map((place) => {
-      const selected = expanded === place.id;
-      const value = valueAt(place, horizon);
-      const trend = Number.isFinite(valueAt(place, 0)) && Number.isFinite(valueAt(place, 30))
-        ? valueAt(place, 30) - valueAt(place, 0) : null;
-      return <View key={place.id} style={styles.panel}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: selected }} onPress={() => setExpanded(selected ? null : place.id)} style={styles.row}>
-          <View style={styles.flex}><Text style={styles.name}>{place.name}</Text><Text style={styles.note}>{place.genre || 'Zonă'}</Text></View>
-          <View style={styles.value}><Text style={[styles.percentage, { color: Number.isFinite(value) ? heatColor(value) : colors.textMuted }]}>{percent(value)}</Text>
-            <Text style={styles.note}>{status(value)}</Text></View>
-          {selected ? <ChevronUp color={colors.textMuted} size={18} /> : <ChevronDown color={colors.textMuted} size={18} />}
+
+      {active && <BestTime advice={advice} />}
+
+      <View style={styles.segmented} accessibilityRole="tablist">
+        {HORIZONS.map((h) => {
+          const on = h.value === horizon;
+          return (
+            <Pressable
+              key={h.value}
+              onPress={() => setHorizon(h.value)}
+              style={[styles.segment, on && styles.segmentOn]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+            >
+              <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{h.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.listHead}>
+        <Text style={styles.listTitle}>{horizon === 0 ? 'Aglomerația acum' : `Prognoza peste ${horizon} min`}</Text>
+        <Pressable
+          onPress={() => setQuietFirst(!quietFirst)}
+          hitSlop={8}
+          style={[styles.sort, quietFirst && styles.sortOn]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: quietFirst }}
+          accessibilityLabel="Cele mai liniștite primele"
+        >
+          <ArrowDownWideNarrow size={14} color={quietFirst ? colors.onAccent : colors.textMuted} strokeWidth={2.4} />
+          <Text style={[styles.sortText, quietFirst && { color: colors.onAccent }]}>Liniștite</Text>
         </Pressable>
-        {selected && <View style={styles.details}>
-          <View style={styles.chart}>{horizons.map((item) => {
-            const point = valueAt(place, item.value);
-            return <View key={item.value} style={styles.chartColumn}>
-              <Text style={styles.name}>{percent(point)}</Text>
-              <View style={[styles.bar, { height: Number.isFinite(point) ? Math.max(4, point * 48) : 4, backgroundColor: heatColor(point) }]} />
-              <Text style={styles.note}>{item.label}</Text>
-            </View>;
-          })}</View>
-          <Text style={styles.note}>{trend == null ? 'Prognoză indisponibilă.' : trend > 0.03 ? 'Se așteaptă mai multă aglomerație.' : trend < -0.03 ? 'Se așteaptă mai puțină aglomerație.' : 'Aglomerația se menține aproximativ constantă.'}</Text>
-          {place.observedAt && <Text style={styles.note}>Actualizat: {new Date(place.observedAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}</Text>}
-          <Pressable onPress={() => open(place)}><Text style={styles.link}>Explorează locul →</Text></Pressable>
-        </View>}
-      </View>;
-    })}
-    {!places.length && <Text style={styles.note}>Nu există zone disponibile acum.</Text>}
-  </ScrollView>;
+      </View>
+
+      <View style={styles.list}>
+        {places.map((place, i) => (
+          <ZoneRow key={place.id} place={place} horizon={horizon} first={i === 0} />
+        ))}
+        {!places.length && <Text style={styles.empty}>Nu există zone disponibile acum.</Text>}
+      </View>
+
+      {!remote && (
+        <View style={styles.demo}>
+          <Text style={styles.demoLabel}>Scenariu demo</Text>
+          <View style={styles.demoChips}>
+            {SCENARIOS.map(([id, label]) => (
+              <Pressable
+                key={id}
+                onPress={() => setScenario(id)}
+                style={[styles.demoChip, scenario === id && styles.demoChipOn]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: scenario === id }}
+              >
+                <Text style={[styles.demoChipText, scenario === id && { color: colors.bg }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+// One zone: name and status, three bars (now, +30, +60, the chosen one lit) and the big percentage.
+function ZoneRow({ place, horizon, first }) {
+  const value = valueAt(place, horizon);
+  const color = heatColor(value);
+  return (
+    <Pressable
+      onPress={() => openZone(place.id)}
+      style={({ pressed }) => [styles.row, !first && styles.rowBorder, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${place.name}: ${HORIZONS.map((h) => {
+        const v = valueAt(place, h.value);
+        return `${h.label} ${Number.isFinite(v) ? Math.round(v * 100) + '%' : 'necunoscut'}`;
+      }).join(', ')}`}
+    >
+      <View style={styles.rowText}>
+        <Text style={styles.name} numberOfLines={1}>
+          {place.name}
+        </Text>
+        <View style={styles.statusRow}>
+          <View style={[styles.dot, { backgroundColor: color }]} />
+          <Text style={[styles.status, { color }]}>{status(value)}</Text>
+        </View>
+      </View>
+
+      <View style={styles.bars}>
+        {HORIZONS.map((h) => {
+          const v = valueAt(place, h.value);
+          return (
+            <View key={h.value} style={styles.barTrack}>
+              <View
+                style={[
+                  styles.bar,
+                  {
+                    height: `${Number.isFinite(v) ? Math.max(8, v * 100) : 8}%`,
+                    backgroundColor: heatColor(v),
+                    opacity: h.value === horizon ? 1 : 0.3,
+                  },
+                ]}
+              />
+            </View>
+          );
+        })}
+      </View>
+
+      <Text style={[styles.percent, { color }]}>{Number.isFinite(value) ? `${Math.round(value * 100)}%` : '—'}</Text>
+      <ChevronRight size={18} color={colors.textFaint} />
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  title: { fontFamily: fonts.extrabold, fontSize: 28, color: colors.text, marginBottom: space.lg },
-  panel: { padding: space.lg, marginBottom: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
-  flex: { flex: 1 },
-  name: { color: colors.text, fontSize: 14, fontFamily: fonts.bold },
-  subheading: { color: colors.text, fontSize: 13, fontFamily: fonts.semibold, marginVertical: space.sm },
-  note: { color: colors.textMuted, fontFamily: fonts.regular, fontSize: 12, marginTop: 3 },
-  link: { color: colors.pink, fontFamily: fonts.bold, fontSize: 13, paddingVertical: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.sm },
-  chip: { paddingHorizontal: space.md, minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill },
-  chipSelected: { backgroundColor: colors.pink, borderColor: colors.pink },
-  chipText: { color: colors.textMuted, fontFamily: fonts.semibold, fontSize: 12 },
-  chipTextSelected: { color: colors.onAccent },
-  value: { alignItems: 'flex-end' },
-  percentage: { fontFamily: fonts.extrabold, fontSize: 18 },
-  details: { borderTopWidth: 1, borderColor: colors.border, marginTop: space.md, paddingTop: space.md, gap: space.sm },
-  chart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 90 },
-  chartColumn: { alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-  bar: { width: 30, borderRadius: 5 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.lg },
+  title: { fontFamily: fonts.extrabold, fontSize: 30, letterSpacing: -0.6, color: colors.text },
+  simulated: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: colors.surfaceRaised },
+  simulatedText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textMuted },
+
+  segmented: {
+    flexDirection: 'row',
+    padding: 4,
+    marginTop: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  segment: { flex: 1, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: { backgroundColor: colors.pink },
+  segmentText: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted },
+  segmentTextOn: { color: colors.onAccent },
+
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xl, marginBottom: space.md },
+  listTitle: { fontFamily: fonts.extrabold, fontSize: 18, letterSpacing: -0.3, color: colors.text },
+  sort: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sortOn: { backgroundColor: colors.blue, borderColor: colors.blue },
+  sortText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textMuted },
+
+  list: {
+    paddingHorizontal: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14 },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  rowText: { flex: 1 },
+  name: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: -0.2, color: colors.text },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  status: { fontFamily: fonts.semibold, fontSize: 13 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 34 },
+  barTrack: { width: 9, height: '100%', justifyContent: 'flex-end', borderRadius: 3, backgroundColor: colors.surfaceRaised },
+  bar: { width: '100%', borderRadius: 3 },
+  percent: { width: 58, textAlign: 'right', fontFamily: fonts.extrabold, fontSize: 22, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  empty: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted, paddingVertical: space.lg },
+
+  demo: { marginTop: space.xl, gap: space.sm },
+  demoLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textFaint },
+  demoChips: { flexDirection: 'row', gap: space.sm },
+  demoChip: { height: 32, paddingHorizontal: 12, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
+  demoChipOn: { backgroundColor: colors.text, borderColor: colors.text },
+  demoChipText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.textMuted },
 });

@@ -103,6 +103,7 @@ export function visitAdvice(profile, events, snapshots, now, sharedForecasts) {
     const chosen = options[0].percent - best.percent >= 3 ? best : options[0];
     results.push({
       id: item.id,
+      areaId: area.id,
       area: area.name,
       title: item.artist || item.name,
       reason: profile.saved.includes(item.id)
